@@ -1,16 +1,45 @@
 import {SUPA,ANON} from './config.js';
-let clientP=null,current=null,profile=null,admin=false,ready=false;
+let clientP=null,current=null,profile=null,admin=false,ready=false,authError='',recovery=false,initP=null,pendingCallback=null,authSeq=0;
+const NEXT_KEY='vg_auth_next',PENDING_KEY='vg_auth_callback_pending';
+const safeNext=v=>v==='panel'?'panel':'cuenta';
+function storedNext(){try{return safeNext(sessionStorage.getItem(NEXT_KEY))}catch{return 'cuenta'}}
+function rememberNext(v){try{sessionStorage.setItem(NEXT_KEY,safeNext(v))}catch{}}
+export function parseAuthCallback(search='',hash=''){
+ const q=new URLSearchParams(String(search).replace(/^\?/,''));
+ const h=new URLSearchParams(String(hash).replace(/^#/,''));
+ const get=k=>q.get(k)||h.get(k)||'';
+ const cb={code:get('code'),access_token:get('access_token'),refresh_token:get('refresh_token'),
+  error:get('error'),error_description:get('error_description'),type:get('type')};
+ cb.isCallback=Boolean(cb.code||cb.access_token||cb.refresh_token||cb.error);
+ return cb;
+}
+/* Debe correr antes de montar el router: captura code/tokens OAuth,
+   los saca de la URL y deja el hash en la ruta destino (#cuenta/#panel).
+   Así load('inicio') ya no puede pisar el callback de Supabase. */
+export function captureAuthCallback(){
+ if(pendingCallback)return true;
+ const cb=parseAuthCallback(location.search,location.hash);
+ if(!cb.isCallback)return false;
+ pendingCallback={...cb,next:storedNext()};if(cb.type==='recovery')recovery=true;
+ const q=new URLSearchParams(location.search);
+ ['code','state','error','error_code','error_description','access_token','refresh_token','expires_in','expires_at','token_type','type'].forEach(k=>q.delete(k));
+ const qs=q.toString();
+ history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+'#'+pendingCallback.next);
+ try{sessionStorage.setItem(PENDING_KEY,'1')}catch{}
+ return true;
+}
+export const hasAuthCallback=()=>Boolean(pendingCallback)||(()=>{try{return sessionStorage.getItem(PENDING_KEY)==='1'}catch{return false}})();
 const listeners=new Set();
-export const authState=()=>({user:current,profile,admin,ready});
+export const authState=()=>({user:current,profile,admin,ready,error:authError,recovery});
 function emit(){const s=authState();listeners.forEach(f=>f(s));dispatchEvent(new CustomEvent('auth',{detail:s}))}
 export function onAuth(f){listeners.add(f);f(authState());return()=>listeners.delete(f)}
 export async function sb(){
- if(!clientP)clientP=import('@supabase/supabase-js').then(({createClient})=>createClient(SUPA.startsWith('/')?location.origin+SUPA:SUPA,ANON,{auth:{storageKey:'vg_sb_auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}));
+ if(!clientP)clientP=import('@supabase/supabase-js').then(({createClient})=>createClient(SUPA.startsWith('/')?location.origin+SUPA:SUPA,ANON,{auth:{storageKey:'vg_sb_auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'pkce'}}));
  return clientP;
 }
 const cleanPhone=v=>String(v||'').replace(/\D/g,'').slice(-10);
 async function loadProfile(user){
- profile=null;admin=false;if(!user)return;
+ profile=null;admin=false;if(!user){try{localStorage.removeItem('vg_nuevo_user')}catch{}return}
  const c=await sb();
  try{const {data}=await c.from('vg_users').select('id,name,phone,email,referral_code,total_purchases,rol').eq('id',user.id).maybeSingle();profile=data||null}catch{}
  if(!profile){
@@ -22,34 +51,69 @@ async function loadProfile(user){
  localStorage.setItem('vg_nuevo_user',JSON.stringify({id:user.id,name:profile.name,email:user.email,admin}));
 }
 export async function initAuth(){
- const c=await sb();
- const {data}=await c.auth.getSession();current=data.session?.user||null;await loadProfile(current);ready=true;emit();
- c.auth.onAuthStateChange(async(_e,session)=>{current=session?.user||null;await loadProfile(current);ready=true;emit()});
- return authState();
+ if(initP)return initP;
+ initP=(async()=>{
+  captureAuthCallback();
+  const c=await sb();
+  c.auth.onAuthStateChange(async(_e,session)=>{
+   const seq=++authSeq;current=session?.user||null;
+   await loadProfile(current);if(seq!==authSeq)return;
+   ready=true;emit();
+  });
+  try{
+   if(pendingCallback){
+    const cb=pendingCallback;
+    if(cb.error)throw new Error(cb.error_description||cb.error);
+    if(cb.code){const {error}=await c.auth.exchangeCodeForSession(cb.code);if(error)throw error}
+    else if(cb.access_token&&cb.refresh_token){
+     const {error}=await c.auth.setSession({access_token:cb.access_token,refresh_token:cb.refresh_token});
+     if(error)throw error;
+    }
+   }
+   const {data,error}=await c.auth.getSession();if(error)throw error;
+   const seq=++authSeq;current=data.session?.user||null;
+   await loadProfile(current);if(seq===authSeq){ready=true;emit()}
+  }catch(e){
+   authError=e?.message||'No se pudo completar el acceso.';
+   current=null;profile=null;admin=false;ready=true;emit();throw e;
+  }finally{
+   pendingCallback=null;
+   try{sessionStorage.removeItem(PENDING_KEY);sessionStorage.removeItem(NEXT_KEY)}catch{}
+  }
+  return authState();
+ })().catch(e=>{initP=null;throw e});
+ return initP;
 }
-export async function signInGoogle(){
- const c=await sb();const {error}=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname+'#cuenta',queryParams:{prompt:'select_account'}}});
+export async function signInGoogle(next='cuenta'){
+ rememberNext(next);
+ const c=await sb();const {error}=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});
  if(error)throw error;
 }
 export async function signInEmail(email,password){
  const c=await sb();const {data,error}=await c.auth.signInWithPassword({email:email.trim().toLowerCase(),password});
  if(error)throw new Error(/Email not confirmed/i.test(error.message)?'Confirma tu correo antes de entrar.':/Invalid login/i.test(error.message)?'Correo o contraseña incorrectos.':error.message);
- current=data.user;await loadProfile(current);ready=true;emit();return authState();
+ current=data.user;authError='';await loadProfile(current);ready=true;emit();return authState();
 }
-export async function signUpEmail({name,email,password,phone}){
+export async function signUpEmail({name,email,password,phone}){rememberNext('cuenta');
  const c=await sb();phone=cleanPhone(phone);
  if(phone){try{const {data}=await c.from('vg_users').select('id').eq('phone',phone).maybeSingle();if(data)throw new Error('Ese WhatsApp ya tiene una cuenta. Inicia sesión.')}catch(e){if(/ya tiene/.test(e.message))throw e}}
  const ref=new URLSearchParams(location.search).get('ref')||localStorage.getItem('vg_ref')||'';
- const {data,error}=await c.auth.signUp({email:email.trim().toLowerCase(),password,options:{emailRedirectTo:location.origin+location.pathname+'#cuenta',data:{name:name.trim(),phone,referral_code:ref||undefined}}});
+ const {data,error}=await c.auth.signUp({email:email.trim().toLowerCase(),password,options:{emailRedirectTo:location.origin+location.pathname,data:{name:name.trim(),phone,referral_code:ref||undefined}}});
  if(error)throw new Error(/already registered|already exists/i.test(error.message)?'Ese correo ya tiene cuenta. Inicia sesión.':error.message);
- if(data.session){current=data.user;await loadProfile(current);ready=true;emit()}
+ if(data.session){current=data.user;authError='';await loadProfile(current);ready=true;emit()}
  return {needsConfirm:!data.session};
 }
-export async function resetPassword(email){
- const c=await sb();const {error}=await c.auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:location.origin+location.pathname+'#cuenta'});
+export async function resetPassword(email){rememberNext('cuenta');
+ const c=await sb();const {error}=await c.auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:location.origin+location.pathname});
  if(error)throw error;
 }
-export async function signOut(){const c=await sb();await c.auth.signOut();current=null;profile=null;admin=false;localStorage.removeItem('vg_nuevo_user');emit()}
+export async function updatePassword(password){
+ if(!current)throw new Error('Inicia sesión primero.');
+ if(String(password||'').length<6)throw new Error('La contraseña debe tener al menos 6 caracteres.');
+ const c=await sb();const {error}=await c.auth.updateUser({password});
+ if(error)throw error;recovery=false;emit();
+}
+export async function signOut(){const c=await sb();await c.auth.signOut();current=null;profile=null;admin=false;recovery=false;localStorage.removeItem('vg_nuevo_user');emit()}
 export async function saveProfile({name,phone}){
  if(!current)throw new Error('Inicia sesión primero.');phone=cleanPhone(phone);
  const c=await sb();const payload={name:name.trim(),phone:phone||null,email:current.email};

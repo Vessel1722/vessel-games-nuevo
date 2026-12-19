@@ -1,10 +1,10 @@
 <script>
 import {money,img,favs,toggleFav,addCart} from './data.js';
-import {sb,rpc,saveProfile,signOut} from './auth.js';
+import {sb,rpc,saveProfile,signOut,updatePassword} from './auth.js';
 import Chat from './Chat.svelte';
-let {user,profile,admin,onclose,onopen,onadmin,onlogin}=$props();
-let tab=$state('cuenta'),orders=$state([]),wallet=$state(null),rewards=$state(null),config=$state([]),busy=$state(true),err=$state(''),ok=$state(''),selected=$state(null),favList=$state([...favs]);
-let name=$state(profile?.name||''),phone=$state(profile?.phone||'');
+let {user,profile,admin,onclose,onopen,onadmin,onlogin,recovery=false}=$props();
+let tab=$state(recovery?'datos':'cuenta'),orders=$state([]),wallet=$state(null),rewards=$state(null),config=$state([]),busy=$state(true),err=$state(''),ok=$state(''),selected=$state(null),favList=$state([...favs]);
+let name=$state(profile?.name||''),phone=$state(profile?.phone||''),newPass=$state(''),newPass2=$state('');
 let supportTitle=$state(''),supportDetail=$state('');
 addEventListener('favs',()=>favList=[...favs]);
 const first=v=>Array.isArray(v)?v[0]:v;
@@ -36,6 +36,14 @@ async function redeem(g){
  busy=false;
 }
 async function saveData(){busy=true;err='';ok='';try{await saveProfile({name,phone});ok='Datos guardados.'}catch(e){err=e.message}busy=false}
+async function savePass(){
+ if(newPass.length<6){err='La contraseña debe tener al menos 6 caracteres.';return}
+ if(newPass!==newPass2){err='Las contraseñas no coinciden.';return}
+ busy=true;err='';ok='';
+ try{await updatePassword(newPass);newPass='';newPass2='';ok='Contraseña actualizada. Ya puedes entrar directo con tu correo.'}
+ catch(e){err=e.message||'No se pudo cambiar la contraseña.'}
+ busy=false;
+}
 async function support(){
  if(supportTitle.trim().length<3)return;busy=true;err='';ok='';
  try{const d=await rpc('vg_create_order_v17',{p_items:[{title:'Soporte / cotización: '+supportTitle.trim(),option:'',price:0}],p_total:0,p_product_title:'Soporte / cotización: '+supportTitle.trim(),p_product_option:'',p_delivery_data:supportDetail.trim(),p_source:'soporte-nuevo'});
@@ -102,5 +110,10 @@ const refLink=()=>profile?.referral_code?location.origin+location.pathname+'?ref
  <label class="field">WhatsApp <small>(opcional)</small><input bind:value={phone} inputmode="tel" placeholder="10 dígitos"></label>
  <label class="field">Correo<input value={user?.email} disabled></label>
  <button class="add buy" disabled={busy||!name.trim()} onclick={saveData}>Guardar datos</button>
+ <h4>{recovery?'Crea tu contraseña nueva':'Cambiar contraseña'}</h4>
+ {#if recovery}<p class="note">Entraste desde el correo de recuperación. Escribe tu contraseña nueva para seguir entrando directo en la página.</p>{/if}
+ <label class="field">Contraseña nueva<input bind:value={newPass} type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres"></label>
+ <label class="field">Repite la contraseña<input bind:value={newPass2} type="password" autocomplete="new-password" placeholder="La misma contraseña"></label>
+ <button class="add buy" disabled={busy||newPass.length<6||!newPass2} onclick={savePass}>Guardar contraseña</button>
 {/if}
 </section></div></div>

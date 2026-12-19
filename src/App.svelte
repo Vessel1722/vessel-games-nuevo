@@ -4,26 +4,44 @@ import {track} from './analytics.js';
 import Inicio from './sections/Inicio.svelte';
 const secs=[['inicio','TODOS','⌂'],['coins','COINS','🪙'],['fortnite','FORTNITE','🎯'],['xbox','XBOX ONE / SERIES','🎮'],['cuentas','XBOX CUENTAS','👤'],['streaming','STREAMING','🍿'],['software','SOFTWARE','💻'],['actas','ACTAS GOB','📄'],['redes','REDES','📱']];
 const valid=new Set([...secs.map(x=>x[0]),'cuenta','panel']);
-let sec=$state(valid.has(location.hash.slice(1))?location.hash.slice(1):'inicio'),Comp=$state(Inicio),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),showAuth=$state(false),showAccount=$state(false),showCheckout=$state(false),showAdmin=$state(false),auth=$state({user:null,profile:null,admin:false,ready:false}),AuthModal=$state(null),Account=$state(null),Checkout=$state(null),Admin=$state(null),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),appError=$state(''),searchEl,authPromise=null;
+const savedUser=(()=>{try{return JSON.parse(localStorage.getItem('vg_nuevo_user')||'null')}catch{return null}})();
+let sec=$state(valid.has(location.hash.slice(1))?location.hash.slice(1):'inicio'),Comp=$state(Inicio),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),showAuth=$state(false),showAccount=$state(false),showCheckout=$state(false),showAdmin=$state(false),auth=$state(savedUser?.id?{user:{id:savedUser.id,email:savedUser.email||''},profile:{name:savedUser.name||''},admin:!!savedUser.admin,ready:false}:{user:null,profile:null,admin:false,ready:false}),AuthModal=$state(null),Account=$state(null),Checkout=$state(null),Admin=$state(null),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),appError=$state(''),searchEl,authPromise=null;
 function showError(e,fallback){console.error(e);appError=fallback+(e?.message?' ('+e.message+')':'');setTimeout(()=>appError='',9000)}
-async function load(s){if(!valid.has(s))s='inicio';const route=s;if(route==='cuenta'||route==='panel'){sec='inicio';Comp=Inicio;detail=null;try{if(route==='cuenta')await openAccount();else await openAdmin()}catch(e){showError(e,route==='cuenta'?'No se pudo abrir tu cuenta. Intenta de nuevo.':'No se pudo abrir el panel. Intenta de nuevo.')}s='inicio'}sec=s;if(location.hash!=='#'+s)location.hash=s;detail=null;window.scrollTo({top:0});track('page_view',{section:s});
+async function load(s){
+ if(!valid.has(s))s='inicio';
+ detail=null;
+ if(s==='cuenta'||s==='panel'){
+  sec=s;Comp=Inicio;
+  if(location.hash!=='#'+s)location.hash=s;
+  window.scrollTo({top:0});track('page_view',{section:s});
+  try{if(s==='cuenta')await openAccount();else await openAdmin()}
+  catch(e){showError(e,s==='cuenta'?'No se pudo abrir tu cuenta. Intenta de nuevo.':'No se pudo abrir el panel. Intenta de nuevo.')}
+  return;
+ }
+ showAuth=false;showAccount=false;showAdmin=false;
+ sec=s;if(location.hash!=='#'+s)location.hash=s;
+ window.scrollTo({top:0});track('page_view',{section:s});
  if(s==='inicio')Comp=Inicio;
  else if(s==='coins')Comp=(await import('./sections/Coins.svelte')).default;
  else if(s==='xbox')Comp=(await import('./sections/Xbox.svelte')).default;
  else if(s==='cuentas')Comp=(await import('./sections/Cuentas.svelte')).default;
  else if(s==='actas')Comp=(await import('./sections/Actas.svelte')).default;
  else if(s==='fortnite')Comp=(await import('./sections/Fortnite.svelte')).default;
- else Comp=(await import('./sections/Productos.svelte')).default;}
+ else Comp=(await import('./sections/Productos.svelte')).default;
+}
 load(sec);
 async function ensureAuth(){const m=await import('./auth.js');if(!authPromise){authPromise=(async()=>{m.onAuth(async st=>{auth=st;if(st.user){const meta=st.user.user_metadata||{};if(meta.vg_cart?.length)setCart([...cart,...meta.vg_cart]);if(meta.vg_favorites?.length)setFavs([...favs,...meta.vg_favorites]);m.syncUserData(cart,favs)}});await m.initAuth()})().catch(e=>{authPromise=null;throw e})}await authPromise;return m}
-if('requestIdleCallback'in window)requestIdleCallback(()=>ensureAuth().catch(e=>console.error('Auth init',e)),{timeout:3500});else setTimeout(()=>ensureAuth().catch(e=>console.error('Auth init',e)),1800);
+const needsAuthNow=sec==='cuenta'||sec==='panel'||!!savedUser?.id||(()=>{try{return sessionStorage.getItem('vg_auth_callback_pending')==='1'||!!localStorage.getItem('vg_sb_auth')}catch{return false}})();
+if(needsAuthNow)ensureAuth().catch(e=>showError(e,'No se pudo completar el acceso. Entra con tu correo y contraseña.'));
+else if('requestIdleCallback'in window)requestIdleCallback(()=>ensureAuth().catch(e=>console.error('Auth init',e)),{timeout:3500});
+else setTimeout(()=>ensureAuth().catch(e=>console.error('Auth init',e)),1800);
 async function openAuth(){try{AuthModal=(await import('./AuthModal.svelte')).default;showAuth=true}catch(e){showError(e,'No se pudo abrir el acceso. Recarga la página e intenta de nuevo.');throw e}}
 async function openAccount(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}try{Account=(await import('./Account.svelte')).default;showAccount=true}catch(e){showError(e,'No se pudo abrir tu cuenta. Intenta de nuevo.');throw e}}
 async function openCheckout(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión. Puedes entrar desde el checkout.')}try{Checkout=(await import('./Checkout.svelte')).default;showCart=false;showCheckout=true;track('checkout_open',{section:sec})}catch(e){showError(e,'No se pudo abrir el pago. Tu carrito sigue guardado; intenta de nuevo.');throw e}}
-async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>appError='',6000);return}try{Admin=(await import('./Admin.svelte')).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
+async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>appError='',6000);await load('cuenta');return}try{Admin=(await import('./Admin.svelte')).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
 addEventListener('cart',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs)}});
 addEventListener('favs',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs)}});
-addEventListener('hashchange',()=>{const s=location.hash.slice(1);if(valid.has(s)&&s!==sec)load(s)});
+addEventListener('hashchange',()=>{const s=location.hash.slice(1);if(valid.has(s)&&(s!==sec||s==='cuenta'||s==='panel'))load(s)});
 addEventListener('cart',()=>items=[...cart]);
 addEventListener('favs',()=>favCount=favs.length);
 addEventListener('currency',e=>cur=e.detail);
@@ -76,7 +94,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
    <button class:on={cur==='MXN'} onclick={()=>setCurrency('MXN')}>MXN</button>
    <button class:on={cur==='USD'} onclick={()=>setCurrency('USD')}>USD</button>
   </div>
-  <button class="head-link" onclick={openAccount}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{auth.user?(auth.profile?.name||auth.user.email.split('@')[0]):'Entrar'}</button>
+  <button class="head-link" title={auth.user?(auth.profile?.name||auth.user.email):'Entrar'} onclick={()=>load('cuenta')}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{auth.user?'Mi cuenta':'Entrar'}</button>
   <button class="head-link" onclick={()=>showFavs=true}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S4 15.5 4 9.8A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Favoritos{#if favCount}<em>{favCount}</em>{/if}</button>
   <button class="cartbtn" onclick={()=>showCart=true}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2A2 2 0 0 0 9.4 17h7.9a2 2 0 0 0 2-1.6L20.5 8H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20.4" r="1.6" fill="currentColor"/><circle cx="17.5" cy="20.4" r="1.6" fill="currentColor"/></svg>Carrito{#if items.length}<em>{items.length}</em>{/if}</button>
  </div>
@@ -127,7 +145,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
  <button class:on={sec==='xbox'} onclick={()=>load('xbox')}><span>🎮</span>Xbox</button>
  <button class:on={sec==='cuentas'} onclick={()=>load('cuentas')}><span>👤</span>Cuentas</button>
  <button onclick={()=>showCart=true}><span>🛒</span>Carrito{#if items.length} ({items.length}){/if}</button>
- <button onclick={openAccount}><span>◉</span>{auth.user?'Cuenta':'Entrar'}</button>
+ <button class:on={sec==='cuenta'} onclick={()=>load('cuenta')}><span>◉</span>{auth.user?'Mi cuenta':'Entrar'}</button>
 </nav>
 {#if showFavs}<div class="overlay" style="place-items:stretch"><aside class="drawer"><button class="x" onclick={()=>showFavs=false}>×</button><h2>Favoritos</h2>
 {#each favs as f}<div class="row fav-row">{#if f.image}<img src={img(f.image,120)} alt="">{/if}<span>{f.title}<br>{#if f.price}<b>{money(f.price)}</b>{/if}</span><span><button onclick={()=>{showFavs=false;open(f)}}>Ver</button><button onclick={()=>toggleFav(f)}>Quitar</button></span></div>
@@ -156,8 +174,8 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#if cuentaTotal>0&&cuentaTotal<200}<p class="note">Compra mínima $200 MXN solo en cuenta nueva: llevas {money(cuentaTotal)}, te faltan {money(200-cuentaTotal)}.</p>{/if}
 <p style="font-size:19px">Total <b>{money(total)}</b></p><button class="add buy" disabled={!items.length||(cuentaTotal>0&&cuentaTotal<200)} onclick={openCheckout}>Ir a pagar</button></aside></div>{/if}
 
-{#if showAuth&&AuthModal}<AuthModal onclose={()=>showAuth=false} ondone={async()=>{showAuth=false;await ensureAuth();if(auth.user)openAccount()}}/>{/if}
-{#if showAccount&&Account}<Account user={auth.user} profile={auth.profile} admin={auth.admin} onclose={()=>showAccount=false} onopen={x=>{showAccount=false;open(x)}} onadmin={openAdmin} onlogin={openAuth}/>{/if}
-{#if showCheckout&&Checkout}<Checkout {items} user={auth.user} profile={auth.profile} onclose={()=>{showCheckout=false;if(auth.user)openAccount()}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>track('order_created',{section:sec})}/>{/if}
-{#if showAdmin&&Admin}<Admin user={auth.user} profile={auth.profile} onclose={()=>showAdmin=false}/>{/if}
-{#if auth.admin&&!showAdmin}<button class="admin-float" onclick={openAdmin}>Panel · pendientes</button>{/if}
+{#if showAuth&&AuthModal}<AuthModal next={sec==='panel'?'panel':'cuenta'} onclose={()=>{showAuth=false;if(!auth.user&&(sec==='cuenta'||sec==='panel'))load('inicio')}} ondone={async()=>{showAuth=false;await ensureAuth();if(auth.user)load(sec==='panel'?'panel':'cuenta')}}/>{/if}
+{#if showAccount&&Account}<Account user={auth.user} profile={auth.profile} admin={auth.admin} onclose={()=>load('inicio')} onopen={x=>{showAccount=false;open(x)}} onadmin={()=>load('panel')} onlogin={openAuth} recovery={auth.recovery}/>{/if}
+{#if showCheckout&&Checkout}<Checkout {items} user={auth.user} profile={auth.profile} onclose={()=>{showCheckout=false;if(auth.user)load('cuenta')}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>track('order_created',{section:sec})}/>{/if}
+{#if showAdmin&&Admin}<Admin user={auth.user} profile={auth.profile} onclose={()=>load('inicio')}/>{/if}
+{#if auth.admin&&!showAdmin}<button class="admin-float" onclick={()=>load('panel')}>Panel · pendientes</button>{/if}
