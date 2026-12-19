@@ -16,7 +16,7 @@ products('gaming').then(d=>{
  items=ORDER.map(([key,season,label,sub,marketing,cta,eventBadge,icon,hot])=>{
   const p=d.find(x=>x.title.toLowerCase().includes(key));if(!p)return null;
   const opts=(p.options||[]).filter(o=>o.price>0);
-  return{id:'coin-'+p.id,title:label,sub,marketing,cta,eventBadge,icon,hot,image:p.image||'/pose-fortnite.webp',options:opts,season,desc:p.description,tag:'COINS',soldout:p.soldout,badge:p.badge||'Disponible',minPrice:Math.min(...opts.map(o=>o.price))};
+  return{id:'coin-'+p.id,title:label,sub,marketing,cta,eventBadge,icon,hot,image:'/servicios/coins-'+season+'.webp',fallbackImage:'/servicios/coins-'+season+'.webp',watermark:true,options:opts,season,desc:p.description,tag:'COINS',soldout:p.soldout,badge:p.badge||'Disponible',minPrice:Math.min(...opts.map(o=>o.price))};
  }).filter(Boolean);
  for(const it of items){/* Destacado como la tienda actual por moneda. */
   const rec=it.options.findIndex(o=>o.name.replace(/\s/g,'').includes(it.hot));it.rec=rec>=0?rec:Math.min(1,it.options.length-1);sel[it.id]=it.rec}
@@ -51,7 +51,7 @@ function recargar(it,i){if(i!=null)sel[it.id]=i;const o=it.options[sel[it.id]??0
 {#if err}<p class="err">{err}</p>{:else if !items.length}<div class="coins" aria-busy="true">{#each Array(3) as _}<div class="coin-banner skeleton"><div class="coin-main"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>{/if}
 <div class="coins">
 {#each view as it (it.id)}
- <section class="coin-banner" id={it.id}>
+ <section class="coin-banner" id={it.id}><img class="watermark coin-watermark" src="/vesselito.webp" alt="" aria-hidden="true">
   <div class="coin-bg">{#if seasons[it.season]?.imagen}<img src={seasons[it.season].imagen} alt="" loading="lazy">{:else if it.image}<img src={it.image} alt="" loading="lazy">{/if}<span class="coin-veil"></span></div>
   <div class="coin-main">
    <div class="coin-head">{#if it.image}<img class="coin-thumb" src={it.image} alt={it.title} loading="lazy">{/if}

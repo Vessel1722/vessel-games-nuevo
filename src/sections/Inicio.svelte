@@ -42,19 +42,19 @@ supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,genero
 /* Fila Streaming agrupada como la sección: 16 productos. */
 products('streaming').then(d=>{const rank=p=>/viki/i.test(p.title)?0:/youtube/i.test(p.title)?1:/spotify/i.test(p.title)?2:3;
  streaming=[...d].sort((a,b)=>rank(a)-rank(b)).slice(0,12).map(p=>{const opts=(p.options||[]).filter(o=>o.price>0);
- return{id:'streaming-'+p.id,title:p.title,image:p.image,price:opts[0]?.price||0,from:opts.length>1,tag:'Streaming',categoryLabel:'Streaming',options:opts,desc:p.description,badge:p.soldout?'Agotado':(p.badge||'Disponible'),fit:'contain',soldout:p.soldout,cta:'Ver opciones',delivery:'Perfil o cuenta · ver variantes',tags:[opts[0]?.name].filter(Boolean)}})}).catch(()=>{});
+ return{id:'streaming-'+p.id,title:p.title,image:p.image,price:opts[0]?.price||0,from:opts.length>1,tag:'Streaming',categoryLabel:'Streaming',options:opts,desc:p.description,badge:p.soldout?'Agotado':(p.badge||'Disponible'),fit:'contain',fallbackImage:'/servicios/streaming.webp',watermark:true,soldout:p.soldout,cta:'Ver opciones',delivery:'Perfil o cuenta · ver variantes',tags:[opts[0]?.name].filter(Boolean)}})}).catch(()=>{});
 fetch('/api/gamepass-precios').then(r=>r.ok?r.json():null).then(d=>{
  const nom={trial:'Game Pass Ultimate · Trial (cuentas nuevas)',personal:'Game Pass Ultimate · Personal (no acumulable)'};
  gp=(d?.productos||[]).filter(p=>p.estado==='activo'&&nom[p.tipo])
   .map(p=>({id:'gp-'+p.tipo,title:nom[p.tipo],price:p.precio_venta,list:p.xbox_precio,tag:'Game Pass',categoryLabel:'Game Pass',delivery:'Se entrega en cuenta nueva',cuenta:true,image:'/gamepass.jpg',desc:'Xbox One / Series · cuenta nueva'}));
 }).catch(()=>{});
 products('gaming').then(d=>{const p=d.find(x=>x.title.toLowerCase().includes('free fire'));
- if(p)ff={id:'coin-'+p.id,title:'Diamantes Free Fire',image:p.image,price:minPrice(p),from:true,tag:'Coins',categoryLabel:'Coins',options:p.options,desc:'Recarga diamantes al mejor precio, con entrega rápida.'}}).catch(()=>{});
+ if(p)ff={id:'coin-'+p.id,title:'Diamantes Free Fire',image:p.image||'/servicios/coins-free-fire.webp',fallbackImage:'/servicios/coins-free-fire.webp',watermark:true,price:minPrice(p),from:true,tag:'Coins',categoryLabel:'Coins',options:p.options,desc:'Recarga diamantes al mejor precio, con entrega rápida.'}}).catch(()=>{});
 products('gaming').then(d=>{
  const picks=[['codpoints','CODPoints Warzone'],['halo','Créditos Halo Infinite'],['robux','Robux para Roblox'],['mobile legends','Diamantes Mobile Legends']];
  reco=picks.map(([key,label])=>{const p=d.find(x=>x.title.toLowerCase().includes(key));if(!p)return null;
   const opts=(p.options||[]).filter(o=>o.price>0);
-  return{id:'coin-'+p.id,title:label,image:p.image,price:Math.min(...opts.map(o=>o.price)),from:true,tag:'COINS',categoryLabel:'COINS',options:opts,desc:key==='codpoints'?'2,400 CP desde $295 MXN · Solo Xbox':p.description,badge:p.badge,cta:'Ver opciones'}}).filter(Boolean);
+  return{id:'coin-'+p.id,title:label,image:p.image||'/servicios/coins-free-fire.webp',fallbackImage:'/servicios/coins-free-fire.webp',watermark:true,price:Math.min(...opts.map(o=>o.price)),from:true,tag:'COINS',categoryLabel:'COINS',options:opts,desc:key==='codpoints'?'2,400 CP desde $295 MXN · Solo Xbox':p.description,badge:p.badge,cta:'Ver opciones'}}).filter(Boolean);
 }).catch(()=>{});
 supa('vg_inicio_contenido','select=titulo,orden&tipo=eq.cinta&activo=eq.true&order=orden.asc')
  .then(d=>ticker=d.map(x=>x.titulo)).catch(()=>{});
