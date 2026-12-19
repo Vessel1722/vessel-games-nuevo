@@ -13,11 +13,13 @@ npm run preview  # probar el build
 ```
 
 ## Datos reales (misma base, sin inventar precios/portadas)
-- Xbox One/Series (código): Supabase `vg_xbox_games`, paginado 24 en servidor.
-- Xbox Cuentas: Supabase `vg_xbox_tr`, paginado 24 en servidor, sidebar
+- Xbox One/Series (código): Supabase `vg_xbox_games`, paginado 50 en servidor.
+- Xbox Cuentas: Supabase `vg_xbox_tr`, paginado 50 en servidor, sidebar
   abreviada (Todos / Xbox Clásico / Xbox 360 / Xbox One / Xbox Series) + precio,
   búsqueda, orden, ficha y carrito con mínimo $200 en cuenta nueva.
-- COINS / Streaming / Software / Redes: Supabase `products` por categoría.
+- COINS / Redes: Supabase `products` por categoría. Streaming 16 y Software 16
+  agrupados como la tienda actual (variantes solo en la ficha; Nord VPN
+  disponible, CCleaner $245).
 - Actas Gob: Supabase `vg_actas_precios` (127 trámites).
 - Fortnite: fortnite-api.com tienda del día (precio = pavos × $0.12, verificar regla).
 - Inicio: ofertas código ≤$300 + Xbox Cuentas, consultas limitadas a 12.
@@ -29,9 +31,17 @@ npm run preview  # probar el build
 - Primera carga nueva ≈ **50 KB gzip** contra ~4.8 MB: ~95× menos.
 
 ## Pendiente antes de producción (decisión de Miguel)
-Login/panel/checkout/pagos, Game Pass editor, tokens, hero GTA/Office,
+Login/panel/checkout/pagos, tokens,
 banners por sección con poses Vesselito, SEO/URLs limpias, dominio.
-No subir a GitHub/Vercel sin su visto bueno.
+Repo independiente: github.com/Vessel1722/vessel-games-nuevo, desplegado en
+vessel-games-nuevo.vercel.app (independiente de Prueba1 y producción).
+Inicio ya incluye hero rotativo GTA VI $1,350 / Office $120 (precios de
+producción verificados 2026-12-18; si la vigilancia sube GTA VI, actualizar
+src/sections/Inicio.svelte), Game Pass Trial/Personal leyendo la misma
+fuente del panel vía api/gamepass-precios.js, y fila Xbox Cuentas rotando
+12 por día. Paridad visual con la tienda actual aplicada 2026-12-18:
+sidebar desde arriba con banner a la derecha, paginador estilo Kinguin
+[1] de N ›, tarjetas con Comprar morado y precio sin MXN.
 
 Capturas: inicio-pc.png, cuentas-pc.png, streaming-pc.png, inicio-movil.png
 (portadas externas no cargan en el navegador headless de este entorno;
