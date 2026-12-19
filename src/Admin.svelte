@@ -2,6 +2,7 @@
 import {money,img,supa} from './data.js';
 import {sb,rpc,cleanPhone} from './auth.js';
 import Chat from './Chat.svelte';
+import AnalyticsMap from './AnalyticsMap.svelte';
 let {user,profile,onclose}=$props();
 let tab=$state('mando'),orders=$state([]),messages=$state([]),busy=$state(true),err=$state(''),ok=$state(''),filter=$state('todos'),q=$state(''),selected=$state(null),proof=$state(''),deliverText=$state(''),deliveryMethod=$state('manual');
 let section=$state('productos'),rows=$state([]),editQ=$state(''),analytics=$state([]);
@@ -199,6 +200,7 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  <article><small>Visitas</small><b>{visits}</b><span>page_view</span></article>
  <article><small>Sesiones</small><b>{sessions}</b><span>únicas</span></article>
  <article><small>Eventos</small><b>{analytics.length}</b><span>recientes</span></article></div>
+ <AnalyticsMap rows={analytics}/>
  <div class="analytics-grid">
   <section><h4>Países</h4>{#each top('country') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('country')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
   <section><h4>Ciudades</h4>{#each top('city') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('city')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
