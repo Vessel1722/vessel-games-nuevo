@@ -70,7 +70,11 @@ async function loadCounts(){
   countOnly('vg_xbox_tr',predicate({pricePreset:1000,manual:false})),
   countOnly('vg_xbox_tr','status=eq.active')]);
  if(seq!==countsSeq)return;
- counts={tot:vals[0],plats:vals.slice(1,5),pAll:vals[5],p100:vals[6],p300:vals[7],p500:vals[8],p1000:vals[9]};
+ /* v4: «Todos» del sidebar usa LA MISMA cifra que el encabezado y el
+    banner (allTotal = filas activas de vg_xbox_tr, sin recorte de
+    recomendado). Antes el sidebar enseñaba el conteo recomendado
+    (7,385) mientras el encabezado enseñaba el total (9,517). */
+ counts={tot:vals[10],plats:vals.slice(1,5),pAll:vals[5],p100:vals[6],p300:vals[7],p500:vals[8],p1000:vals[9]};
  allTotal=vals[10];
 }
 loadCounts();
@@ -79,7 +83,7 @@ function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector(
 <div class="layout section-layout">
  <aside class="side">
   <h3>Plataforma</h3>
-  <p class="side-note">{sort==='rec'?'Conteos de recomendados: desde $20 hasta $'+(preset>300?preset.toLocaleString('es-MX'):'300')+', sin paquetes. El banner muestra el total general.':'Conteos según los filtros actuales.'}</p>
+  <p class="side-note">{sort==='rec'?'«Todos» es el total general del catálogo activo, igual que en el encabezado. Plataformas y precios cuentan los recomendados: desde $20 hasta $'+(preset>300?preset.toLocaleString('es-MX'):'300')+', sin paquetes.':'Conteos según los filtros actuales.'}</p>
   {#each plats as [v,l],i}
    <button class:on={plat===v} onclick={()=>{plat=v;load()}}><span>{l}</span>{#if counts.tot!=null}<em>{(i===0?counts.tot:counts.plats[i-1]).toLocaleString('es-MX')}</em>{/if}</button>{/each}
   <h3>Precio</h3>
