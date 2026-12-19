@@ -27,7 +27,7 @@ fetch('/api/gamepass-precios').then(r=>r.ok?r.json():null).then(d=>{
   .map(p=>({id:'gp-'+p.tipo,title:nom[p.tipo],price:p.precio_venta,list:p.xbox_precio,tag:'SE ENTREGA EN CUENTA NUEVA',cuenta:true,image:'/gamepass.jpg'}));
 }).catch(()=>{});
 </script>
-<section class="hero"><div><h1>TU PRÓXIMA PARTIDA<br>EMPIEZA AQUÍ</h1><p>Juegos Xbox, diamantes, streaming, actas y redes. Precios en MXN.</p>
+<section class="hero"><div><h1>TU PRÓXIMA PARTIDA<br><b>EMPIEZA AQUÍ</b></h1><p>Juegos Xbox, diamantes, streaming, actas y redes. Precios en MXN.</p>
 <button class="cta" onclick={()=>go('cuentas')}>Ver Xbox Cuentas</button></div><img src="/vesselito.webp" alt="Vesselito" width="260" height="260"></section>
 <section class="hero-oferta">
  {#each hero as h,i}{#if i===slide}
@@ -39,7 +39,7 @@ fetch('/api/gamepass-precios').then(r=>r.ok?r.json():null).then(d=>{
  </button>{/if}{/each}
  <div class="dots">{#each hero as _,i}<button class:on={i===slide} aria-label="Oferta {i+1}" onclick={()=>slide=i}></button>{/each}</div>
 </section>
-{#if gp.length}<h2>Game Pass Ultimate <small>cuenta nueva</small></h2>
+{#if gp.length}<h2 class="sec">Game Pass Ultimate <small>cuenta nueva</small></h2>
 <div class="grid gp">{#each gp as item}<Card {item} {onopen}/>{/each}</div>{/if}
-<h2>Ofertas destacadas <small>código hasta $300 MXN</small></h2><div class="grid">{#each ofertas as item}<Card {item} {onopen}/>{/each}</div>
-<h2>Xbox Cuentas <small>cuenta nueva · rotan cada día</small></h2><div class="grid">{#each cuentas as item}<Card {item} {onopen}/>{/each}</div>
+<h2 class="sec">Ofertas destacadas <small>código hasta $300 MXN</small></h2><div class="grid">{#each ofertas as item}<Card {item} {onopen}/>{/each}</div>
+<h2 class="sec">Xbox Cuentas <small>cuenta nueva · rotan cada día</small></h2><div class="grid">{#each cuentas as item}<Card {item} {onopen}/>{/each}</div>
