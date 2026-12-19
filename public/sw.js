@@ -2,8 +2,15 @@
    SOLO cachea estáticos del propio origen. Nunca intercepta
    Supabase, APIs externas ni las rutas /api/ o /supa/: esas
    peticiones ni se tocan, así el login, el panel y los datos
-   en vivo siempre van directo a la red. */
-const VERSION = 'vg-shell-v1';
+   en vivo siempre van directo a la red.
+   v2 (auditoría v8): el JS/CSS de /assets va NETWORK-FIRST. Con
+   cache-first, tras un despliegue el shell cacheado seguía pidiendo
+   chunks con el hash anterior, Vercel ya los había borrado y entrar
+   a la cuenta tronaba con «Failed to fetch dynamically imported
+   module». Las imágenes/fuentes sí quedan cache-first (no cambian
+   de nombre ni rompen navegación). Al activar, se borran TODAS las
+   cachés de versiones anteriores. */
+const VERSION = 'vg-shell-v2';
 const SHELL = [
  '/', '/index.html', '/manifest.webmanifest',
  '/favicon.png', '/apple-touch-icon.png',
@@ -45,10 +52,24 @@ self.addEventListener('fetch', e => {
   );
   return;
  }
+ const isCode = url.pathname.startsWith('/assets/') && /\.(?:js|css)$/.test(url.pathname);
+ if (isCode) {
+  /* Código: network-first SIEMPRE (la última versión manda); la
+     caché solo es respaldo si no hay red. */
+  e.respondWith(
+   fetch(req)
+    .then(r => {
+     if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(req, copy)).catch(() => {}); }
+     return r;
+    })
+    .catch(() => caches.match(req))
+  );
+  return;
+ }
  const isStatic = url.pathname.startsWith('/assets/') ||
   /\.(?:png|jpe?g|webp|gif|svg|ico|css|js|woff2?|ttf|webmanifest)$/.test(url.pathname);
  if (!isStatic) return;
- /* Estáticos: cache-first con refresco en segundo plano */
+ /* Imágenes/fuentes: cache-first con refresco en segundo plano */
  e.respondWith(
   caches.match(req).then(hit => {
    const net = fetch(req)
