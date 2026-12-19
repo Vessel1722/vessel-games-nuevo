@@ -1,17 +1,35 @@
-<script>import {money,img,isFav,toggleFav} from './data.js';let {item,onopen,list=false}= $props();
+<script>import {money,img,isFav,toggleFav} from './data.js';let {item,onopen,list=false,compact=false}= $props();
 let fav=$state(isFav(item.id)),cur=$state(0);
 addEventListener('currency',()=>cur++);addEventListener('favs',()=>fav=isFav(item.id));
-let disc=$derived(item.list&&item.list>item.price?Math.round((1-item.price/item.list)*100):0);</script>
-<article class="card" class:list class:soldout={item.soldout}>
+/* Título sin edición repetida: "DOOM — Deluxe Edition" si el título ya
+   trae la edición, y fuera el sufijo Standard. */
+function cleanTitle(t){let x=String(t||'').replace(/\s*[—-]\s*Standard( Edition)?$/i,'').trim();
+ const m=x.match(/^(.*?)\s*[—-]\s*(.+)$/);
+ if(m&&m[1].toLowerCase().includes(m[2].toLowerCase().replace(/ edition$/i,'')))x=m[1].trim();
+ return x.replace(/\b(\w+(?: \w+)?) \1\b/i,'$1')}
+let title=$derived(cleanTitle(item.title));
+let disc=$derived(item.list&&item.list>item.price?Math.round((1-item.price/item.list)*100):0);
+/* Descuentos chicos no se muestran (ni badge ni tachado). */
+let showDisc=$derived(disc>=10);
+let category=$derived(item.categoryLabel||String(item.tag||'').split('·')[0].trim()||'Vessel Games');
+let delivery=$derived(item.delivery||(/CUENTA NUEVA/i.test(item.tag||'')||item.cuenta?'Se entrega en cuenta nueva':/CÓDIGO/i.test(item.tag||'')?'Se entrega en código':item.options?.length?'Elige tu opción en la ficha':'Entrega digital'));
+let desc=$derived(item.desc||item.description||item.generos||'');
+let badge=$derived(item.soldout?'Agotado':item.badge||'');</script>
+<article class="card" class:list class:compact class:soldout={item.soldout}>
  <div class="coverwrap">
-  <button class="cover" class:contain={item.fit==='contain'} onclick={()=>onopen?.(item)} aria-label={item.title}>
-   {#if item.image}<img loading="lazy" decoding="async" width="320" height="320" src={img(item.image)} alt={item.title}>{:else}<span class="noimg">VESSEL<br>GAMES</span>{/if}
+  <button class="cover" class:contain={item.fit==='contain'} onclick={()=>onopen?.({...item,title})} aria-label={title}>
+   {#if item.image}<img loading="lazy" decoding="async" width="320" height="200" src={img(item.image)} alt={title}>{:else}<span class="noimg">VESSEL<br>GAMES</span>{/if}
   </button>
-  {#if disc}<span class="disc">-{disc}%</span>{:else if item.badge}<span class="badge">{item.badge}</span>{/if}
+  {#if showDisc}<span class="disc">-{disc}%</span>{:else if badge}<span class="badge" class:ok={/disponible/i.test(badge)}>{badge}</span>{/if}
   {#if item.soldout}<span class="soldout-tag">AGOTADO</span>{/if}
   <button class="heart" class:on={fav} aria-label="Favorito" onclick={()=>fav=toggleFav(item.id)}>{fav?'♥':'♡'}</button>
  </div>
- <div class="body"><small>{item.tag||''}</small><h3>{item.title}</h3>
-  {#key cur}<div class="price">{#if item.from}<span class="from">DESDE</span>{/if}<span class="amt">{money(item.price)}</span>{#if item.list&&item.list>item.price}<s>{money(item.list)}</s>{/if}</div>{/key}
-  <button class="add" disabled={item.soldout} onclick={()=>onopen?.(item)}>{item.soldout?'Agotado':'Ver opciones'}</button></div>
+ <div class="body">
+  <small>{category}</small>
+  <h3><button class="title-link" onclick={()=>onopen?.({...item,title})}>{title}</button></h3>
+  {#if desc}<p class="card-desc">{desc}</p>{/if}
+  <p class="delivery">{delivery}</p>
+  {#key cur}<div class="price">{#if item.from}<span class="from">DESDE</span>{/if}<span class="amt">{money(item.price)}</span>{#if showDisc}<s>{money(item.list)}</s>{/if}</div>{/key}
+  <button class="add buy" disabled={item.soldout} onclick={()=>onopen?.({...item,title})}>{item.soldout?'Agotado':'Comprar'}</button>
+ </div>
 </article>

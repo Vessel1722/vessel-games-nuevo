@@ -1,7 +1,7 @@
 import {SUPA,ANON} from './config.js';
 export const currency=()=>localStorage.getItem('vg_currency')||'MXN';
 export function setCurrency(c){localStorage.setItem('vg_currency',c);dispatchEvent(new CustomEvent('currency',{detail:c}))}
-export const money=n=>currency()==='USD'?'$'+(Number(n||0)/17).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD':'$'+Number(n||0).toLocaleString('es-MX')+' MXN';
+export const money=n=>currency()==='USD'?'$'+(Number(n||0)/17).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'$'+Number(n||0).toLocaleString('es-MX');
 export const mxn=money;
 export const img=(u,w=320)=>!u?'':u.includes('store-images')?u.split('?')[0]+`?w=${w}&h=${w}&format=jpg`:u;
 const cache=new Map();
@@ -10,31 +10,40 @@ export const supa=(t,q='')=>getJSON(`${SUPA}/rest/v1/${t}?${q}`,{headers:{apikey
 export const minPrice=p=>{const a=(p.options||[]).map(o=>+o.price).filter(x=>x>0);return a.length?Math.min(...a):0};
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const soldoutStock=s=>/soldout|sin existencia|agotado/i.test(String(s||''))||String(s).trim()==='0';
+const isSoldout=p=>soldoutStock(p.stock)||/agotado/i.test(String(p.badge||''));
 const EXTRAS={
  gaming:[
   {id:'mlbb',title:'Diamantes Mobile Legends',category:'gaming',image:'https://file.topuplist.com/2026/07/1784711720_OkyjmGwIWQ.png',description:'Recarga por ID + servidor',options:[{name:'706 diamantes',price:225},{name:'2,195 diamantes',price:660},{name:'9,288 diamantes',price:2750}],active:true,sort_order:90},
   {id:'fc27',title:'FC Points FC 27 (Xbox)',category:'gaming',image:'https://drop-assets.ea.com/images/15VqAXZo2fThrwnnfx5cX7/5e8f03989e7dd09e7a150cb0ce784bec/fc-27-ultimate-plus-key-art-16x9.jpg?im=AspectCrop=(16,9),xPosition=0.4354166666666667,yPosition=0.4356481481481482',description:'Código Xbox, canjeas tú mismo en redeem.microsoft.com o en tu consola',options:[{name:'1,050 FC Points',price:185},{name:'2,800 FC Points',price:460},{name:'5,900 FC Points',price:920},{name:'12,000 FC Points',price:1850},{name:'18,500 FC Points',price:2750}],active:true,sort_order:91}],
- software:[
-  {id:'google-ia-pro',title:'Google IA Pro',category:'software',image:'https://i.imgur.com/VpySN6Kh.png',description:'Membresía Completa 12 Meses',options:[{name:'12 Meses',price:235}],active:true,sort_order:92}]
 };
 /* Misma fuente que la tienda actual: products (precios vigentes) +
    products_admin (stock/agotados y filas que solo viven ahí) + extras. */
 export async function products(cat){
- const all=cat==='streaming'||cat==='software';
  const adminCats={streaming:['Streaming','Cuentas'],software:['Software'],gaming:['Gaming'],redes:['Redes']}[cat]||[];
  const [db,admin]=await Promise.all([
-  supa('products',`select=id,title,category,image,options,badge,description,stock,active,sort_order&category=eq.${cat}${all?'':'&active=eq.true'}&order=sort_order.asc&limit=300`),
+  supa('products',`select=id,title,category,image,options,badge,description,stock,active,sort_order&category=eq.${cat}&order=sort_order.asc,id.asc&limit=300`),
   adminCats.length?supa('products_admin',`select=product_id,title,category,image,options,badge,stock&category=in.(${adminCats.join(',')})&limit=300`).catch(()=>[]):[]]);
  const byTitle=new Map(db.map(p=>[norm(p.title),p]));
  for(const a of admin){const p=byTitle.get(norm(a.title))||db.find(x=>norm(a.title).includes(norm(x.title))||norm(x.title).includes(norm(a.title)));
   if(p){if(soldoutStock(a.stock))p.soldout=true;if(a.badge&&!p.badge)p.badge=a.badge}}
- for(const p of db)if(p.active===false||soldoutStock(p.stock))p.soldout=true;
+ for(const p of db)if(isSoldout(p))p.soldout=true;
+ let out=db;
  if(cat==='streaming'){
-  for(const t of ['Universal+','Spotify (Cuenta)','YouTube Premium']){
-   const a=admin.find(x=>norm(x.title)===norm(t));
-   if(a)db.push({id:'admin-'+a.product_id,title:a.title,category:cat,image:a.image,options:a.options,badge:a.badge,description:'',stock:a.stock,active:true,sort_order:95,adminExtra:true,soldout:soldoutStock(a.stock)});}}
- for(const e of EXTRAS[cat]||[])if(!byTitle.has(norm(e.title)))db.push(e);
- return db.sort((a,b)=>(a.sort_order??99)-(b.sort_order??99));
+  /* Actual: 16 productos agrupados. Las variantes viven en options de
+     cada ficha; las filas inactive (Netflix Nueva, MAX Platino, etc.)
+     son variantes internas y NO se pintan como tarjetas (antes 57/63). */
+  out=db.filter(p=>p.active!==false);
+ }else if(cat==='software'){
+  /* Actual: 16 productos. Nord VPN está active=false en products pero
+     badge Disponible y sí se vende; TARJETA TURCA no es de esta sección
+     y Google IA Pro no va (serían 17). Orden = sort_order de la base. */
+  out=db.filter(p=>norm(p.title)!=='tarjeta turca'&&(p.active!==false||norm(p.title)==='nord vpn'));
+  for(const p of out)if(norm(p.title)==='nord vpn'){p.soldout=false;p.badge=p.badge||'Disponible'}
+ }else{
+  out=db.filter(p=>p.active!==false);
+  for(const e of EXTRAS[cat]||[])if(!byTitle.has(norm(e.title)))out.push(e);
+ }
+ return out.sort((a,b)=>(a.sort_order??99)-(b.sort_order??99)||a.id-b.id);
 }
 export let cart=JSON.parse(localStorage.getItem('vg_nuevo_cart')||'[]');
 export const saveCart=()=>localStorage.setItem('vg_nuevo_cart',JSON.stringify(cart));
