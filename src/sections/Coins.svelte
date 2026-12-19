@@ -2,7 +2,8 @@
 import {products,money,addCart} from '../data.js';
 import {SUPA,ANON} from '../config.js';
 let {onopen}= $props();let items=$state([]),addedKey=$state(''),cur=$state(0),err=$state(''),activeId=$state('');
-addEventListener('currency',()=>cur++);
+import {onMount} from 'svelte';
+onMount(()=>{const f=()=>cur++;addEventListener('currency',f);return()=>removeEventListener('currency',f)});
 /* Diseño G aprobado por Miguel (coins-disenos/coins-g-pc.png):
    chips de las 7 monedas arriba y UN banner de evento por moneda,
    oscuro con marco dorado, arte de la temporada a la derecha,
@@ -22,8 +23,8 @@ async function loadSeasons(){
     la misma tabla que edita el panel admin. Sin caché de sesión y con
     no-store: si Miguel cambia la temporada en el panel, la sección la
     lee nueva al volver a entrar. Nada de imagen fija en código: si una
-    moneda no tiene temporada vigente (hoy mlbb y fc), se usa su
-    imagen de servicio como respaldo. */
+    moneda no tiene temporada vigente, se usa su imagen de servicio
+    como respaldo. */
  const map={};
  try{
   const r=await fetch(`${SUPA}/rest/v1/vg_coins_temporadas?select=juego,etiqueta,imagen,inicio,fin&activo=eq.true`,{headers:{apikey:ANON,Authorization:'Bearer '+ANON},cache:'no-store'});
@@ -51,7 +52,7 @@ products('gaming').then(async d=>{
  for(const it of items){/* Recomendado como la tienda actual por moneda. */
   const rec=it.options.findIndex(o=>o.name.replace(/\s/g,'').includes(it.hot));it.rec=rec>=0?rec:Math.min(1,it.options.length-1)}
  if(items.length&&!activeId)activeId=items[0].id;
-}).catch(e=>err='No se pudo cargar COINS: '+e.message);
+}).catch(e=>{console.error(e);err='No se pudo cargar COINS. Revisa tu conexión e intenta de nuevo.'});
 let active=$derived(items.find(x=>x.id===activeId)||items[0]);
 function recargar(it,i){
  const o=it.options[i];if(!o||it.soldout)return;

@@ -23,7 +23,7 @@ $effect(()=>{loaded=false;items=[];serv='';q='';min='';max='';preset=0;sort='rec
     region:cat==='redes'?'Global':'México / global según variante',
     tags:cat==='redes'?[]:variants,badge:p.soldout?'Agotado':(p.badge||'Disponible'),
     fit:'contain',soldout:p.soldout,order:i,cta:'Ver opciones'}});
-  loaded=true}).catch(e=>{err='No se pudo cargar: '+e.message;loaded=true})});
+  loaded=true}).catch(e=>{console.error(e);err='No se pudo cargar la sección. Revisa tu conexión e intenta de nuevo.';loaded=true})});
 let servicios=$derived([...new Set(items.map(x=>x.service))]);
 let servCount=s=>items.filter(x=>x.service===s).length;
 let view=$derived(items.filter(x=>(!serv||x.service===serv)&&(!q||(x.title+' '+x.service+' '+(x.desc||'')).toLowerCase().includes(q.toLowerCase()))&&(!min||x.price>=+min)&&(!max||x.price<=+max)&&(!preset||x.price<=preset))

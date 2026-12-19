@@ -12,7 +12,10 @@ let ofertas=$state(SNAP.ofertas||[]),cuentas=$state(SNAP.cuentas||[]),streaming=
  ticker=$state(SNAP.ticker||[]),cur=$state(0),cuentasTotal=$state(SNAP.cuentasTotal||0),counts=$state(SNAP.counts||{});
 $effect(()=>{try{localStorage.setItem(SNAP_KEY,JSON.stringify({ts:Date.now(),
  ofertas,cuentas,streaming,gp,ff,reco,ticker,cuentasTotal,counts}))}catch{}});
-addEventListener('currency',()=>cur++);
+/* Listener con limpieza al desmontar (patrón de Card/Account): sin
+   esto, cada visita a Inicio dejaba un listener global más vivo. */
+import {onMount} from 'svelte';
+onMount(()=>{const f=()=>cur++;addEventListener('currency',f);return()=>removeEventListener('currency',f)});
 /* Hero GTA VI + Office: precios de la oferta en producción. Office $120
    es solo esta oferta; en Software sigue su precio de catálogo. */
 const hero=[
@@ -146,10 +149,18 @@ let todoVessel=$derived([
 </section>{/if}
 
 <section class="home-block tokens-block">
- <div><h2>Tokens Vessel</h2>
- <p>Los tokens son regalos que Miguel pone en tu cuenta. Al entrar ves tu saldo, eliges un producto marcado con tokens y pides el canje; se confirma en el chat de tu cuenta antes de entregarse. No se cambian por dinero, no bajan el precio de otros productos y cada regalo muestra su costo en tokens antes de canjear.</p>
- <div class="token-steps"><span>1 · Entra a tu cuenta</span><span>2 · Revisa tu saldo</span><span>3 · Elige tu regalo</span><span>4 · Confirma en el chat</span></div></div>
- <button class="add buy" onclick={()=>go('coins')}>Ver productos</button>
+ <img class="tokens-vesselito" src="/vesselito-control.webp" alt="Vesselito con control">
+ <div class="tokens-copy">
+  <span class="tokens-badge">🎁 REGALOS PARA CLIENTES</span>
+  <h2>Tokens Vessel</h2>
+  <p>Los tokens son regalos que Miguel pone en tu cuenta. Al entrar ves tu saldo, eliges un producto marcado con tokens y pides el canje; se confirma en el chat de tu cuenta antes de entregarse. No se cambian por dinero, no bajan el precio de otros productos y cada regalo muestra su costo en tokens antes de canjear.</p>
+  <div class="token-steps"><span>1 · Entra a tu cuenta</span><span>2 · Revisa tu saldo</span><span>3 · Elige tu regalo</span><span>4 · Confirma en el chat</span></div>
+ </div>
+ <div class="tokens-side">
+  <p class="tokens-gift">⭐ Tu saldo se convierte en <b>regalos reales</b>: juegos, saldos y servicios del catálogo de tokens.</p>
+  <button class="add buy tokens-cta" onclick={()=>go('cuenta')}>Ver mis tokens y regalos</button>
+  <small>Entra y revisa tu saldo al instante</small>
+ </div>
 </section>
 
 <section class="home-block">
