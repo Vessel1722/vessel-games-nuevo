@@ -23,7 +23,7 @@ function copyLink(){const url=location.origin+location.pathname+'#'+(item.sec||l
 <article class="card" class:list class:compact class:service class:soldout={item.soldout}>
  <div class="coverwrap">
   <button class="cover" class:contain={item.fit==='contain'} onclick={()=>onopen?.({...item,title})} aria-label={title}>
-   {#if item.image}<img class="cover-img" loading="lazy" decoding="async" width="1200" height="750" src={img(item.image,640)} alt={title} onerror={e=>{e.currentTarget.src=item.fallbackImage||'/servicios/streaming.webp'}}>{:else}<span class="noimg">VESSEL<br>GAMES</span>{/if}
+   {#if item.image}<img class="cover-img" loading="lazy" decoding="async" width={service?1200:640} height={service?750:640} src={img(item.image,640)} alt={title} onerror={e=>{e.currentTarget.src=item.fallbackImage||'/servicios/streaming.webp'}}>{:else}<span class="noimg">VESSEL<br>GAMES</span>{/if}
   </button>
   {#if badge}<span class="badge" class:ok={/disponible|refill/i.test(badge)}>{badge}</span>{:else if showDisc}<span class="disc">-{disc}%</span>{/if}
   {#if item.soldout}<span class="soldout-tag">AGOTADO</span>{/if}

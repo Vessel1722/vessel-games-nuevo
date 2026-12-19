@@ -38,7 +38,17 @@ export async function sb(){
  return clientP;
 }
 const cleanPhone=v=>String(v||'').replace(/\D/g,'').slice(-10);
+let profileJob=null,profileJobFor='';
 async function loadProfile(user){
+ /* Una sola carga de perfil en vuelo por usuario: antes el callback de
+    auth, initAuth y signInEmail la lanzaban en paralelo. */
+ const key=user?.id||'';
+ if(profileJob&&profileJobFor===key)return profileJob;
+ profileJobFor=key;
+ profileJob=loadProfileNow(user).finally(()=>{if(profileJobFor===key)profileJob=null});
+ return profileJob;
+}
+async function loadProfileNow(user){
  profile=null;admin=false;if(!user){try{localStorage.removeItem('vg_nuevo_user')}catch{}return}
  const c=await sb();
  try{const {data}=await c.from('vg_users').select('id,name,phone,email,referral_code,total_purchases,rol').eq('id',user.id).maybeSingle();profile=data||null}catch{}
@@ -55,33 +65,58 @@ export async function initAuth(){
  initP=(async()=>{
   captureAuthCallback();
   const c=await sb();
-  c.auth.onAuthStateChange(async(_e,session)=>{
-   const seq=++authSeq;current=session?.user||null;
-   await loadProfile(current);if(seq!==authSeq)return;
-   ready=true;emit();
+  /* NUNCA esperar consultas Supabase dentro de onAuthStateChange:
+     gotrue retiene el candado de la sesión mientras notifica y las
+     consultas (from/rpc) piden ese mismo candado para adjuntar el
+     token: Entrar se quedaba en «Verificando…» para siempre
+     (deadlock documentado de supabase-js). Se agenda fuera. */
+  c.auth.onAuthStateChange((event,session)=>{
+   const seq=++authSeq;
+   if(event==='PASSWORD_RECOVERY')recovery=true;
+   current=session?.user||null;
+   const snapshot=current;
+   setTimeout(async()=>{
+    if(seq!==authSeq)return;
+    try{await loadProfile(snapshot)}catch{}
+    if(seq!==authSeq)return;
+    ready=true;emit();
+   },0);
   });
   try{
    if(pendingCallback){
     const cb=pendingCallback;
-    if(cb.error)throw new Error(cb.error_description||cb.error);
-    if(cb.code){const {error}=await c.auth.exchangeCodeForSession(cb.code);if(error)throw error}
+    if(cb.error)authError=cb.error_description||cb.error;
+    else if(cb.code){const {error}=await c.auth.exchangeCodeForSession(cb.code);if(error)authError=error.message}
     else if(cb.access_token&&cb.refresh_token){
      const {error}=await c.auth.setSession({access_token:cb.access_token,refresh_token:cb.refresh_token});
-     if(error)throw error;
+     if(error)authError=error.message;
     }
    }
-   const {data,error}=await c.auth.getSession();if(error)throw error;
-   const seq=++authSeq;current=data.session?.user||null;
-   await loadProfile(current);if(seq===authSeq){ready=true;emit()}
+   const {data,error}=await c.auth.getSession();
+   if(error){
+    /* Token guardado revocado o vencido (p. ej. sesión renovada en
+       otro navegador): se limpia y se sigue SIN sesión. Antes esto
+       lanzaba y cada intento de Entrar volvía a fallar igual, y la
+       cuenta «optimista» de localStorage abría con sesión muerta. */
+    try{localStorage.removeItem('vg_sb_auth');localStorage.removeItem('vg_nuevo_user')}catch{}
+    current=null;profile=null;admin=false;
+   }else{
+    const seq=++authSeq;current=data.session?.user||null;
+    try{await loadProfile(current)}catch{}
+    if(seq!==authSeq)return authState();
+   }
+   ready=true;emit();
   }catch(e){
+   /* initAuth nunca debe tumbar los botones: se reporta y la app
+      sigue sin sesión, con el acceso disponible para reintentar. */
    authError=e?.message||'No se pudo completar el acceso.';
-   current=null;profile=null;admin=false;ready=true;emit();throw e;
+   current=null;profile=null;admin=false;ready=true;emit();
   }finally{
    pendingCallback=null;
    try{sessionStorage.removeItem(PENDING_KEY);sessionStorage.removeItem(NEXT_KEY)}catch{}
   }
   return authState();
- })().catch(e=>{initP=null;throw e});
+ })();
  return initP;
 }
 export async function signInGoogle(next='cuenta'){

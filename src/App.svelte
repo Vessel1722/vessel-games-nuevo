@@ -83,7 +83,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
    {#if res.cod.length}<h4>XBOX ONE / SERIES — CÓDIGO</h4>{#each res.cod as x}<button onclick={()=>{res=null;open({id:'cod-'+x.slug,title:x.title,price:x.price,list:x.precio_lista,image:x.image,tag:'Xbox',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.platform})}}><span>{x.title}</span><b>{money(x.price)}</b></button>{/each}{/if}
    {#if res.cta.length}<h4>XBOX CUENTAS — CUENTA NUEVA</h4>{#each res.cta as x}<button onclick={()=>{res=null;open({id:'cta-'+x.slug,title:x.title,price:x.venta_mxn,from:true,image:x.image,tag:'Xbox Cuentas',categoryLabel:'Xbox Cuentas',delivery:'Se entrega en cuenta nueva',region:x.platform,desc:x.platform,cuenta:true})}}><span>{x.title}</span><b>DESDE {money(x.venta_mxn)}</b></button>{/each}{/if}
    {#if res.prod.length}<h4>PRODUCTOS</h4>{#each res.prod as x}<button onclick={()=>{res=null;load(x.category==='gaming'?'coins':x.category)}}><span>{x.title}</span><b>Ver</b></button>{/each}{/if}
-   {#if !res.cod.length&&!res.cta.length&&!res.prod.length}<button>Sin resultados para “{q}”</button>{/if}
+   {#if !res.cod.length&&!res.cta.length&&!res.prod.length}<p class="no-results">Sin resultados para “{q}”</p>{/if}
   </div>{/if}
  </div>
  <div class="head-actions">
@@ -154,7 +154,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {:else}<p class="desc">Todavía no tienes favoritos. Toca el corazón de una tarjeta para guardarla aquí y en tu cuenta.</p>{/each}
 <button class="add buy" onclick={()=>showFavs=false}>Seguir viendo</button></aside></div>{/if}
 {#if detail}<div class="overlay" role="dialog"><div class="modal" class:modal-redes={detail.categoryLabel==='Redes'}><button class="x" onclick={()=>detail=null}>×</button>
-{#if detail.image}<div class="mimg-wrap" class:service-img={detail.watermark}><img class="mimg" class:contain={detail.fit==='contain'||detail.watermark} src={img(detail.image,640)} alt={modalTitle}></div>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
+{#if detail.image}<div class="mimg-wrap" class:service-img={detail.watermark} class:game-img={!detail.watermark}><img class="mimg" class:contain={detail.fit==='contain'||detail.watermark} src={img(detail.image,640)} alt={modalTitle}></div>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
 <div class="mbody"><small>{detail.tag||''}</small><h2>{modalTitle}</h2>
 {#if modalDesc}<p class="desc">{modalDesc}</p>{/if}
 <div class="modal-meta">
@@ -176,7 +176,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#if cuentaTotal>0&&cuentaTotal<200}<p class="note">Compra mínima $200 MXN solo en cuenta nueva: llevas {money(cuentaTotal)}, te faltan {money(200-cuentaTotal)}.</p>{/if}
 <p style="font-size:19px">Total <b>{money(total)}</b></p><button class="add buy" disabled={!items.length||(cuentaTotal>0&&cuentaTotal<200)} onclick={openCheckout}>Ir a pagar</button></aside></div>{/if}
 
-{#if showAuth&&AuthModal}<AuthModal next={sec==='panel'?'panel':'cuenta'} onclose={()=>{showAuth=false;if(!auth.user&&(sec==='cuenta'||sec==='panel'))load('inicio')}} ondone={async()=>{showAuth=false;await ensureAuth();if(auth.user)load(sec==='panel'?'panel':'cuenta')}}/>{/if}
+{#if showAuth&&AuthModal}<AuthModal next={sec==='panel'?'panel':'cuenta'} onclose={()=>{showAuth=false;if(!auth.user&&(sec==='cuenta'||sec==='panel'))load('inicio')}} ondone={async()=>{showAuth=false;try{await ensureAuth()}catch(e){console.error('Post-login',e)}if(auth.user)load(sec==='panel'?'panel':'cuenta');else{appError='La sesión no se confirmó. Intenta entrar de nuevo.';setTimeout(()=>appError='',6000)}}}/>{/if}
 {#if showAccount&&Account}<Account user={auth.user} profile={auth.profile} admin={auth.admin} onclose={()=>load('inicio')} onopen={x=>{showAccount=false;open(x)}} onadmin={()=>load('panel')} onlogin={openAuth} recovery={auth.recovery}/>{/if}
 {#if showCheckout&&Checkout}<Checkout {items} user={auth.user} profile={auth.profile} onclose={()=>{showCheckout=false;if(auth.user)load('cuenta')}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>track('order_created',{section:sec})}/>{/if}
 {#if showAdmin&&Admin}<Admin user={auth.user} profile={auth.profile} onclose={()=>load('inicio')}/>{/if}

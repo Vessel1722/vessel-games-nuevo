@@ -1,4 +1,4 @@
-<script>let {title,sub='',line='',benefits=[],color='#a855f7',note='',img='/vesselito.webp',count='',covers=[],sec='',icon='◆',pill='SECCIÓN'}= $props();
+<script>let {title,sub='',line='',benefits=[],color='#a855f7',note='',img='/vesselito.webp',count='',covers=[],sec='',icon='◆',pill='SECCIÓN',wide=false}= $props();
 let copied=$state(false);
 function copy(){const url=location.origin+location.pathname+'#'+(sec||location.hash.slice(1));
  (navigator.clipboard?.writeText(url)||Promise.reject()).then(()=>{copied=true;setTimeout(()=>copied=false,2000)}).catch(()=>prompt('Copia este enlace:',url))}</script>
@@ -16,7 +16,7 @@ function copy(){const url=location.origin+location.pathname+'#'+(sec||location.h
   {#if note}<strong class="min-note">{#each note.split('|') as part,i}{#if i}<br>{/if}{part}{/each}</strong>{/if}
  </div>
  <div class="banner-art">
-  {#if covers.length}<div class="banner-covers">{#each covers.slice(0,3) as c}<span class="banner-cover-wrap"><img src={c} alt="" loading="lazy" onerror={e=>e.currentTarget.src='/servicios/streaming.webp'}></span>{/each}</div>{/if}
+  {#if covers.length}<div class="banner-covers" class:wide>{#each covers.slice(0,3) as c}<span class="banner-cover-wrap"><img src={c} alt="" loading="lazy" onerror={e=>e.currentTarget.src='/servicios/streaming.webp'}></span>{/each}</div>{/if}
   <img class="banner-pose" src={img} alt="Vesselito" width="210" height="260" fetchpriority="high">
  </div>
 </section>
