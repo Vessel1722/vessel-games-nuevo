@@ -126,7 +126,7 @@ export async function signInGoogle(next='cuenta'){
 }
 export async function signInEmail(email,password){
  const c=await sb();const {data,error}=await c.auth.signInWithPassword({email:email.trim().toLowerCase(),password});
- if(error)throw new Error(/Email not confirmed/i.test(error.message)?'Confirma tu correo antes de entrar.':/Invalid login/i.test(error.message)?'Correo o contraseña incorrectos.':error.message);
+ if(error)throw new Error(/Email not confirmed/i.test(error.message)?'Confirma tu correo antes de entrar.':/Invalid login/i.test(error.message)?'Correo o contraseña incorrectos.':/failed to fetch|network|fetch/i.test(error.message)?'No se pudo conectar. Revisa tu internet e intenta de nuevo.':'No se pudo entrar. Intenta de nuevo.');
  current=data.user;authError='';await loadProfile(current);ready=true;emit();return authState();
 }
 export async function signUpEmail({name,email,password,phone}){rememberNext('cuenta');
@@ -134,13 +134,13 @@ export async function signUpEmail({name,email,password,phone}){rememberNext('cue
  if(phone){try{const {data}=await c.from('vg_users').select('id').eq('phone',phone).maybeSingle();if(data)throw new Error('Ese WhatsApp ya tiene una cuenta. Inicia sesión.')}catch(e){if(/ya tiene/.test(e.message))throw e}}
  const ref=new URLSearchParams(location.search).get('ref')||localStorage.getItem('vg_ref')||'';
  const {data,error}=await c.auth.signUp({email:email.trim().toLowerCase(),password,options:{emailRedirectTo:location.origin+location.pathname,data:{name:name.trim(),phone,referral_code:ref||undefined}}});
- if(error)throw new Error(/already registered|already exists/i.test(error.message)?'Ese correo ya tiene cuenta. Inicia sesión.':error.message);
+ if(error)throw new Error(/already registered|already exists/i.test(error.message)?'Ese correo ya tiene cuenta. Inicia sesión.':/password/i.test(error.message)?'La contraseña no cumple los requisitos: usa al menos 6 caracteres.':'No se pudo crear la cuenta. Intenta de nuevo.');
  if(data.session){current=data.user;authError='';await loadProfile(current);ready=true;emit()}
  return {needsConfirm:!data.session};
 }
 export async function resetPassword(email){rememberNext('cuenta');
  const c=await sb();const {error}=await c.auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:location.origin+location.pathname});
- if(error)throw error;
+ if(error)throw new Error('No se pudo enviar el correo de recuperación. Intenta de nuevo.');
 }
 export async function updatePassword(password){
  if(!current)throw new Error('Inicia sesión primero.');
