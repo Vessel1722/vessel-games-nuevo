@@ -25,7 +25,6 @@ function copyLink(){const url=location.origin+location.pathname+'#'+(item.sec||l
   <button class="cover" class:contain={item.fit==='contain'} onclick={()=>onopen?.({...item,title})} aria-label={title}>
    {#if item.image}<img class="cover-img" loading="lazy" decoding="async" width="640" height="400" src={img(item.image,640)} alt={title} onerror={e=>{e.currentTarget.src=item.fallbackImage||'/servicios/streaming.webp'}}>{:else}<span class="noimg">VESSEL<br>GAMES</span>{/if}
   </button>
-  {#if service}<img class="watermark" src="/vesselito.webp" alt="" aria-hidden="true">{/if}
   {#if badge}<span class="badge" class:ok={/disponible|refill/i.test(badge)}>{badge}</span>{:else if showDisc}<span class="disc">-{disc}%</span>{/if}
   {#if item.soldout}<span class="soldout-tag">AGOTADO</span>{/if}
   <button class="heart" class:on={fav} aria-label="Favorito" onclick={()=>fav=toggleFav(item)}>{fav?'♥':'♡'}</button>

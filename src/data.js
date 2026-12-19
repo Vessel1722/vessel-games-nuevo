@@ -1,4 +1,5 @@
 import {SUPA,ANON} from './config.js';
+import {serviceImage} from './service-images.js';
 export const currency=()=>localStorage.getItem('vg_currency')||'MXN';
 export function setCurrency(c){localStorage.setItem('vg_currency',c);dispatchEvent(new CustomEvent('currency',{detail:c}))}
 export const money=n=>currency()==='USD'?'$'+(Number(n||0)/17).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD':'$'+Number(n||0).toLocaleString('es-MX')+' MXN';
@@ -20,8 +21,8 @@ const soldoutStock=s=>/soldout|sin existencia|agotado/i.test(String(s||''))||Str
 const isSoldout=p=>soldoutStock(p.stock)||/agotado/i.test(String(p.badge||''));
 const EXTRAS={
  gaming:[
-  {id:'mlbb',title:'Diamantes Mobile Legends',category:'gaming',image:'https://file.topuplist.com/2026/07/1784711720_OkyjmGwIWQ.png',description:'Recarga por ID + servidor',options:[{name:'706 diamantes',price:225},{name:'2,195 diamantes',price:660},{name:'9,288 diamantes',price:2750}],active:true,sort_order:90},
-  {id:'fc27',title:'FC Points FC 27 (Xbox)',category:'gaming',image:'https://drop-assets.ea.com/images/15VqAXZo2fThrwnnfx5cX7/5e8f03989e7dd09e7a150cb0ce784bec/fc-27-ultimate-plus-key-art-16x9.jpg?im=AspectCrop=(16,9),xPosition=0.4354166666666667,yPosition=0.4356481481481482',description:'Código Xbox, canjeas tú mismo en redeem.microsoft.com o en tu consola',options:[{name:'1,050 FC Points',price:185},{name:'2,800 FC Points',price:460},{name:'5,900 FC Points',price:920},{name:'12,000 FC Points',price:1850},{name:'18,500 FC Points',price:2750}],active:true,sort_order:91}],
+  {id:'mlbb',title:'Diamantes Mobile Legends',category:'gaming',image:'/servicios/coins-mlbb.webp',description:'Recarga por ID + servidor',options:[{name:'706 diamantes',price:225},{name:'2,195 diamantes',price:660},{name:'9,288 diamantes',price:2750}],active:true,sort_order:90},
+  {id:'fc27',title:'FC Points FC 27 (Xbox)',category:'gaming',image:'/servicios/coins-fc.webp',description:'Código Xbox, canjeas tú mismo en redeem.microsoft.com o en tu consola',options:[{name:'1,050 FC Points',price:185},{name:'2,800 FC Points',price:460},{name:'5,900 FC Points',price:920},{name:'12,000 FC Points',price:1850},{name:'18,500 FC Points',price:2750}],active:true,sort_order:91}],
 };
 /* Misma fuente que la tienda actual: products (precios vigentes) +
    products_admin (stock/agotados y filas que solo viven ahí) + extras. */
@@ -89,11 +90,9 @@ export async function products(cat){
      description:base+' · '+refill};
    });
   };
-  const imgByPlatform={};
-  for(const p of db)if(p.image&&!imgByPlatform[platformOf(p.title)])imgByPlatform[platformOf(p.title)]=p.image;
   const current=db.filter(p=>p.active!==false&&Number(p.id)>=224)
    .map(p=>({...p,description:cleanDesc(p),refill:refillOf(p),
-     image:p.image||imgByPlatform[platformOf(p.title)]||'/pose-redes.webp',
+     image:serviceImage('redes',p.title),
      options:enrich(p),
      badge:/^Refill/.test(refillOf(p))?refillOf(p):''}));
   const groups=[
