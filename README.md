@@ -59,3 +59,31 @@ compactas DESDE la variante mínima con Ver opciones; COINS con sidebar,
 CTA por paquete y destacados COD 7,200 / Pavos 2,400 / Halo 2,200 /
 Robux 3,000 / FC 12,000; Actas 127 trámites (src/actas-data.js) con
 precios editables de vg_actas_precios encima.
+
+## Cuenta, checkout, panel y soporte (2026-12-18)
+- Login Google/correo con Supabase Auth de la misma base (`vg_sb_auth`),
+  registro, recuperación, perfil en `vg_users`, favoritos/carrito locales +
+  sincronizados en metadatos de la cuenta.
+- Checkout profesional: datos, métodos reales de `vg_datos_pago`
+  (BBVA / Spin by OXXO / Binance Pay cuando Miguel cargó sus datos),
+  comprobante, orden por `vg_create_order_v10fixed` con respaldo insert en
+  `orders`, chat de entrega y mínimo $200 solo en cuenta nueva.
+- Mi cuenta: pedidos/chat, tokens/regalos (`vg_mi_wallet`,
+  `vg_mis_recompensas`, `vg_canjear_recompensa`), favoritos, mensajes
+  directos, soporte/cotización y datos.
+- Panel admin solo si `is_admin()`: Mando, Bandeja con comprobante/chat/
+  entrega/selector manual-Kinguin-SMMTurk, Secciones editables sobre las
+  mismas tablas que lee la tienda, mensajes y analítica/mapa de visitas
+  desde `vg_analytics_events`.
+- Analítica ligera diferida: page_view por sección con ciudad/país en caché.
+
+### Configuración que debe confirmar Miguel
+1. Supabase Auth → URL Configuration: agregar
+   `https://vessel-games-nuevo.vercel.app/**` (y localhost si prueba local)
+   a Redirect URLs para Google/correo.
+2. En `vg_datos_pago`, completar/activar BBVA, Spin by OXXO y Binance Pay;
+   sin número cargado el checkout no deja cobrar por ese método.
+3. Confirmar RLS de escritura admin en tablas editables y
+   `vg_gamepass_precios`; si falta, el panel avisa y no finge guardado.
+4. Decidir segundo admin y activar automáticas Kinguin/SMMTurk solo con
+   saldo, prueba chica y confirmación de que Proceso = pago verificado.
