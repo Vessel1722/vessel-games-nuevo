@@ -54,7 +54,7 @@ const editors={
  inicio:{label:'Inicio · cinta (ticker)',table:'vg_inicio_contenido',select:'id,tipo,titulo,orden,activo',search:'titulo',fields:['titulo','orden'],active:'activo',where:['tipo','cinta']},
  pagos:{label:'Métodos de pago',table:'vg_datos_pago',select:'clave,etiqueta,banco,numero,titular,nota,activo,orden',search:'etiqueta',fields:['clave','etiqueta','banco','numero','titular','nota','orden'],key:'clave',active:'activo'},
  gamepass:{label:'Game Pass',table:'vg_gamepass_precios',select:'*',search:'tipo',fields:['tipo','precio_venta','xbox_precio','estado'],key:'tipo'},
- temporadas:{label:'COINS temporadas',table:'vg_coins_temporadas',select:'*',search:'juego',fields:['juego','etiqueta','imagen','inicio','fin'],active:'activo',hint:'La imagen es el arte del banner de COINS (diseño G): al guardar, la sección lee la temporada vigente de esta misma tabla. Juegos sin fila vigente (hoy mlbb y fc) usan su imagen de servicio.'}
+ temporadas:{label:'COINS temporadas',table:'vg_coins_temporadas',select:'*',search:'juego',fields:['juego','temporada','etiqueta','imagen','inicio','fin'],active:'activo',hint:'La imagen es el arte del banner de COINS (diseño G): al guardar, la sección lee la temporada vigente de esta misma tabla. Juegos sin fila vigente (hoy mlbb y fc) usan su imagen de servicio.'}
 };
 async function loadSection(){
  busy=true;err='';rows=[];const e=editors[section];
@@ -88,10 +88,12 @@ async function saveRow(r){
  busy=false;
 }
 const coinGames=[['free_fire','Free Fire'],['warzone','Warzone'],['fortnite','Fortnite'],['halo','Halo'],['roblox','Roblox'],['mlbb','Mobile Legends'],['fc','FC 27']];
-let newTemp=$state({juego:'free_fire',etiqueta:'',inicio:'',fin:'',imagen:'',activo:true});
+let newTemp=$state({juego:'free_fire',temporada:'',etiqueta:'',inicio:'',fin:'',imagen:'',activo:true});
 async function addTemporada(){
  busy=true;err='';ok='';
- const payload={juego:newTemp.juego,etiqueta:newTemp.etiqueta.trim(),imagen:newTemp.imagen.trim(),inicio:newTemp.inicio||null,fin:newTemp.fin||null,activo:!!newTemp.activo};
+ /* La tabla exige `temporada` NOT NULL además de `etiqueta`: si el campo
+    queda vacío se usa la etiqueta como respaldo para no fallar el insert. */
+ const payload={juego:newTemp.juego,temporada:newTemp.temporada.trim()||newTemp.etiqueta.trim(),etiqueta:newTemp.etiqueta.trim(),imagen:newTemp.imagen.trim(),inicio:newTemp.inicio||null,fin:newTemp.fin||null,activo:!!newTemp.activo};
  try{const c=await sb();const {data,error}=await c.from('vg_coins_temporadas').insert(payload).select();
   if(error)throw error;
   /* Igual que en saveRow: si RLS bloquea la inserción, PostgREST puede
@@ -99,7 +101,7 @@ async function addTemporada(){
      y se muestra el error real en vez de fingir el alta. */
   if(!data?.length)throw new Error('Supabase no insertó ninguna fila (permiso RLS). No se guardó nada; revisa el permiso de escritura de vg_coins_temporadas.');
   ok='Temporada agregada en vg_coins_temporadas; COINS la mostrará mientras esté activa y vigente.';
-  newTemp={juego:'free_fire',etiqueta:'',inicio:'',fin:'',imagen:'',activo:true};
+  newTemp={juego:'free_fire',temporada:'',etiqueta:'',inicio:'',fin:'',imagen:'',activo:true};
   await loadSection();
  }catch(ex){err=ex.message}
  busy=false;
@@ -168,6 +170,7 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  {#if section==='temporadas'}<article class="editor-row"><div class="editor-fields">
   <h4>Agregar temporada</h4>
   <label class="field">juego<select bind:value={newTemp.juego}>{#each coinGames as [id,name]}<option value={id}>{name} ({id})</option>{/each}</select></label>
+  <label class="field">temporada<input bind:value={newTemp.temporada} placeholder="Ej. Temporada 43 · Whimsical Tour"></label>
   <label class="field">etiqueta<input bind:value={newTemp.etiqueta} placeholder="Ej. Temporada 1 · Nombre"></label>
   <label class="field">inicio<input type="date" bind:value={newTemp.inicio}></label>
   <label class="field">fin<input type="date" bind:value={newTemp.fin}></label>
