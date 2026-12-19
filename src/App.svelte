@@ -1,25 +1,26 @@
 <script>
 import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav} from './data.js';
+import {hashParts} from './urlstate.js';
 import {track} from './analytics.js';
 import Inicio from './sections/Inicio.svelte';
 const secs=[['inicio','TODOS','⌂'],['coins','COINS','🪙'],['fortnite','FORTNITE','🎯'],['xbox','XBOX ONE / SERIES','🎮'],['cuentas','XBOX CUENTAS','👤'],['streaming','STREAMING','🍿'],['software','SOFTWARE','💻'],['actas','ACTAS GOB','📄'],['redes','REDES','📱']];
 const valid=new Set([...secs.map(x=>x[0]),'cuenta','panel']);
 const savedUser=(()=>{try{return JSON.parse(localStorage.getItem('vg_nuevo_user')||'null')}catch{return null}})();
-let sec=$state(valid.has(location.hash.slice(1))?location.hash.slice(1):'inicio'),Comp=$state(Inicio),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),showAuth=$state(false),showAccount=$state(false),showCheckout=$state(false),showAdmin=$state(false),auth=$state(savedUser?.id?{user:{id:savedUser.id,email:savedUser.email||''},profile:{name:savedUser.name||''},admin:!!savedUser.admin,ready:false}:{user:null,profile:null,admin:false,ready:false}),AuthModal=$state(null),Account=$state(null),Checkout=$state(null),Admin=$state(null),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),appError=$state(''),searchEl,authPromise=null;
+let sec=$state(valid.has(hashParts().sec)?hashParts().sec:'inicio'),Comp=$state(Inicio),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),showAuth=$state(false),showAccount=$state(false),showCheckout=$state(false),showAdmin=$state(false),auth=$state(savedUser?.id?{user:{id:savedUser.id,email:savedUser.email||''},profile:{name:savedUser.name||''},admin:!!savedUser.admin,ready:false}:{user:null,profile:null,admin:false,ready:false}),AuthModal=$state(null),Account=$state(null),Checkout=$state(null),Admin=$state(null),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),appError=$state(''),searchEl,authPromise=null;
 function showError(e,fallback){console.error(e);appError=fallback+(e?.message?' ('+e.message+')':'');setTimeout(()=>appError='',9000)}
 async function load(s){
  if(!valid.has(s))s='inicio';
  detail=null;
  if(s==='cuenta'||s==='panel'){
   sec=s;Comp=Inicio;
-  if(location.hash!=='#'+s)location.hash=s;
+  if(hashParts().sec!==s)location.hash=s;
   window.scrollTo({top:0});track('page_view',{section:s});
   try{if(s==='cuenta')await openAccount();else await openAdmin()}
   catch(e){showError(e,s==='cuenta'?'No se pudo abrir tu cuenta. Intenta de nuevo.':'No se pudo abrir el panel. Intenta de nuevo.')}
   return;
  }
  showAuth=false;showAccount=false;showAdmin=false;
- sec=s;if(location.hash!=='#'+s)location.hash=s;
+ sec=s;if(hashParts().sec!==s)location.hash=s;
  window.scrollTo({top:0});track('page_view',{section:s});
  if(s==='inicio')Comp=Inicio;
  else if(s==='coins')Comp=(await import('./sections/Coins.svelte')).default;
@@ -41,7 +42,7 @@ async function openCheckout(){try{await ensureAuth()}catch(e){showError(e,'No se
 async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>appError='',6000);await load('cuenta');return}try{Admin=(await import('./Admin.svelte')).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
 addEventListener('cart',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs)}});
 addEventListener('favs',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs)}});
-addEventListener('hashchange',()=>{const s=location.hash.slice(1);if(valid.has(s)&&(s!==sec||s==='cuenta'||s==='panel'))load(s)});
+addEventListener('hashchange',()=>{const s=hashParts().sec;if(valid.has(s)&&(s!==sec||s==='cuenta'||s==='panel'))load(s)});
 addEventListener('cart',()=>items=[...cart]);
 addEventListener('favs',()=>favCount=favs.length);
 addEventListener('currency',e=>cur=e.detail);

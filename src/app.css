@@ -260,6 +260,8 @@ nav.chips.nav-pill button.on{background:linear-gradient(90deg,#7c3aed,#0d9488);b
 .view-toggle{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .view-toggle button{background:#151827;border:0;color:var(--mut);width:42px;height:42px;font-size:18px}
 .view-toggle button.on{background:#23263f;color:var(--mint)}
+.copy-link{background:#151827;border:1px solid var(--line);color:var(--mint);border-radius:10px;height:42px;padding:0 14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.copy-link:hover{background:#23263f}
 .range-details{margin-top:8px;background:#151827;border:1px solid transparent;border-radius:9px;padding:9px 12px}
 .range-details summary{cursor:pointer;font-weight:800;font-size:14px;color:#e9e5ff}
 .range-details .range{margin-top:10px}
