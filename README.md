@@ -41,8 +41,21 @@ src/sections/Inicio.svelte), Game Pass Trial/Personal leyendo la misma
 fuente del panel vía api/gamepass-precios.js, y fila Xbox Cuentas rotando
 12 por día. Paridad visual con la tienda actual aplicada 2026-12-18:
 sidebar desde arriba con banner a la derecha, paginador estilo Kinguin
-[1] de N ›, tarjetas con Comprar morado y precio sin MXN.
+[1] de N ›, tarjetas con Comprar morado y precio con MXN.
 
 Capturas: inicio-pc.png, cuentas-pc.png, streaming-pc.png, inicio-movil.png
 (portadas externas no cargan en el navegador headless de este entorno;
 en un navegador normal cargan de store-images.microsoft.com).
+
+
+Paridad fina 2026-12-18: Inicio en orden actual (hero PROMOCIÓN/Ver
+promoción, recomendado mini COD/Halo/Robux/ML, Cuentas desde $20,
+Todo Vessel 12, beneficios 3, ofertas de la semana, tokens, compra
+fácil, estadísticas/reseñas, FAQ 7); Xbox filtros excluyentes
+One/Series/One-Series con conteos vivos y géneros completos, ORDEN en
+sidebar, Game Pass Código MX; Cuentas carruseles por plataforma con
+Ver todos y rejilla de 50 al filtrar; Streaming/Software 7 columnas
+compactas DESDE la variante mínima con Ver opciones; COINS con sidebar,
+CTA por paquete y destacados COD 7,200 / Pavos 2,400 / Halo 2,200 /
+Robux 3,000 / FC 12,000; Actas 127 trámites (src/actas-data.js) con
+precios editables de vg_actas_precios encima.
