@@ -2,6 +2,11 @@
 import {signInGoogle,signInEmail,signUpEmail,resetPassword} from './auth.js';
 let {onclose,ondone,next='cuenta'}=$props();
 let tab=$state('login'),name=$state(''),email=$state(''),password=$state(''),phone=$state(''),showPass=$state(false),busy=$state(false),err=$state(''),ok=$state('');
+/* Red de seguridad: al cliente nunca le llega texto técnico crudo
+   (inglés de Supabase, errores de red o de módulos). Los mensajes ya
+   traducidos en auth.js pasan tal cual; lo demás se generaliza. */
+const TECH=/failed to fetch|dynamically|network|fetch|supabase|postgrest|auth session|http|error\s*\d{3}|jwt|token|uuid|violates|constraint/i;
+const cleanErr=e=>{const m=e?.message||'';return m&&!TECH.test(m)?m:'Algo salió mal. Revisa tu conexión e intenta de nuevo.'};
 async function run(fn,{success='',done=true}={}){
  busy=true;err='';ok='';
  try{
@@ -9,7 +14,7 @@ async function run(fn,{success='',done=true}={}){
   if(success)ok=typeof success==='function'?success(r):success;
   if(r?.needsConfirm)tab='login';
   else if(done&&!r?.needsConfirm)setTimeout(()=>ondone?.(),350);
- }catch(e){err=e.message||'No se pudo completar.'}
+ }catch(e){console.error(e);err=cleanErr(e)}
  busy=false;
 }
 const validEmail=()=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());

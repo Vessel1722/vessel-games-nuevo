@@ -55,7 +55,7 @@ const editors={
  inicio:{label:'Inicio · cinta (ticker)',table:'vg_inicio_contenido',select:'id,tipo,titulo,orden,activo',search:'titulo',fields:['titulo','orden'],active:'activo',where:['tipo','cinta']},
  pagos:{label:'Métodos de pago',table:'vg_datos_pago',select:'clave,etiqueta,banco,numero,titular,nota,activo,orden',search:'etiqueta',fields:['clave','etiqueta','banco','numero','titular','nota','orden'],key:'clave',active:'activo'},
  gamepass:{label:'Game Pass',table:'vg_gamepass_precios',select:'*',search:'tipo',fields:['tipo','precio_venta','xbox_precio','estado'],key:'tipo'},
- temporadas:{label:'COINS temporadas',table:'vg_coins_temporadas',select:'*',search:'juego',fields:['juego','temporada','etiqueta','imagen','inicio','fin'],active:'activo',hint:'La imagen es el arte del banner de COINS (diseño G): al guardar, la sección lee la temporada vigente de esta misma tabla. Juegos sin fila vigente (hoy mlbb y fc) usan su imagen de servicio.'}
+ temporadas:{label:'COINS temporadas',table:'vg_coins_temporadas',select:'*',search:'juego',fields:['juego','temporada','etiqueta','imagen','inicio','fin'],active:'activo',hint:'La imagen es el arte del banner de COINS (diseño G): al guardar, la sección lee la temporada vigente de esta misma tabla. Un juego sin fila vigente usa su imagen de servicio.'}
 };
 async function loadSection(){
  busy=true;err='';rows=[];const e=editors[section];

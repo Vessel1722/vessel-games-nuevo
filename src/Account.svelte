@@ -21,7 +21,7 @@ async function load(){
   if(w.status==='fulfilled')wallet=first(w.value);
   if(r.status==='fulfilled')rewards=first(r.value);
   if(cfg.status==='fulfilled'&&!cfg.value.error)config=cfg.value.data||[];
- }catch(e){err=e.message}
+ }catch(e){console.error(e);err='No se pudo cargar tu cuenta completa. Revisa tu conexión e intenta de nuevo.'}
  busy=false;
 }
 load();

@@ -6,9 +6,13 @@ header{position:sticky;top:0;z-index:30;height:68px;display:flex;align-items:cen
 .logo{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;text-align:left;flex:none;color:#fff}
 .logo img{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 4px 10px #8b5cf688)}
 .logo .name{font-size:27px;font-weight:950;letter-spacing:.03em;line-height:1;white-space:nowrap}
-.logo .name b{background:linear-gradient(90deg,#a855f7,#22f1d1);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* Wordmark como producción (vesselgames.xyz, medido de su header):
+   VESSEL blanco puro y GAMES con degradado morado → índigo → azul
+   cielo (#a855f7 → #8481db → #52add7). Antes terminaba en menta
+   (#22f1d1) y la clase .glitch le ponía franjas rosa/cian a todo el
+   nombre: Miguel lo vio «de un color diferente» (auditoría v8). */
+.logo .name b{background:linear-gradient(90deg,#a855f7,#8481db 55%,#52add7);-webkit-background-clip:text;background-clip:text;color:transparent}
 .logo small{display:block;font-size:8.5px;font-weight:800;letter-spacing:.24em;color:var(--mut);margin-top:4px;white-space:nowrap}
-.glitch{position:relative;text-shadow:2px 0 #ff004c88,-2px 0 #00e5ff88}
 .search{position:relative;flex:1;max-width:620px;margin:auto;display:flex;align-items:center}
 .search-ico{position:absolute;left:16px;color:var(--mut);font-size:19px;pointer-events:none}
 .search input{width:100%;background:#141625;border:1px solid #ffffff1c;color:#fff;border-radius:12px;padding:12px 74px 12px 42px;font-size:15px;outline:none}
@@ -301,9 +305,25 @@ nav.chips.nav-pill button.on{background:linear-gradient(90deg,#7c3aed,#0d9488);b
 .benefits article{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
 .benefits span{font-size:27px}.benefits b{display:block;margin:9px 0 6px;font-size:17px}
 .benefits p{color:var(--mut);line-height:1.5;margin:0}
-.tokens-block{display:flex;justify-content:space-between;align-items:center;gap:22px;background:linear-gradient(90deg,#24104a,#07303a);border:1px solid #8b5cf655;border-radius:18px;padding:24px;margin-top:36px}
-.tokens-block h2{margin:0 0 8px}.tokens-block p{color:#dfe5f8;margin:0;line-height:1.55;max-width:760px}
-.tokens-block .add{width:auto;flex:none}
+/* Tokens v8: el bloque pasaba desapercibido (una caja más del inicio).
+   Ahora: marco con brillo animado sutil, Vesselito protagonista,
+   insignia de regalos, CTA grande y columna de saldo/regalo. El texto
+   honesto se mantiene igual. */
+.tokens-block{position:relative;display:grid;grid-template-columns:170px minmax(0,1fr) 300px;align-items:center;gap:26px;background:linear-gradient(100deg,#2b1454 0%,#17102e 52%,#07303a 100%);border:1.5px solid #a855f7;border-radius:20px;padding:28px;margin-top:36px;overflow:hidden;box-shadow:0 0 0 1px #22f1d133,0 0 34px #8b5cf633,0 18px 44px #00000055;animation:tokensGlow 3.6s ease-in-out infinite}
+.tokens-block:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,#ffffff14 48%,transparent 62%);transform:translateX(-120%);animation:tokensShine 5.5s ease-in-out infinite;pointer-events:none}
+@keyframes tokensGlow{0%,100%{box-shadow:0 0 0 1px #22f1d133,0 0 22px #8b5cf626,0 18px 44px #00000055}50%{box-shadow:0 0 0 1px #a855f766,0 0 44px #8b5cf655,0 18px 44px #00000055}}
+@keyframes tokensShine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+@media(prefers-reduced-motion:reduce){.tokens-block,.tokens-block:before{animation:none}}
+.tokens-vesselito{width:170px;height:190px;object-fit:contain;filter:drop-shadow(0 14px 20px #000a);position:relative;z-index:1}
+.tokens-copy{position:relative;z-index:1;min-width:0}
+.tokens-badge{display:inline-block;background:linear-gradient(90deg,#7c3aed,#0d9488);color:#fff;font-size:11px;font-weight:950;letter-spacing:.16em;padding:6px 13px;border-radius:99px;margin-bottom:10px}
+.tokens-block h2{margin:0 0 8px;font-size:clamp(26px,2.6vw,34px)}
+.tokens-block p{color:#dfe5f8;margin:0;line-height:1.55;max-width:760px}
+.tokens-side{position:relative;z-index:1;background:#0d0f18b8;border:1px solid #a855f755;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.tokens-side .tokens-gift{font-size:14.5px;line-height:1.5}
+.tokens-side .tokens-gift b{color:var(--mint)}
+.tokens-cta{width:100%;font-size:16.5px;padding:15px 18px;box-shadow:0 10px 26px #7c3aed55}
+.tokens-side small{color:var(--mut);font-weight:750;text-align:center}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .steps article{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
 .steps b{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:linear-gradient(90deg,#7c3aed,#0d9488);font-size:18px}
@@ -332,14 +352,21 @@ nav.chips.nav-pill button.on{background:linear-gradient(90deg,#7c3aed,#0d9488);b
  .grid.g5{grid-template-columns:repeat(2,1fr)}
  .card-desc{min-height:0}
  .todo-grid{grid-template-columns:1fr 1fr}.benefits{grid-template-columns:1fr}
- .tokens-block{flex-direction:column;align-items:flex-start}
+ .tokens-block{grid-template-columns:1fr;padding:22px 18px;gap:18px}
+ .tokens-vesselito{width:120px;height:130px;margin:0 auto}
+ .tokens-side{width:100%}
  .footer-links{grid-template-columns:1fr}
  .to-top{bottom:92px}
  .results-head .count{width:100%}
 }
 
 /* ===== Paridad fina vs tienda actual (2026-12-18) ===== */
-html,body{overflow-x:hidden;max-width:100%}
+/* overflow-x:hidden en html/body ROMPE position:sticky de los laterales
+   (verificado en auditoría v8: la sidebar se iba con el scroll, top -1109).
+   clip recorta igual el desborde horizontal SIN crear contenedor de
+   scroll, y la sidebar se queda fija en top:128. hidden queda de
+   respaldo para navegadores sin soporte de clip. */
+html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
 main,.section-main,.layout,.grid,.home-top{min-width:0}
 img,video{max-width:100%}
 .promo-pill{display:inline-block;width:fit-content;background:#f97316;color:#fff;font-size:11px;font-weight:950;letter-spacing:.18em;padding:6px 13px;border-radius:99px}
@@ -464,7 +491,7 @@ footer{padding:24px 2.2vw 92px}
 .link-btn{background:none;border:0;color:var(--mint);font-weight:850;padding:10px 0}
 .auth-modal{grid-template-columns:300px 1fr;width:min(820px,96vw)}
 .auth-brand{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;background:radial-gradient(circle at 50% 35%,#2b1454,#0d0f18 72%)}
-.auth-brand img{width:170px;height:170px;object-fit:contain}.auth-brand h2{margin:8px 0 2px}.auth-brand h2 b{background:linear-gradient(90deg,#a855f7,#22f1d1);-webkit-background-clip:text;background-clip:text;color:transparent}
+.auth-brand img{width:170px;height:170px;object-fit:contain}.auth-brand h2{margin:8px 0 2px}.auth-brand h2 b{background:linear-gradient(90deg,#a855f7,#8481db 55%,#52add7);-webkit-background-clip:text;background-clip:text;color:transparent}
 .auth-brand p{color:var(--mut);font-size:10px;letter-spacing:.22em;font-weight:900}
 .auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:#171a29;border-radius:12px;padding:4px;margin-bottom:16px}
 .auth-tabs button{background:none;border:0;color:var(--mut);border-radius:9px;padding:11px;font-weight:900}.auth-tabs button.on{background:linear-gradient(90deg,#7c3aed,#0d9488);color:#fff}
@@ -509,6 +536,7 @@ footer{padding:24px 2.2vw 92px}
 @media(max-width:900px){.account{grid-template-columns:1fr;max-height:96vh}.account-side{padding:16px}.account-side img{display:none}.account-side nav{flex-direction:row;overflow-x:auto}.account-side nav button{white-space:nowrap}.account-main{padding:19px}.kpis{grid-template-columns:1fr 1fr}.gift-grid,.fav-grid{grid-template-columns:1fr 1fr}.checkout-grid{grid-template-columns:1fr}.auth-modal{grid-template-columns:1fr}.auth-brand{padding:18px}.auth-brand img{width:92px;height:92px}.editor-row{grid-template-columns:1fr}.editor-fields,.option-editor{grid-template-columns:1fr 1fr}.analytics-grid{grid-template-columns:1fr}.amap-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.pay-methods{grid-template-columns:1fr}.steps{font-size:11.5px}.gift-grid,.fav-grid{grid-template-columns:1fr}.order-steps{grid-template-columns:1fr 1fr}}
 .app-error{position:sticky;top:68px;z-index:90;display:flex;gap:12px;align-items:center;justify-content:space-between;margin:10px auto;max-width:1180px;padding:12px 16px;border:1px solid #f87171;border-radius:12px;background:#450a0a;color:#fee2e2;font-weight:700;box-shadow:0 10px 30px #0008}.app-error button{background:none;border:0;color:inherit;font-size:22px;cursor:pointer}
+@media(max-width:760px){.app-error{top:112px}}
 
 /* Panel/modal: fondo bloqueado y scroll propio (PC + móvil) */
 html.modal-open,body.modal-open{overflow:hidden!important;overscroll-behavior:none}

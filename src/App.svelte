@@ -1,13 +1,18 @@
 <script>
 import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav} from './data.js';
 import {hashParts} from './urlstate.js';
+import {dyn,isChunkError,reloadOnce} from './chunkreload.js';
 import {track} from './analytics.js';
 import Inicio from './sections/Inicio.svelte';
 const secs=[['inicio','TODOS','⌂'],['coins','COINS','🪙'],['fortnite','FORTNITE','🎯'],['xbox','XBOX ONE / SERIES','🎮'],['cuentas','XBOX CUENTAS','👤'],['streaming','STREAMING','🍿'],['software','SOFTWARE','💻'],['actas','ACTAS GOB','📄'],['redes','REDES','📱']];
 const valid=new Set([...secs.map(x=>x[0]),'cuenta','panel']);
 const savedUser=(()=>{try{return JSON.parse(localStorage.getItem('vg_nuevo_user')||'null')}catch{return null}})();
 let sec=$state(valid.has(hashParts().sec)?hashParts().sec:'inicio'),Comp=$state(Inicio),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),showAuth=$state(false),showAccount=$state(false),showCheckout=$state(false),showAdmin=$state(false),auth=$state(savedUser?.id?{user:{id:savedUser.id,email:savedUser.email||''},profile:{name:savedUser.name||''},admin:!!savedUser.admin,ready:false}:{user:null,profile:null,admin:false,ready:false}),AuthModal=$state(null),Account=$state(null),Checkout=$state(null),Admin=$state(null),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),appError=$state(''),searchEl,authPromise=null;
-function showError(e,fallback){console.error(e);appError=fallback+(e?.message?' ('+e.message+')':'');setTimeout(()=>appError='',9000)}
+/* El cliente solo ve el mensaje limpio en español; el detalle técnico
+   va a la consola. Antes se pegaba e.message crudo al aviso y al entrar
+   a la cuenta salía «…(Failed to fetch dynamically imported module:
+   https://…/assets/Account-….js)» (reporte de Miguel, auditoría v8). */
+function showError(e,fallback){console.error(e);appError=fallback;setTimeout(()=>appError='',9000)}
 async function load(s){
  if(!valid.has(s))s='inicio';
  detail=null;
@@ -22,13 +27,18 @@ async function load(s){
  showAuth=false;showAccount=false;showAdmin=false;
  sec=s;if(hashParts().sec!==s)location.hash=s;
  window.scrollTo({top:0});track('page_view',{section:s});
- if(s==='inicio')Comp=Inicio;
- else if(s==='coins')Comp=(await import('./sections/Coins.svelte')).default;
- else if(s==='xbox')Comp=(await import('./sections/Xbox.svelte')).default;
- else if(s==='cuentas')Comp=(await import('./sections/Cuentas.svelte')).default;
- else if(s==='actas')Comp=(await import('./sections/Actas.svelte')).default;
- else if(s==='fortnite')Comp=(await import('./sections/Fortnite.svelte')).default;
- else Comp=(await import('./sections/Productos.svelte')).default;
+ /* dyn(): si el chunk de la sección ya no existe tras un despliegue,
+    se recarga una vez en vez de quedarse la pantalla congelada con un
+    rechazo sin manejar (antes load() no tenía catch para secciones). */
+ try{
+  if(s==='inicio')Comp=Inicio;
+  else if(s==='coins')Comp=(await dyn(import('./sections/Coins.svelte'))).default;
+  else if(s==='xbox')Comp=(await dyn(import('./sections/Xbox.svelte'))).default;
+  else if(s==='cuentas')Comp=(await dyn(import('./sections/Cuentas.svelte'))).default;
+  else if(s==='actas')Comp=(await dyn(import('./sections/Actas.svelte'))).default;
+  else if(s==='fortnite')Comp=(await dyn(import('./sections/Fortnite.svelte'))).default;
+  else Comp=(await dyn(import('./sections/Productos.svelte'))).default;
+ }catch(e){if(isChunkError(e)&&reloadOnce())return;showError(e,'No se pudo cargar la sección. Intenta de nuevo.')}
 }
 load(sec);
 async function ensureAuth(){const m=await import('./auth.js');if(!authPromise){authPromise=(async()=>{m.onAuth(async st=>{auth=st;if(st.user){const meta=st.user.user_metadata||{};if(meta.vg_cart?.length)setCart([...cart,...meta.vg_cart]);if(meta.vg_favorites?.length)setFavs([...favs,...meta.vg_favorites]);m.syncUserData(cart,favs)}});await m.initAuth()})().catch(e=>{authPromise=null;throw e})}await authPromise;return m}
@@ -36,10 +46,10 @@ const needsAuthNow=sec==='cuenta'||sec==='panel'||!!savedUser?.id||(()=>{try{ret
 if(needsAuthNow)ensureAuth().catch(e=>showError(e,'No se pudo completar el acceso. Entra con tu correo y contraseña.'));
 else if('requestIdleCallback'in window)requestIdleCallback(()=>ensureAuth().catch(e=>console.error('Auth init',e)),{timeout:3500});
 else setTimeout(()=>ensureAuth().catch(e=>console.error('Auth init',e)),1800);
-async function openAuth(){try{AuthModal=(await import('./AuthModal.svelte')).default;showAuth=true}catch(e){showError(e,'No se pudo abrir el acceso. Recarga la página e intenta de nuevo.');throw e}}
-async function openAccount(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}try{Account=(await import('./Account.svelte')).default;showAccount=true}catch(e){showError(e,'No se pudo abrir tu cuenta. Intenta de nuevo.');throw e}}
-async function openCheckout(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión. Puedes entrar desde el checkout.')}try{Checkout=(await import('./Checkout.svelte')).default;showCart=false;showCheckout=true;track('checkout_open',{section:sec})}catch(e){showError(e,'No se pudo abrir el pago. Tu carrito sigue guardado; intenta de nuevo.');throw e}}
-async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>appError='',6000);await load('cuenta');return}try{Admin=(await import('./Admin.svelte')).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
+async function openAuth(){try{AuthModal=(await dyn(import('./AuthModal.svelte'))).default;showAuth=true}catch(e){showError(e,'No se pudo abrir el acceso. Recarga la página e intenta de nuevo.');throw e}}
+async function openAccount(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}try{Account=(await dyn(import('./Account.svelte'))).default;showAccount=true}catch(e){showError(e,'No se pudo abrir tu cuenta. Intenta de nuevo.');throw e}}
+async function openCheckout(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión. Puedes entrar desde el checkout.')}try{Checkout=(await dyn(import('./Checkout.svelte'))).default;showCart=false;showCheckout=true;track('checkout_open',{section:sec})}catch(e){showError(e,'No se pudo abrir el pago. Tu carrito sigue guardado; intenta de nuevo.');throw e}}
+async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>appError='',6000);await load('cuenta');return}try{Admin=(await dyn(import('./Admin.svelte'))).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
 addEventListener('cart',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs)}});
 addEventListener('favs',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs)}});
 addEventListener('hashchange',()=>{const s=hashParts().sec;if(valid.has(s)&&(s!==sec||s==='cuenta'||s==='panel'))load(s)});
@@ -75,7 +85,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 <header>
  <button class="logo" onclick={()=>load('inicio')} aria-label="Vessel Games inicio">
   <img class="logo-mark" src="/logo-vessel.webp" alt="Vesselito rompiendo el marco">
-  <span class="logo-txt"><span class="name glitch" data-text="VESSEL GAMES">VESSEL <b>GAMES</b></span><small>TU PRÓXIMA PARTIDA EMPIEZA AQUÍ</small></span>
+  <span class="logo-txt"><span class="name">VESSEL <b>GAMES</b></span><small>TU PRÓXIMA PARTIDA EMPIEZA AQUÍ</small></span>
  </button>
  <div class="search"><svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.8-3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
   <input bind:this={searchEl} placeholder="Buscar juegos, cuentas, software, monedas..." bind:value={q} oninput={buscar} onfocus={buscar}>
