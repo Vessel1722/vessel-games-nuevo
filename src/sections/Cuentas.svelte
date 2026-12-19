@@ -1,22 +1,43 @@
 <script>
-import {supaCount,countOnly} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
-let {onopen}= $props();let q=$state(''),plat=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),items=$state([]),total=$state(0),loading=$state(false),list=$state(false),gridEl,counts=$state({});
+import {supa,supaCount,countOnly} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
+let {onopen}= $props();
+let q=$state(''),plat=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),
+ items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),groups=$state([]),bannerCovers=$state([]);
+/* Sidebar abreviada como pidió Miguel. One y Series incluyen los
+   One / Series al filtrar; el carrusel los agrupa aparte. */
 const plats=[['','Todos'],['Clásico','Xbox Clásico'],['Xbox 360','Xbox 360'],['Xbox One','Xbox One'],['Xbox Series','Xbox Series']];
-const platFilter=v=>v==='Xbox One'?'platform=ilike.*One*':v==='Xbox Series'?'platform=ilike.*Series*':v?`platform=eq.${encodeURIComponent(v)}`:'';
+const platFilter=v=>v==='Xbox One'?'platform=in.('+encodeURIComponent('"Xbox One","Xbox One / Series"')+')'
+ :v==='Xbox Series'?'platform=in.('+encodeURIComponent('"Xbox Series","Xbox One / Series"')+')'
+ :v?`platform=eq.${encodeURIComponent(v)}`:'';
+const noBundle=x=>!/bundle|paquete|collection|colecci|pack|trilogy|trilog/i.test(x.title);
+const mapItem=x=>({id:'cta-'+x.slug,title:x.title,image:x.image,price:x.venta_mxn,
+ list:x.mx&&x.mx>x.venta_mxn?x.mx:null,from:true,tag:'Xbox Cuentas',categoryLabel:'Xbox Cuentas',
+ delivery:'Se entrega en cuenta nueva',desc:x.platform,cuenta:true,sec:'cuentas',copyLink:true,tags:[x.platform,'Cuenta nueva']});
+let grouped=$derived(!plat&&!q&&!min&&!max&&!preset&&sort==='rec'&&page===0);
+async function loadGroups(){
+ const defs=[['Clásico','Xbox Clásico'],['Xbox 360','Xbox 360'],['Xbox One','Xbox One'],['Xbox Series','Xbox Series'],['Xbox One / Series','Xbox One / Series']];
+ const sel='select=slug,title,image,venta_mxn,mx,platform&status=eq.active&venta_mxn=gte.20&order=mx.desc,venta_mxn.asc,slug.asc&limit=40';
+ const rs=await Promise.allSettled(defs.map(([v])=>supa('vg_xbox_tr',sel+'&platform=eq.'+encodeURIComponent(v))));
+ groups=defs.map(([v,label],i)=>({v,label,items:(rs[i].status==='fulfilled'?rs[i].value:[]).filter(noBundle).slice(0,12).map(mapItem)})).filter(g=>g.items.length);
+ bannerCovers=groups.flatMap(g=>g.items.slice(0,1).map(x=>x.image)).slice(0,3);
+}
 async function load(reset=true){if(reset)page=0;loading=true;
- /* Recomendado NO es alfabético (símbolos/números primero) ni el más
-    barato (también abre con números): mayor valor en México primero,
-    con desempate estable. Precio menor sí es venta ascendente. */
- const ord=sort==='mayor'?'venta_mxn.desc,slug.asc':sort==='nombre'?'title.asc,slug.asc':sort==='menor'?'venta_mxn.asc,slug.asc':'mx.desc,venta_mxn.asc,slug.asc';
+ /* Recomendado: desde $20, 360/Clásico primero en carruseles y sin
+    bundles caros; en rejilla, mayor valor en México con precio bajo. */
+ const ord=sort==='mayor'?'venta_mxn.desc,slug.asc':sort==='nombre'?'title.asc,slug.asc'
+  :sort==='menor'?'venta_mxn.asc,slug.asc':'mx.desc,venta_mxn.asc,slug.asc';
  let f=`select=slug,title,image,venta_mxn,mx,platform&status=eq.active&order=${ord}&limit=50&offset=`+(page*50);
+ if(sort==='rec'&&!q)f+='&venta_mxn=gte.20&venta_mxn=lte.300';
  if(q)f+=`&title=ilike.*${encodeURIComponent(q)}*`;
  if(plat)f+=`&`+platFilter(plat);
  if(min)f+=`&venta_mxn=gte.${min}`;if(max)f+=`&venta_mxn=lte.${max}`;if(preset)f+=`&venta_mxn=lte.${preset}`;
- try{const d=await supaCount('vg_xbox_tr',f);total=d.total;
-  items=d.rows.map(x=>({id:'cta-'+x.slug,title:x.title,image:x.image,price:x.venta_mxn,
-   list:x.mx&&x.mx>x.venta_mxn?x.mx:null,from:true,tag:'Xbox Cuentas',categoryLabel:'Xbox Cuentas',
-   delivery:'Se entrega en cuenta nueva',desc:x.platform,cuenta:true}));
+ try{
+  if(grouped&&!groups.length)await loadGroups();
+  const d=await supaCount('vg_xbox_tr',f);total=d.total;
+  items=d.rows.filter(x=>sort!=='rec'||noBundle(x)).map(mapItem);
+  if(!bannerCovers.length)bannerCovers=items.slice(0,3).map(x=>x.image);
  }catch(e){console.error(e)}finally{loading=false}}
+function verTodos(v){plat=v==='Xbox One / Series'?'Xbox One':v;sort='rec';load();gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
 function goPage(n){page=n;load(false);gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
 let t;function later(){clearTimeout(t);t=setTimeout(()=>load(),300)}
 function limpiar(){q='';plat='';min='';max='';preset=0;sort='rec';load()}
@@ -29,7 +50,6 @@ load();
  counts={tot:vals[0],plats:vals.slice(1,5),p100:vals[5],p300:vals[6],p500:vals[7],p1000:vals[8]};})();
 </script>
 <div class="layout section-layout">
- <!-- Sidebar abreviada como pidió Miguel: plataformas + precio. -->
  <aside class="side">
   <h3>Plataforma</h3>
   {#each plats as [v,l],i}
@@ -41,26 +61,35 @@ load();
    <div class="range"><label>Desde $<input type="number" min="0" placeholder="0" bind:value={min} onchange={()=>load()}></label>
    <label>Hasta $<input type="number" min="0" placeholder="Sin límite" bind:value={max} onchange={()=>load()}></label></div>
   </details>
+  <h3>Orden</h3>
+  {#each [['rec','Recomendado'],['menor','Precio menor'],['mayor','Precio mayor'],['nombre','Nombre A-Z']] as [v,l]}
+   <button class:on={sort===v} onclick={()=>{sort=v;load()}}><span>{l}</span></button>{/each}
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
  </aside>
  <div class="section-main">
-  <Banner title="Xbox Cuentas" icon="👤" sub="Juegos en cuenta nueva, solo para ti. Arma tu combo y ahorra." line="Xbox Clásico · Xbox 360 · Xbox One · Xbox Series" benefits={["Cuenta nueva","Entrega inmediata"]} color="#a855f7" img="/pose-cuentas.webp" sec="cuentas" note="COMPRA MÍNIMA $200 MXN|EN ESTA SECCIÓN" count={counts.tot?counts.tot.toLocaleString('es-MX')+' juegos':''} covers={items.slice(0,3).map(x=>x.image)}/>
+  <Banner title="Xbox Cuentas" icon="👤" sub="Juegos en cuenta nueva, solo para ti. Arma tu combo y ahorra." line="Xbox Clásico · Xbox 360 · Xbox One · Xbox Series" benefits={["Cuenta nueva","Entrega inmediata"]} color="#a855f7" img="/pose-cuentas.webp" sec="cuentas" pill="XBOX CUENTAS" note="COMPRA MÍNIMA $200 MXN|EN ESTA SECCIÓN" count={counts.tot?counts.tot.toLocaleString('es-MX')+' juegos':''} covers={bannerCovers}/>
+  <p class="min-explain">La compra mínima es de <b>$200 MXN por cuenta</b>: suma varios juegos en cuenta nueva hasta llegar a $200. Los juegos en código y otros servicios no cuentan para ese mínimo.</p>
   <div class="tools results-head" bind:this={gridEl}>
-   <span class="count"><b>{total.toLocaleString('es-MX')}</b> juegos · 50 por página</span>
+   <span class="count">{#if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos · 50 por página{:else}Juegos en cuenta nueva{/if}</span>
    <input placeholder="Buscar juego…" bind:value={q} oninput={later} aria-label="Buscar juego">
-   <label class="sort-label">Orden
-    <select bind:value={sort} onchange={()=>load()} aria-label="Ordenar">
-     <option value="rec">Recomendado</option><option value="menor">Precio menor</option>
-     <option value="mayor">Precio mayor</option><option value="nombre">Nombre A-Z</option>
-    </select></label>
    <div class="view-toggle" role="group" aria-label="Vista">
     <button class:on={!list} onclick={()=>list=false} aria-label="Cuadrícula" title="Cuadrícula">▦</button>
     <button class:on={list} onclick={()=>list=true} aria-label="Lista" title="Lista">☰</button>
    </div>
   </div>
-  <div class="grid g4">{#each items as item (item.id)}<Card {item} {onopen} {list}/>{/each}</div>
-  {#if loading&&!items.length}<div class="grid g4" aria-busy="true">{#each Array(8) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>
-  {:else if !items.length}<div class="empty">Sin resultados.</div>{/if}
-  <Pager {page} {total} onpage={goPage}/>
+  {#if grouped&&groups.length}
+   {#each groups as g}
+    <section class="plat-group">
+     <h2 class="sec">{g.label} <small>desde $20 MXN · cuenta nueva</small>
+      <button class="sec-link" onclick={()=>verTodos(g.v)}>Ver todos</button></h2>
+     <div class="carousel-row">{#each g.items as item (item.id)}<Card {item} {onopen}/>{/each}</div>
+    </section>
+   {/each}
+  {:else}
+   <div class="grid g4">{#each items as item (item.id)}<Card {item} {onopen} {list}/>{/each}</div>
+   {#if loading&&!items.length}<div class="grid g4" aria-busy="true" aria-label="Cargando juegos">{#each Array(8) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>
+   {:else if !loading&&!items.length}<div class="empty">Sin resultados con esos filtros.</div>{/if}
+   {#if total!=null}<Pager {page} {total} onpage={goPage}/>{/if}
+  {/if}
  </div>
 </div>

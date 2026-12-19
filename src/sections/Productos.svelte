@@ -11,46 +11,45 @@ $effect(()=>{loaded=false;items=[];serv='';q='';min='';max='';preset=0;sort='rec
      Precio de tarjeta = primera opción (Netflix $90, CCleaner $245),
      no el mínimo entre variantes. */
   items=d.map((p,i)=>{const opts=(p.options||[]).filter(o=>o.price>0);
+   const minOpt=opts.reduce((a,o)=>!a||o.price<a.price?o:a,null);
    return{id:cat+'-'+p.id,title:p.title,service:base(p.title),image:p.image,
-    price:opts[0]?.price||0,list:opts[0]?.old_price||null,from:false,
+    price:minOpt?.price||0,list:minOpt?.old_price||null,from:opts.length>1,
     tag:catLabel,categoryLabel:catLabel,options:opts,desc:p.description,
-    badge:p.badge||(cat==='software'||cat==='streaming'?'Disponible':''),
-    fit:cat==='streaming'?'contain':undefined,soldout:p.soldout,order:i}});
+    badge:p.soldout?'':(p.badge||(cat==='software'||cat==='streaming'?'Disponible':'')),
+    fit:cat==='streaming'?'contain':undefined,soldout:p.soldout,order:i,cta:'Ver opciones'}});
   loaded=true}).catch(e=>{err='No se pudo cargar: '+e.message;loaded=true})});
 let servicios=$derived([...new Set(items.map(x=>x.service))]);
 let servCount=s=>items.filter(x=>x.service===s).length;
 let view=$derived(items.filter(x=>(!serv||x.service===serv)&&(!q||x.title.toLowerCase().includes(q.toLowerCase()))&&(!min||x.price>=+min)&&(!max||x.price<=+max)&&(!preset||x.price<=preset))
  .sort((a,b)=>sort==='menor'?a.price-b.price||a.order-b.order:sort==='mayor'?b.price-a.price||a.order-b.order:sort==='nombre'?a.title.localeCompare(b.title):a.order-b.order));
 function limpiar(){q='';min='';max='';preset=0;sort='rec';serv=''}
-let gridClass=$derived(cat==='streaming'||cat==='software'?'grid g4':'grid g5');
+let gridClass=$derived(cat==='streaming'||cat==='software'?'grid g7 compact-grid':'grid g5');
 </script>
 <div class="layout section-layout">
  <aside class="side">
   {#if cat!=='software'}
    <h3>{cat==='redes'?'Red social':'Servicio'}</h3>
-   <button class:on={!serv} onclick={()=>serv=''}><span>Todos</span><em>{items.length}</em></button>
+   <button class:on={!serv} onclick={()=>serv=''}><span>Todos</span>{#if loaded}<em>{items.length}</em>{/if}</button>
    {#each servicios as s}<button class:on={serv===s} onclick={()=>serv=s}><span>{s}</span><em>{servCount(s)}</em></button>{/each}
   {/if}
   <h3>Precio</h3>
   {#each [[0,'Todos los precios'],[100,'Hasta $100'],[300,'Hasta $300'],[500,'Hasta $500'],[1000,'Hasta $1,000']] as [v,l]}
-   <button class:on={preset===v} onclick={()=>preset=v}><span>{l}</span><em>{v?items.filter(x=>x.price<=v).length:items.length}</em></button>{/each}
+   <button class:on={preset===v} onclick={()=>preset=v}><span>{l}</span>{#if loaded}<em>{v?items.filter(x=>x.price<=v).length:items.length}</em>{/if}</button>{/each}
   <details class="range-details">
    <summary>Rango de precio</summary>
    <div class="range"><label>Desde $<input type="number" min="0" placeholder="0" bind:value={min}></label>
    <label>Hasta $<input type="number" min="0" placeholder="Sin límite" bind:value={max}></label></div>
   </details>
+  <h3>Orden</h3>
+  {#each [['rec','Recomendado'],['menor','Precio menor'],['mayor','Precio mayor'],['nombre','Nombre A-Z']] as [v,l]}
+   <button class:on={sort===v} onclick={()=>sort=v}><span>{l}</span></button>{/each}
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
  </aside>
  <div class="section-main">
   <Banner {title} {sub} {line} {benefits} {color} {img} {sec} {icon} count={loaded?items.length+' productos':''} covers={items.slice(0,3).map(x=>x.image)}/>
   <div class="tools results-head">
-   <span class="count"><b>{view.length}</b> de {items.length} productos</span>
+   <span class="count">{#if loaded}<b>{view.length}</b> de {items.length} productos{:else}{title}{/if}</span>
    <input placeholder="Buscar…" bind:value={q} aria-label="Buscar en la sección">
-   <label class="sort-label">Orden
-    <select bind:value={sort} aria-label="Ordenar">
-     <option value="rec">Recomendado</option><option value="menor">Precio menor</option>
-     <option value="mayor">Precio mayor</option><option value="nombre">Nombre A-Z</option>
-    </select></label>
    <div class="view-toggle" role="group" aria-label="Vista">
     <button class:on={!list} onclick={()=>list=false} aria-label="Cuadrícula" title="Cuadrícula">▦</button>
     <button class:on={list} onclick={()=>list=true} aria-label="Lista" title="Lista">☰</button>
@@ -59,6 +58,6 @@ let gridClass=$derived(cat==='streaming'||cat==='software'?'grid g4':'grid g5');
   {#if err}<p class="err">{err}</p>
   {:else if !loaded}<div class={gridClass} aria-busy="true" aria-label="Cargando productos">{#each Array(8) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span><span class="sk-line"></span></div></div>{/each}</div>
   {:else if !view.length}<div class="empty"><p>No encontré productos con esos filtros.</p><button class="cta" onclick={limpiar}>Limpiar filtros</button></div>
-  {:else}<div class={gridClass}>{#each view as item (item.id)}<Card {item} {onopen} {list}/>{/each}</div>{/if}
+  {:else}<div class={gridClass}>{#each view as item (item.id)}<Card {item} {onopen} {list} compact={cat==='streaming'||cat==='software'}/>{/each}</div>{/if}
  </div>
 </div>
