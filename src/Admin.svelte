@@ -87,6 +87,23 @@ async function saveRow(r){
  }catch(ex){err=ex.message}
  busy=false;
 }
+const coinGames=[['free_fire','Free Fire'],['warzone','Warzone'],['fortnite','Fortnite'],['halo','Halo'],['roblox','Roblox'],['mlbb','Mobile Legends'],['fc','FC 27']];
+let newTemp=$state({juego:'free_fire',etiqueta:'',inicio:'',fin:'',imagen:'',activo:true});
+async function addTemporada(){
+ busy=true;err='';ok='';
+ const payload={juego:newTemp.juego,etiqueta:newTemp.etiqueta.trim(),imagen:newTemp.imagen.trim(),inicio:newTemp.inicio||null,fin:newTemp.fin||null,activo:!!newTemp.activo};
+ try{const c=await sb();const {data,error}=await c.from('vg_coins_temporadas').insert(payload).select();
+  if(error)throw error;
+  /* Igual que en saveRow: si RLS bloquea la inserción, PostgREST puede
+     regresar 0 filas sin error; sin filas devueltas no se guardó nada
+     y se muestra el error real en vez de fingir el alta. */
+  if(!data?.length)throw new Error('Supabase no insertó ninguna fila (permiso RLS). No se guardó nada; revisa el permiso de escritura de vg_coins_temporadas.');
+  ok='Temporada agregada en vg_coins_temporadas; COINS la mostrará mientras esté activa y vigente.';
+  newTemp={juego:'free_fire',etiqueta:'',inicio:'',fin:'',imagen:'',activo:true};
+  await loadSection();
+ }catch(ex){err=ex.message}
+ busy=false;
+}
 async function loadAnalytics(){
  busy=true;err='';
  try{const c=await sb();const {data,error}=await c.from('vg_analytics_events').select('id,created_at,session_id,event_type,product_name,section,city,region,country').order('created_at',{ascending:false}).limit(5000);if(error)throw error;analytics=data||[]}
@@ -148,6 +165,16 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  <div class="tools"><select bind:value={section} onchange={loadSection}>{#each Object.entries(editors) as [id,e]}<option value={id}>{e.label}</option>{/each}</select>
  <input bind:value={editQ} placeholder="Buscar para editar" onkeydown={e=>e.key==='Enter'&&loadSection()}><button class="viewbtn" onclick={loadSection}>Buscar</button></div>
  {#if editors[section].hint}<p class="desc">{editors[section].hint}</p>{/if}
+ {#if section==='temporadas'}<article class="editor-row"><div class="editor-fields">
+  <h4>Agregar temporada</h4>
+  <label class="field">juego<select bind:value={newTemp.juego}>{#each coinGames as [id,name]}<option value={id}>{name} ({id})</option>{/each}</select></label>
+  <label class="field">etiqueta<input bind:value={newTemp.etiqueta} placeholder="Ej. Temporada 1 · Nombre"></label>
+  <label class="field">inicio<input type="date" bind:value={newTemp.inicio}></label>
+  <label class="field">fin<input type="date" bind:value={newTemp.fin}></label>
+  <label class="field">imagen<input bind:value={newTemp.imagen} placeholder="URL del arte del banner"></label>
+  <label class="check"><input type="checkbox" bind:checked={newTemp.activo}> Activa</label>
+  <div class="editor-save"><button class="add" disabled={busy} onclick={addTemporada}>Agregar temporada</button></div>
+ </div></article>{/if}
  {#each rows as r}<article class="editor-row" class:noimg={!r.image&&!r.imagen}>
   {#if r.image||r.imagen}<img src={img(r.image||r.imagen,160)} alt="">{/if}
   <div class="editor-fields">{#each editors[section].fields as f}<label class="field">{f}<input bind:value={r[f]} disabled={r._readonly}></label>{/each}
