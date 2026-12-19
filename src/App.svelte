@@ -1,15 +1,15 @@
 <script>
 import {cart,removeCart,mxn,img,addCart,supa} from './data.js';
 const secs=[['inicio','Todos','#7c3aed'],['coins','COINS','#facc15'],['fortnite','Fortnite','#38bdf8'],['xbox','Xbox','#22c55e'],['cuentas','Xbox Cuentas','#a855f7'],['streaming','Streaming','#ef4444'],['software','Software','#60a5fa'],['actas','Actas','#f59e0b'],['redes','Redes','#ec4899']];
-let sec=$state(location.hash.slice(1)||'inicio'),Comp=$state(null),showCart=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),loginNote=$state(false);
-async function load(s){sec=s;location.hash=s;detail=null;window.scrollTo({top:0});
+const valid=new Set(secs.map(x=>x[0]));let sec=$state(valid.has(location.hash.slice(1))?location.hash.slice(1):'inicio'),Comp=$state(null),showCart=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),loginNote=$state(false);
+async function load(s){if(!valid.has(s))s='inicio';sec=s;if(location.hash!=='#'+s)location.hash=s;detail=null;window.scrollTo({top:0});
  if(s==='inicio')Comp=(await import('./sections/Inicio.svelte')).default;
  else if(s==='xbox')Comp=(await import('./sections/Xbox.svelte')).default;
  else if(s==='cuentas')Comp=(await import('./sections/Cuentas.svelte')).default;
  else if(s==='actas')Comp=(await import('./sections/Actas.svelte')).default;
  else if(s==='fortnite')Comp=(await import('./sections/Fortnite.svelte')).default;
  else Comp=(await import('./sections/Productos.svelte')).default;}
-load(sec);addEventListener('cart',()=>items=[...cart]);
+load(sec);addEventListener('hashchange',()=>{const s=location.hash.slice(1);if(s!==sec)load(s)});addEventListener('cart',()=>items=[...cart]);
 const props={coins:{cat:'gaming',title:'COINS',sub:'Diamantes, CODPoints, Pavos, Robux y más para tus juegos.',line:'Free Fire · Warzone · Fortnite · Halo · Mobile Legends',benefits:['Recarga por ID','Entrega inmediata'],color:'#facc15',img:'/pose-coins.webp'},
 streaming:{cat:'streaming',title:'STREAMING',sub:'Netflix, MAX, Disney+, Prime Video, Spotify, Crunchyroll y más.',line:'Cuenta o perfil · 1 mes o más',benefits:['Entrega inmediata','Garantía del servicio'],color:'#ef4444',img:'/pose-streaming.webp'},
 software:{cat:'software',title:'SOFTWARE',sub:'Office, Windows, antivirus, IA y licencias para tu PC.',line:'Office 365 · ChatGPT · Canva · Adobe',benefits:['Entrega inmediata','Activación guiada'],color:'#60a5fa',img:'/pose-software.webp'},
@@ -41,7 +41,7 @@ function buscar(){clearTimeout(t);if(q.trim().length<2){res=null;return}
  <button class="cartbtn" onclick={()=>showCart=true}>🛒 Carrito{#if items.length}<em>{items.length}</em>{/if}</button></div>
 </header>
 <nav class="chips">{#each secs as [id,label,c]}<button style="--c:{c}" class:on={sec===id} onclick={()=>load(id)}>{label}</button>{/each}</nav>
-<main>{#if Comp}<Comp {...(props[sec]||{})} onopen={open} go={load}/>{:else}<p>Cargando…</p>{/if}</main>
+<main>{#if Comp}{#key sec}<Comp {...(props[sec]||{})} onopen={open} go={load}/>{/key}{:else}<p>Cargando…</p>{/if}</main>
 <footer><div class="fname">VESSEL <b>GAMES</b></div><div class="social"><span>Facebook</span><span>Instagram</span><span>TikTok</span></div>
 <p>TU PRÓXIMA PARTIDA EMPIEZA AQUÍ · Precios en MXN · Entrega inmediata</p></footer>
 <nav class="bottomnav">
@@ -53,12 +53,12 @@ function buscar(){clearTimeout(t);if(q.trim().length<2){res=null;return}
 </nav>
 {#if loginNote}<div class="overlay"><div class="modal" style="grid-template-columns:1fr"><button class="x" onclick={()=>loginNote=false}>×</button><div class="mbody"><h2>Entrar</h2><p class="desc">El login se conecta en la siguiente etapa del proyecto nuevo. Tu carrito se guarda en este dispositivo.</p><button class="add" onclick={()=>loginNote=false}>Entendido</button></div></div></div>{/if}
 {#if detail}<div class="overlay" role="dialog"><div class="modal"><button class="x" onclick={()=>detail=null}>×</button>
-{#if detail.image}<img class="mimg" src={img(detail.image,640)} alt={detail.title}>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
+{#if detail.image}<img class="mimg" class:contain={detail.fit==='contain'} src={img(detail.image,640)} alt={detail.title}>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
 <div class="mbody"><small>{detail.tag||''}</small><h2>{detail.title}</h2>
 {#if detail.desc}<p class="desc">{detail.desc}</p>{/if}
 {#if detail.options}{#each detail.options as o}<button class="opt" class:on={selOpt===o} onclick={()=>selOpt=o}>{o.name} · <b>{mxn(o.price)}</b></button>{/each}
 <button class="add" onclick={()=>addCart({...detail,id:detail.id+'-'+selOpt.name,price:selOpt.price,title:detail.title+' — '+selOpt.name})}>+ Agregar al carrito</button>
-{:else}<p class="price">{mxn(detail.price)}{#if detail.list&&detail.list>detail.price}<s>{mxn(detail.list)}</s>{/if}</p>
+{:else}<p class="price"><span class="amt">{mxn(detail.price)}</span>{#if detail.list&&detail.list>detail.price}<s>{mxn(detail.list)}</s>{/if}</p>
 <button class="add" onclick={()=>addCart(detail)}>+ Agregar al carrito</button>{/if}
 {#if detail.cuenta}<p class="note">Compra mínima $200 MXN en juegos en cuenta nueva. Se entrega en cuenta nueva, solo para ti.</p>{/if}
 </div></div></div>{/if}
