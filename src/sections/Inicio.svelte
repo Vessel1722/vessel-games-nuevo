@@ -1,10 +1,10 @@
 <script>
-import {supa,supaCount,countOnly,products,minPrice,money} from '../data.js';import Card from '../Card.svelte';
+import {supa,supaCount,countOnly,products,minPrice,money} from '../data.js';import {serviceImage} from '../service-images.js';import Card from '../Card.svelte';
 let {onopen,go}= $props();
 /* Snapshot local: Inicio pinta al instante con la última copia buena
    (sin skeletons, sin contadores en — y sin Recomendado vacío) y los
    datos reales refrescan encima en segundo plano. */
-const SNAP_KEY='vg_nuevo_inicio_v2';
+const SNAP_KEY='vg_nuevo_inicio_v3';
 const SNAP=(()=>{try{const c=JSON.parse(localStorage.getItem(SNAP_KEY)||'null');
  return c&&Date.now()-c.ts<864e5?c:{}}catch{return{}}})();
 let ofertas=$state(SNAP.ofertas||[]),cuentas=$state(SNAP.cuentas||[]),streaming=$state(SNAP.streaming||[]),
@@ -17,7 +17,7 @@ addEventListener('currency',()=>cur++);
    es solo esta oferta; en Software sigue su precio de catálogo. */
 const hero=[
  {id:'hero-gta-vi',title:'Grand Theft Auto VI',sub:'Xbox Series X|S · SE ENTREGA EN CÓDIGO',price:1350,list:1499,image:'/gta-vi-hero.jpg',tag:'SE ENTREGA EN CÓDIGO',categoryLabel:'Xbox',delivery:'Se entrega en código'},
- {id:'hero-office',title:'Office 365 · 12 meses',sub:'Precio especial solo en esta oferta',price:120,list:285,image:'/office-hero.jpg',tag:'OFERTA',categoryLabel:'Software',delivery:'Entrega digital'}];
+ {id:'hero-office',title:'Office 365 · 12 meses',sub:'Precio especial solo en esta oferta',price:120,list:285,image:'/office-hero.webp',tag:'OFERTA',categoryLabel:'Software',delivery:'Entrega digital'}];
 const iv=setInterval(()=>slide=(slide+1)%hero.length,6000);
 supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,generos&status=eq.active&price=lte.300&order=price.asc,slug.asc&limit=60')
  .then(d=>{const map=x=>({id:'cod-'+x.slug,title:x.title,image:x.image,price:x.price,list:x.precio_lista,tag:'Xbox',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.generos||x.platform});
@@ -42,19 +42,19 @@ supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,genero
 /* Fila Streaming agrupada como la sección: 16 productos. */
 products('streaming').then(d=>{const rank=p=>/viki/i.test(p.title)?0:/youtube/i.test(p.title)?1:/spotify/i.test(p.title)?2:3;
  streaming=[...d].sort((a,b)=>rank(a)-rank(b)).slice(0,12).map(p=>{const opts=(p.options||[]).filter(o=>o.price>0);
- return{id:'streaming-'+p.id,title:p.title,image:p.image,price:opts[0]?.price||0,from:opts.length>1,tag:'Streaming',categoryLabel:'Streaming',options:opts,desc:p.description,badge:p.soldout?'Agotado':(p.badge||'Disponible'),fit:'contain',fallbackImage:'/servicios/streaming.webp',watermark:true,soldout:p.soldout,cta:'Ver opciones',delivery:'Perfil o cuenta · ver variantes',tags:[opts[0]?.name].filter(Boolean)}})}).catch(()=>{});
+ return{id:'streaming-'+p.id,title:p.title,image:serviceImage('streaming',p.title),price:opts[0]?.price||0,from:opts.length>1,tag:'Streaming',categoryLabel:'Streaming',options:opts,desc:p.description,badge:p.soldout?'Agotado':(p.badge||'Disponible'),fit:'contain',fallbackImage:'/servicios/streaming.webp',watermark:true,soldout:p.soldout,cta:'Ver opciones',delivery:'Perfil o cuenta · ver variantes',tags:[opts[0]?.name].filter(Boolean)}})}).catch(()=>{});
 fetch('/api/gamepass-precios').then(r=>r.ok?r.json():null).then(d=>{
  const nom={trial:'Game Pass Ultimate · Trial (cuentas nuevas)',personal:'Game Pass Ultimate · Personal (no acumulable)'};
  gp=(d?.productos||[]).filter(p=>p.estado==='activo'&&nom[p.tipo])
-  .map(p=>({id:'gp-'+p.tipo,title:nom[p.tipo],price:p.precio_venta,list:p.xbox_precio,tag:'Game Pass',categoryLabel:'Game Pass',delivery:'Se entrega en cuenta nueva',cuenta:true,image:'/gamepass.jpg',desc:'Xbox One / Series · cuenta nueva'}));
+  .map(p=>({id:'gp-'+p.tipo,title:nom[p.tipo],price:p.precio_venta,list:p.xbox_precio,tag:'Game Pass',categoryLabel:'Game Pass',delivery:'Se entrega en cuenta nueva',cuenta:true,image:'/gamepass.webp',desc:'Xbox One / Series · cuenta nueva'}));
 }).catch(()=>{});
 products('gaming').then(d=>{const p=d.find(x=>x.title.toLowerCase().includes('free fire'));
- if(p)ff={id:'coin-'+p.id,title:'Diamantes Free Fire',image:p.image||'/servicios/coins-free-fire.webp',fallbackImage:'/servicios/coins-free-fire.webp',watermark:true,price:minPrice(p),from:true,tag:'Coins',categoryLabel:'Coins',options:p.options,desc:'Recarga diamantes al mejor precio, con entrega rápida.'}}).catch(()=>{});
+ if(p)ff={id:'coin-'+p.id,title:'Diamantes Free Fire',image:serviceImage('gaming',p.title),fallbackImage:'/servicios/coins-free-fire.webp',watermark:true,price:minPrice(p),from:true,tag:'Coins',categoryLabel:'Coins',options:p.options,desc:'Recarga diamantes al mejor precio, con entrega rápida.'}}).catch(()=>{});
 products('gaming').then(d=>{
  const picks=[['codpoints','CODPoints Warzone'],['halo','Créditos Halo Infinite'],['robux','Robux para Roblox'],['mobile legends','Diamantes Mobile Legends']];
  reco=picks.map(([key,label])=>{const p=d.find(x=>x.title.toLowerCase().includes(key));if(!p)return null;
   const opts=(p.options||[]).filter(o=>o.price>0);
-  return{id:'coin-'+p.id,title:label,image:p.image||'/servicios/coins-free-fire.webp',fallbackImage:'/servicios/coins-free-fire.webp',watermark:true,price:Math.min(...opts.map(o=>o.price)),from:true,tag:'COINS',categoryLabel:'COINS',options:opts,desc:key==='codpoints'?'2,400 CP desde $295 MXN · Solo Xbox':p.description,badge:p.badge,cta:'Ver opciones'}}).filter(Boolean);
+  return{id:'coin-'+p.id,title:label,image:serviceImage('gaming',label),fallbackImage:'/servicios/coins-free-fire.webp',watermark:true,price:Math.min(...opts.map(o=>o.price)),from:true,tag:'COINS',categoryLabel:'COINS',options:opts,desc:key==='codpoints'?'2,400 CP desde $295 MXN · Solo Xbox':p.description,badge:p.badge,cta:'Ver opciones'}}).filter(Boolean);
 }).catch(()=>{});
 supa('vg_inicio_contenido','select=titulo,orden&tipo=eq.cinta&activo=eq.true&order=orden.asc')
  .then(d=>ticker=d.map(x=>x.titulo)).catch(()=>{});

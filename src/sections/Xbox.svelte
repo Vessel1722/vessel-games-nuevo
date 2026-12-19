@@ -22,7 +22,7 @@ load();
   try{const r=await fetch(url);if(r.ok){d=await r.json();break}}catch{}}
  const nom={trial:'Game Pass Ultimate · Trial (cuentas nuevas)',personal:'Game Pass Ultimate · Personal (no acumulable)'};
  gp=(d?.productos||[]).filter(x=>x.estado==='activo'&&nom[x.tipo]).map(x=>({
-  id:'gp-'+x.tipo,title:nom[x.tipo],edition:'Cuenta nueva',image:'/gamepass.jpg',
+  id:'gp-'+x.tipo,title:nom[x.tipo],edition:'Cuenta nueva',image:'/gamepass.webp',
   price:x.precio_venta,list:x.xbox_precio,tag:'Game Pass',categoryLabel:'Game Pass',
   delivery:'Se entrega en cuenta nueva',region:'Xbox One / Series',cuenta:true,
   desc:'Xbox One / Series · cuenta nueva · compra mínima $200 MXN en cuenta nueva',

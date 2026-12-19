@@ -1,6 +1,6 @@
 <script>
 import {products,supa,money,addCart} from '../data.js';import Banner from '../Banner.svelte';
-let {onopen}= $props();let items=$state([]),seasons=$state({}),sel=$state({}),added=$state(''),cur=$state(0),err=$state(''),activeCoin=$state(''),preset=$state(0),sort=$state('rec'),min=$state(''),max=$state('');
+let {onopen}= $props();let items=$state([]),sel=$state({}),added=$state(''),cur=$state(0),err=$state(''),activeCoin=$state(''),preset=$state(0),sort=$state('rec'),min=$state(''),max=$state('');
 addEventListener('currency',()=>cur++);
 /* Las 7 monedas, en el orden de la tienda actual. Fuera Juegos Retro,
    Game Pass (no es moneda). */
@@ -21,7 +21,6 @@ products('gaming').then(d=>{
  for(const it of items){/* Destacado como la tienda actual por moneda. */
   const rec=it.options.findIndex(o=>o.name.replace(/\s/g,'').includes(it.hot));it.rec=rec>=0?rec:Math.min(1,it.options.length-1);sel[it.id]=it.rec}
 }).catch(e=>err='No se pudo cargar COINS: '+e.message);
-supa('vg_coins_temporadas','select=juego,etiqueta,imagen&activo=eq.true').then(d=>{for(const s of d)seasons[s.juego]=s}).catch(()=>{});
 let view=$derived(items.filter(it=>(!preset||it.minPrice<=preset)&&(!min||it.minPrice>=+min)&&(!max||it.minPrice<=+max))
  .sort((a,b)=>sort==='menor'?a.minPrice-b.minPrice:sort==='mayor'?b.minPrice-a.minPrice:sort==='nombre'?a.title.localeCompare(b.title):items.indexOf(a)-items.indexOf(b)));
 function limpiar(){preset=0;sort='rec';min='';max='';activeCoin=''}
@@ -51,12 +50,12 @@ function recargar(it,i){if(i!=null)sel[it.id]=i;const o=it.options[sel[it.id]??0
 {#if err}<p class="err">{err}</p>{:else if !items.length}<div class="coins" aria-busy="true">{#each Array(3) as _}<div class="coin-banner skeleton"><div class="coin-main"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>{/if}
 <div class="coins">
 {#each view as it (it.id)}
- <section class="coin-banner" id={it.id}><img class="watermark coin-watermark" src="/vesselito.webp" alt="" aria-hidden="true">
-  <div class="coin-bg">{#if seasons[it.season]?.imagen}<img src={seasons[it.season].imagen} alt="" loading="lazy">{:else if it.image}<img src={it.image} alt="" loading="lazy">{/if}<span class="coin-veil"></span></div>
+ <section class="coin-banner" id={it.id}>
+  <div class="coin-bg">{#if it.image}<img src={it.image} alt="" loading="lazy">{/if}<span class="coin-veil"></span></div>
   <div class="coin-main">
    <div class="coin-head">{#if it.image}<img class="coin-thumb" src={it.image} alt={it.title} loading="lazy">{/if}
     <div>{#if it.eventBadge}<span class="event-badge">{it.eventBadge}</span>{/if}{#if it.badge}<span class="coin-badge">{it.badge}</span>{/if}
-     <h2>{it.icon} {it.marketing}</h2><p><b>{it.title}</b> · {it.sub}{#if seasons[it.season]} · {seasons[it.season].etiqueta}{/if}</p></div>
+     <h2>{it.icon} {it.marketing}</h2><p><b>{it.title}</b> · {it.sub}</p></div>
     {#key cur}<div class="coin-from"><small>DESDE</small><b>{money(Math.min(...it.options.map(o=>o.price)))}</b></div>{/key}
    </div>
    <div class="coin-packs">

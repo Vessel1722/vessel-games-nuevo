@@ -1,10 +1,9 @@
 <script>
-import {products} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
+import {products} from '../data.js';import {serviceImage,serviceFallback} from '../service-images.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
 let {cat,title,sub,line,benefits,color,img,onopen,sec='',icon='◆'}= $props();
 let q=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),serv=$state(''),list=$state(false),items=$state([]),err=$state(''),loaded=$state(false);
 const base=t=>{const x=t.replace(/^(Perfil|Cuenta)\s+/i,'').split(/[ ·—-]/)[0];return x==='IG'?'Instagram':x};
 const catLabel={streaming:'Streaming',software:'Software',redes:'Redes'}[cat]||title;
-const redesTile=t=>'/servicios/redes-'+(/instagram|^ig\b/i.test(t)?'instagram':/tiktok/i.test(t)?'tiktok':/facebook/i.test(t)?'facebook':/youtube/i.test(t)?'youtube':/^x\b/i.test(t)?'x':/telegram/i.test(t)?'telegram':/twitch/i.test(t)?'twitch':/kick/i.test(t)?'kick':'spotify')+'.webp';
 $effect(()=>{loaded=false;items=[];serv='';q='';min='';max='';preset=0;sort='rec';err='';
  products(cat).then(d=>{
   /* Agrupado como la actual: UNA tarjeta por producto (Streaming 16,
@@ -17,7 +16,7 @@ $effect(()=>{loaded=false;items=[];serv='';q='';min='';max='';preset=0;sort='rec
       como la actual (CCleaner $245). Redes: DESDE el paquete menor. */
    const mainOpt=cat==='redes'?minOpt:opts[0];
    const variants=[...new Set(opts.map(o=>o.name.split(/[·-]/)[0].trim()).filter(Boolean))].slice(0,3);
-   return{id:cat+'-'+p.id,title:p.title,service:base(p.title),image:cat==='redes'?redesTile(p.title):(p.image||'/servicios/'+cat+'.webp'),fallbackImage:cat==='redes'?redesTile(p.title):'/servicios/'+cat+'.webp',watermark:true,
+   return{id:cat+'-'+p.id,title:p.title,service:base(p.title),image:serviceImage(cat,p.title),fallbackImage:serviceFallback(cat),watermark:true,
     price:mainOpt?.price||0,list:mainOpt?.old_price||null,from:opts.length>1,
     tag:catLabel,categoryLabel:catLabel,options:opts,desc:p.description,
     refill:p.refill||'',delivery:cat==='redes'?'Entrega a tu usuario o enlace':cat==='streaming'?'Perfil o cuenta · ver variantes':'Entrega digital · ver variantes',
