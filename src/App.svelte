@@ -61,8 +61,8 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
    <button class:on={cur==='USD'} onclick={()=>setCurrency('USD')}>USD</button>
   </div>
   <button class="head-link" onclick={()=>loginNote=true}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Entrar</button>
-  <button class="head-link" onclick={()=>showFavs=true}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S4 15.5 4 9.8A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Favoritos<em>{favCount}</em></button>
-  <button class="cartbtn" onclick={()=>showCart=true}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2A2 2 0 0 0 9.4 17h7.9a2 2 0 0 0 2-1.6L20.5 8H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20.4" r="1.6" fill="currentColor"/><circle cx="17.5" cy="20.4" r="1.6" fill="currentColor"/></svg>Carrito<em>{items.length}</em></button>
+  <button class="head-link" onclick={()=>showFavs=true}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S4 15.5 4 9.8A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Favoritos{#if favCount}<em>{favCount}</em>{/if}</button>
+  <button class="cartbtn" onclick={()=>showCart=true}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2A2 2 0 0 0 9.4 17h7.9a2 2 0 0 0 2-1.6L20.5 8H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20.4" r="1.6" fill="currentColor"/><circle cx="17.5" cy="20.4" r="1.6" fill="currentColor"/></svg>Carrito{#if items.length}<em>{items.length}</em>{/if}</button>
  </div>
 </header>
 <nav class="chips nav-pill" aria-label="Secciones">{#each secs as [id,label,icon]}<button class:on={sec===id} onclick={()=>load(id)}><span aria-hidden="true">{icon}</span>{label}</button>{/each}</nav>
@@ -85,7 +85,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
  <div class="footer-main">
   <div class="footer-brand">
    <button class="logo" onclick={()=>load('inicio')}><img src="/vesselito.webp" alt="Vesselito"><span class="logo-txt"><span class="name">VESSEL <b>GAMES</b></span><small>TU PRÓXIMA PARTIDA EMPIEZA AQUÍ</small></span></button>
-   <p>Marketplace digital · Atención por chat en el sitio · Entrega estimada de 20 minutos a 2 horas según flujo de pedidos.</p>
+   <p>Atención por chat en el sitio · Entrega estimada de 20 minutos a 2 horas según flujo de pedidos.</p>
   </div>
   <div class="footer-pay"><b>Métodos de pago aceptados</b>
    <div><span>BBVA</span><span>Spin by OXXO</span><span>Binance Pay</span></div></div>
@@ -93,11 +93,8 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
    <button onclick={()=>load('inicio')}>Catálogo</button>
    <button onclick={()=>load('xbox')}>Xbox One / Series</button>
    <button onclick={()=>load('cuentas')}>Xbox Cuentas</button>
-   <button onclick={()=>load('streaming')}>Streaming</button>
-   <button onclick={()=>load('software')}>Software</button>
    <a href="#condiciones-servicio" onclick={openConditions}>Condiciones del servicio</a>
-   <a href="#condiciones-servicio" onclick={openConditions}>Términos y condiciones</a>
-   <a href="#condiciones-servicio" onclick={openConditions}>Aviso de privacidad</a>
+   <a href="#condiciones-servicio" onclick={openConditions}>Términos y privacidad</a>
    <a href="https://www.facebook.com/profile.php?id=61597737472247" target="_blank" rel="noopener">Facebook</a>
    <a href="https://www.instagram.com/vesselgamesmx" target="_blank" rel="noopener">Instagram</a>
    <a href="https://www.tiktok.com/@vesselgamesmx" target="_blank" rel="noopener">TikTok</a>
@@ -124,11 +121,11 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#if detail.image}<img class="mimg" class:contain={detail.fit==='contain'} src={img(detail.image,640)} alt={detail.title}>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
 <div class="mbody"><small>{detail.tag||''}</small><h2>{detail.title}</h2>
 {#if detail.desc}<p class="desc">{detail.desc}</p>{/if}
-{#if detail.soldout}<p class="note">AGOTADO por el momento.</p>{/if}
+{#if detail.soldout}<p class="note">Sin existencia por el momento.</p>{/if}
 {#if detail.options?.length}{#each detail.options as o}<button class="opt" class:on={selOpt===o} onclick={()=>selOpt=o}>{o.name} · <b>{money(o.price)}</b></button>{/each}
-<button class="add buy" disabled={detail.soldout||!selOpt} onclick={()=>addCart({...detail,id:detail.id+'-'+selOpt.name,price:selOpt.price,title:detail.title+' — '+selOpt.name})}>{detail.soldout?'Agotado':'+ Agregar al carrito'}</button>
+<button class="add buy" disabled={detail.soldout||!selOpt} onclick={()=>addCart({...detail,id:detail.id+'-'+selOpt.name,price:selOpt.price,title:detail.title+' — '+selOpt.name})}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>
 {:else}<p class="price"><span class="amt">{money(detail.price)}</span>{#if detail.list&&detail.list>detail.price}<s>{money(detail.list)}</s>{/if}</p>
-<button class="add buy" disabled={detail.soldout} onclick={()=>addCart(detail)}>{detail.soldout?'Agotado':'+ Agregar al carrito'}</button>{/if}
+<button class="add buy" disabled={detail.soldout} onclick={()=>addCart(detail)}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>{/if}
 {#if detail.cuenta}<p class="note">Compra mínima $200 MXN en juegos en cuenta nueva. Se entrega en cuenta nueva, solo para ti.</p>{/if}
 </div></div></div>{/if}
 {#if showCart}<div class="overlay" style="place-items:stretch"><aside class="drawer"><button class="x" onclick={()=>showCart=false}>×</button><h2>Tu carrito</h2>

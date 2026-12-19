@@ -10,11 +10,15 @@ function cleanTitle(t){let x=String(t||'').replace(/\s*[—-]\s*Standard( Editio
 let title=$derived(cleanTitle(item.title));
 let disc=$derived(item.list&&item.list>item.price?Math.round((1-item.price/item.list)*100):0);
 /* Descuentos chicos no se muestran (ni badge ni tachado). */
-let showDisc=$derived(disc>=10);
+let showDisc=$derived(disc>=1);
 let category=$derived(item.categoryLabel||String(item.tag||'').split('·')[0].trim()||'Vessel Games');
 let delivery=$derived(item.delivery||(/CUENTA NUEVA/i.test(item.tag||'')||item.cuenta?'Se entrega en cuenta nueva':/CÓDIGO/i.test(item.tag||'')?'Se entrega en código':item.options?.length?'Elige tu opción en la ficha':'Entrega digital'));
 let desc=$derived(item.desc||item.description||item.generos||'');
-let badge=$derived(item.soldout?'Agotado':item.badge||'');</script>
+let badge=$derived(item.soldout?'':item.badge||'');
+let cta=$derived(item.cta||(item.options?.length?'Ver opciones':'Comprar'));
+let copied=$state(false);
+function copyLink(){const url=location.origin+location.pathname+'#'+(item.sec||location.hash.slice(1)||'inicio');
+ (navigator.clipboard?.writeText(url)||Promise.reject()).then(()=>{copied=true;setTimeout(()=>copied=false,1800)}).catch(()=>prompt('Copia este enlace:',url))}</script>
 <article class="card" class:list class:compact class:soldout={item.soldout}>
  <div class="coverwrap">
   <button class="cover" class:contain={item.fit==='contain'} onclick={()=>onopen?.({...item,title})} aria-label={title}>
@@ -27,9 +31,12 @@ let badge=$derived(item.soldout?'Agotado':item.badge||'');</script>
  <div class="body">
   <small>{category}</small>
   <h3><button class="title-link" onclick={()=>onopen?.({...item,title})}>{title}</button></h3>
+  {#if item.edition}<p class="edition">{item.edition}</p>{/if}
   {#if desc}<p class="card-desc">{desc}</p>{/if}
   <p class="delivery">{delivery}</p>
+  {#if item.tags?.length}<div class="card-tags">{#each item.tags as t}<span>{t}</span>{/each}</div>{/if}
   {#key cur}<div class="price">{#if item.from}<span class="from">DESDE</span>{/if}<span class="amt">{money(item.price)}</span>{#if showDisc}<s>{money(item.list)}</s>{/if}</div>{/key}
-  <button class="add buy" disabled={item.soldout} onclick={()=>onopen?.({...item,title})}>{item.soldout?'Agotado':'Comprar'}</button>
+  <button class="add buy" disabled={item.soldout} onclick={()=>onopen?.({...item,title})}>{cta}</button>
+  {#if item.copyLink}<button class="card-copy" onclick={copyLink}>{copied?'✓ Enlace copiado':'Copiar enlace'}</button>{/if}
  </div>
 </article>

@@ -1,7 +1,7 @@
 import {SUPA,ANON} from './config.js';
 export const currency=()=>localStorage.getItem('vg_currency')||'MXN';
 export function setCurrency(c){localStorage.setItem('vg_currency',c);dispatchEvent(new CustomEvent('currency',{detail:c}))}
-export const money=n=>currency()==='USD'?'$'+(Number(n||0)/17).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'$'+Number(n||0).toLocaleString('es-MX');
+export const money=n=>currency()==='USD'?'$'+(Number(n||0)/17).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD':'$'+Number(n||0).toLocaleString('es-MX')+' MXN';
 export const mxn=money;
 export const img=(u,w=320)=>!u?'':u.includes('store-images')?u.split('?')[0]+`?w=${w}&h=${w}&format=jpg`:u;
 const cache=new Map();
@@ -33,17 +33,28 @@ export async function products(cat){
      cada ficha; las filas inactive (Netflix Nueva, MAX Platino, etc.)
      son variantes internas y NO se pintan como tarjetas (antes 57/63). */
   out=db.filter(p=>p.active!==false);
+  for(const p of out){
+   if(norm(p.title)==='telelatino'){p.soldout=false;p.badge='Disponible'}
+   const opts=(p.options||[]).filter(o=>o.price>0);
+   if(opts.length)p.description=opts.slice(0,3).map(o=>`${o.name} $${Number(o.price).toLocaleString('es-MX')} MXN`).join(' · ');
+  }
  }else if(cat==='software'){
   /* Actual: 16 productos. Nord VPN está active=false en products pero
      badge Disponible y sí se vende; TARJETA TURCA no es de esta sección
      y Google IA Pro no va (serían 17). Orden = sort_order de la base. */
   out=db.filter(p=>norm(p.title)!=='tarjeta turca'&&(p.active!==false||norm(p.title)==='nord vpn'));
-  for(const p of out)if(norm(p.title)==='nord vpn'){p.soldout=false;p.badge=p.badge||'Disponible'}
+  for(const p of out){
+   if(norm(p.title)==='nord vpn'){p.soldout=false;p.badge=p.badge||'Disponible'}
+   const opts=(p.options||[]).filter(o=>o.price>0);
+   if(opts.length)p.description=opts.slice(0,3).map(o=>`${o.name} $${Number(o.price).toLocaleString('es-MX')} MXN`).join(' · ');
+  }
+  const ORDEN_SOFTWARE=['ccleaner','google ia plus','office 365','chatgpt','canva','servicio de sms','capcut','adobe','duolingo','express vpn','nord vpn','elevenlabs','kaspersky','solidworks','surfshark','tripo'];
+  out.sort((a,b)=>{const ia=ORDEN_SOFTWARE.findIndex(k=>norm(a.title).includes(k)),ib=ORDEN_SOFTWARE.findIndex(k=>norm(b.title).includes(k));return (ia<0?99:ia)-(ib<0?99:ib)});
  }else{
   out=db.filter(p=>p.active!==false);
   for(const e of EXTRAS[cat]||[])if(!byTitle.has(norm(e.title)))out.push(e);
  }
- return out.sort((a,b)=>(a.sort_order??99)-(b.sort_order??99)||a.id-b.id);
+ return cat==='software'?out:out.sort((a,b)=>(a.sort_order??99)-(b.sort_order??99)||a.id-b.id);
 }
 export let cart=JSON.parse(localStorage.getItem('vg_nuevo_cart')||'[]');
 export const saveCart=()=>localStorage.setItem('vg_nuevo_cart',JSON.stringify(cart));
