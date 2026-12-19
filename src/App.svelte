@@ -19,13 +19,13 @@ addEventListener('favs',()=>favCount=favs.length);
 addEventListener('currency',e=>cur=e.detail);
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchEl?.focus();searchEl?.select()}});
 const props={
-streaming:{cat:'streaming',sec:'streaming',icon:'🍿',title:'Streaming',sub:'Perfiles y cuentas completas de entretenimiento, en la misma ficha y con entrega rápida.',line:'Netflix · MAX · Disney+ · Prime Video · Spotify · Crunchyroll · Apple TV · YouTube Premium',benefits:['Entrega inmediata','Garantía del servicio'],color:'#ef4444',img:'/pose-streaming.webp'},
-software:{cat:'software',sec:'software',icon:'💻',title:'Software',sub:'Office, IA, VPN, edición y herramientas digitales.',line:'Office 365 · ChatGPT · Canva · Adobe · CCleaner',benefits:['Entrega inmediata','Activación guiada'],color:'#60a5fa',img:'/pose-software.webp'},
-redes:{cat:'redes',sec:'redes',icon:'📱',title:'Redes',sub:'Seguidores, likes, vistas y comentarios para hacer crecer tus cuentas.',line:'Instagram · TikTok · Facebook · YouTube · X · Spotify',benefits:['Entrega automática','Refill 10 días'],color:'#ec4899',img:'/pose-redes.webp'}};
+streaming:{cat:'streaming',sec:'streaming',pill:'STREAMING',icon:'🍿',title:'Streaming',sub:'Perfiles y cuentas completas de entretenimiento, en la misma ficha y con entrega rápida.',line:'Netflix · MAX · Disney+ · Prime Video · Spotify · Crunchyroll · Apple TV · YouTube Premium',benefits:['Entrega inmediata','Garantía del servicio'],color:'#ef4444',img:'/pose-streaming.webp'},
+software:{cat:'software',sec:'software',pill:'SOFTWARE',icon:'💻',title:'Software',sub:'Office, IA, VPN, edición y herramientas digitales.',line:'Office 365 · ChatGPT · Canva · Adobe · CCleaner',benefits:['Entrega inmediata','Activación guiada'],color:'#60a5fa',img:'/pose-software.webp'},
+redes:{cat:'redes',sec:'redes',pill:'REDES',icon:'📱',title:'Redes',sub:'Seguidores, likes, vistas y comentarios para hacer crecer tus cuentas.',line:'Instagram · TikTok · Facebook · YouTube · X · Spotify',benefits:['Entrega automática','Refill 10 días'],color:'#ec4899',img:'/pose-redes.webp'}};
 let cuentaTotal=$derived(items.filter(x=>x.cuenta).reduce((a,x)=>a+x.price,0));
 let total=$derived(items.reduce((a,x)=>a+x.price,0));
 let modalTitle=$derived(detail?(selOpt?detail.title+' — '+selOpt.name:detail.title):'');
-let modalDesc=$derived(detail?(selOpt?.description||detail.desc||''):'');
+let modalDesc=$derived(detail?String(selOpt?.description||detail.desc||'').replace(/\s*·\s*/g,' · '):'');
 let modalRefill=$derived(selOpt?.refill||detail?.refill||'');
 let modalPrice=$derived(selOpt?.price??detail?.price??0);
 function open(x){detail=x;selOpt=(x.options||[]).find(o=>o.price===x.price)||x.options?.[0]||null}
@@ -123,7 +123,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#if favCount}<p class="desc">Tienes {favCount} favorito{favCount===1?'':'s'} guardado{favCount===1?'':'s'} en este dispositivo. El corazón de cada tarjeta los agrega o quita.</p>
 {:else}<p class="desc">Todavía no tienes favoritos. Toca el corazón de una tarjeta para guardarla aquí.</p>{/if}
 <button class="add buy" onclick={()=>showFavs=false}>Seguir viendo</button></aside></div>{/if}
-{#if detail}<div class="overlay" role="dialog"><div class="modal"><button class="x" onclick={()=>detail=null}>×</button>
+{#if detail}<div class="overlay" role="dialog"><div class="modal" class:modal-redes={detail.categoryLabel==='Redes'}><button class="x" onclick={()=>detail=null}>×</button>
 {#if detail.image}<img class="mimg" class:contain={detail.fit==='contain'} src={img(detail.image,640)} alt={modalTitle}>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
 <div class="mbody"><small>{detail.tag||''}</small><h2>{modalTitle}</h2>
 {#if modalDesc}<p class="desc">{modalDesc}</p>{/if}

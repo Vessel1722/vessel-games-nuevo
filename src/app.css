@@ -435,3 +435,22 @@ footer{padding:24px 2.2vw 92px}
  .home-top.has-ff:not(.has-reco),.home-top:not(.has-ff).has-reco,
  .home-top:not(.has-ff):not(.has-reco){grid-template-columns:minmax(0,1fr)}
 }
+
+/* Correcciones puntuales: hero, categoría, Cuentas y Redes */
+.hero-txt{max-width:640px;padding:34px 68px 34px 78px}
+.hero-txt strong{font-size:clamp(28px,2.55vw,42px);line-height:1.08;text-wrap:balance;overflow-wrap:normal;hyphens:none}
+.carousel .arrow{width:42px;height:42px}
+.card .body>small{display:block;min-height:13px;position:relative;z-index:1}
+.reco-grid .card.compact .body small{display:block}
+.grid>.card:first-child .body>small,.carousel-row>.card:first-child .body>small{visibility:visible;opacity:1}
+.side-note{color:var(--mut);font-size:12px;line-height:1.45;margin:0 0 8px}
+.modal-redes .mimg.contain{object-fit:contain;padding:22px;background:radial-gradient(circle at 50% 35%,#2b1230,#0d0f18 74%)}
+.modal-redes .desc{margin:12px 0 16px}
+.modal-redes .modal-meta{gap:12px;margin:16px 0}
+.modal-redes .opt{line-height:1.45;padding:14px 15px}
+@media(max-width:760px){
+ .hero-txt{padding:28px 58px}
+ .hero-txt strong{font-size:clamp(27px,8vw,34px)}
+ .carousel .arrow{width:38px;height:38px}
+ .carousel .arrow.prev{left:8px}.carousel .arrow.next{right:8px}
+}
