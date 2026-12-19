@@ -19,14 +19,17 @@ let filtered=$derived(!!plat||!!q||!!min||!!max||!!preset||sort!=='rec');
    encabezado siempre enseñaba el total general y los conteos del
    sidebar ignoraban el recorte de Recomendado ($20-$300 sin bundles),
    así que filtrar daba tres cifras distintas. */
-function predicate({platform=plat,pricePreset=preset}={}){
+function predicate({platform=plat,pricePreset=preset,manual=true}={}){
  let f='status=eq.active';
- if(sort==='rec'&&!q)f+='&venta_mxn=gte.20&venta_mxn=lte.300';
+ /* Recomendado recorta a $20-$300, pero un preset/rango mayor manda:
+    Hasta $500/$1,000 amplía el tope en vez de quedar anulado por $300. */
+ const cap=Math.max(300,pricePreset||0,manual&&max?+max:0,manual&&min?+min:0);
+ if(sort==='rec'&&!q)f+=`&venta_mxn=gte.20&venta_mxn=lte.${cap}`;
  if(sort==='rec')for(const w of ['bundle','paquete','collection','pack','trilogy'])f+=`&title=not.ilike.*${w}*`;
  if(q)f+=`&title=ilike.*${encodeURIComponent(q)}*`;
  if(platform)f+='&'+platFilter(platform);
- if(min)f+=`&venta_mxn=gte.${min}`;
- if(max)f+=`&venta_mxn=lte.${max}`;
+ if(manual&&min)f+=`&venta_mxn=gte.${min}`;
+ if(manual&&max)f+=`&venta_mxn=lte.${max}`;
  if(pricePreset)f+=`&venta_mxn=lte.${pricePreset}`;
  return f;
 }
@@ -60,11 +63,11 @@ async function loadCounts(){
  const vals=await Promise.all([
   countOnly('vg_xbox_tr',predicate({platform:''})),
   ...plats.slice(1).map(([v])=>countOnly('vg_xbox_tr',predicate({platform:v}))),
-  countOnly('vg_xbox_tr',predicate({pricePreset:0})),
-  countOnly('vg_xbox_tr',predicate({pricePreset:100})),
-  countOnly('vg_xbox_tr',predicate({pricePreset:300})),
-  countOnly('vg_xbox_tr',predicate({pricePreset:500})),
-  countOnly('vg_xbox_tr',predicate({pricePreset:1000})),
+  countOnly('vg_xbox_tr',predicate({pricePreset:0,manual:false})),
+  countOnly('vg_xbox_tr',predicate({pricePreset:100,manual:false})),
+  countOnly('vg_xbox_tr',predicate({pricePreset:300,manual:false})),
+  countOnly('vg_xbox_tr',predicate({pricePreset:500,manual:false})),
+  countOnly('vg_xbox_tr',predicate({pricePreset:1000,manual:false})),
   countOnly('vg_xbox_tr','status=eq.active')]);
  if(seq!==countsSeq)return;
  counts={tot:vals[0],plats:vals.slice(1,5),pAll:vals[5],p100:vals[6],p300:vals[7],p500:vals[8],p1000:vals[9]};
@@ -76,14 +79,15 @@ function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector(
 <div class="layout section-layout">
  <aside class="side">
   <h3>Plataforma</h3>
+  <p class="side-note">{sort==='rec'?'Conteos de recomendados: desde $20 hasta $'+(preset>300?preset.toLocaleString('es-MX'):'300')+', sin paquetes. El banner muestra el total general.':'Conteos según los filtros actuales.'}</p>
   {#each plats as [v,l],i}
    <button class:on={plat===v} onclick={()=>{plat=v;load()}}><span>{l}</span>{#if counts.tot!=null}<em>{(i===0?counts.tot:counts.plats[i-1]).toLocaleString('es-MX')}</em>{/if}</button>{/each}
   <h3>Precio</h3>
   {#each [[0,'Todos',counts.pAll],[100,'Hasta $100',counts.p100],[300,'Hasta $300',counts.p300],[500,'Hasta $500',counts.p500],[1000,'Hasta $1,000',counts.p1000]] as [v,l,c]}
-   <button class:on={preset===v} onclick={()=>{preset=v;load()}}><span>{l}</span>{#if c!=null}<em>{c.toLocaleString('es-MX')}</em>{/if}</button>{/each}
+   <button class:on={preset===v} onclick={()=>{preset=v;min='';max='';load()}}><span>{l}</span>{#if c!=null}<em>{c.toLocaleString('es-MX')}</em>{/if}</button>{/each}
   <details class="range-details"><summary>Rango de precio</summary>
-   <div class="range"><label>Desde $<input type="number" min="0" placeholder="0" bind:value={min} onchange={()=>load()}></label>
-   <label>Hasta $<input type="number" min="0" placeholder="Sin límite" bind:value={max} onchange={()=>load()}></label></div>
+   <div class="range"><label>Desde $<input type="number" min="0" placeholder="0" bind:value={min} onchange={()=>{preset=0;load()}}></label>
+   <label>Hasta $<input type="number" min="0" placeholder="Sin límite" bind:value={max} onchange={()=>{preset=0;load()}}></label></div>
   </details>
   <h3>Orden</h3>
   {#each [['rec','Recomendado'],['menor','Precio menor'],['mayor','Precio mayor'],['nombre','Nombre A-Z']] as [v,l]}
@@ -91,10 +95,10 @@ function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector(
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
  </aside>
  <div class="section-main">
-  <Banner title="Xbox Cuentas" icon="👤" sub="Juegos en cuenta nueva, solo para ti. Arma tu combo y ahorra." line="Xbox Clásico · Xbox 360 · Xbox One · Xbox Series" benefits={["Cuenta nueva","Entrega inmediata"]} color="#a855f7" img="/pose-cuentas.webp" sec="cuentas" pill="XBOX CUENTAS" note="COMPRA MÍNIMA $200 MXN|EN ESTA SECCIÓN" count={(grouped?allTotal:total)!=null?(grouped?allTotal:total).toLocaleString('es-MX')+' juegos':''} covers={bannerCovers}/>
+  <Banner title="Xbox Cuentas" icon="👤" sub="Juegos en cuenta nueva, solo para ti. Arma tu combo y ahorra." line="Xbox Clásico · Xbox 360 · Xbox One · Xbox Series" benefits={["Cuenta nueva","Entrega inmediata"]} color="#a855f7" img="/pose-cuentas.webp" sec="cuentas" pill="XBOX CUENTAS" note="COMPRA MÍNIMA $200 MXN|EN ESTA SECCIÓN" count={allTotal!=null?allTotal.toLocaleString('es-MX')+' juegos en total':''} covers={bannerCovers}/>
   <p class="min-explain">La compra mínima es de <b>$200 MXN por cuenta</b>: suma varios juegos en cuenta nueva hasta llegar a $200. Los juegos en código y otros servicios no cuentan para ese mínimo.</p>
   <div class="tools results-head" bind:this={gridEl}>
-   <span class="count">{#if grouped&&allTotal!=null}<b>{allTotal.toLocaleString('es-MX')}</b> juegos en total · agrupados por plataforma{:else if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos{filtered?' con esos filtros':sort==='rec'?' recomendados':''} · mostrando {items.length} · 50 por página{:else}Juegos en cuenta nueva{/if}</span>
+   <span class="count">{#if grouped&&allTotal!=null}<b>{allTotal.toLocaleString('es-MX')}</b> juegos en total · agrupados por plataforma{:else if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos{preset?' hasta $'+preset.toLocaleString('es-MX'):filtered?' con esos filtros':sort==='rec'?' recomendados':''} · mostrando {items.length} · 50 por página{:else}Juegos en cuenta nueva{/if}</span>
    <input placeholder="Buscar juego…" bind:value={q} oninput={later} aria-label="Buscar juego">
    <div class="view-toggle" role="group" aria-label="Vista">
     <button class:on={!list} onclick={()=>list=false} aria-label="Cuadrícula" title="Cuadrícula">▦</button>

@@ -22,7 +22,7 @@ $effect(()=>{loaded=false;items=[];serv='';q='';min='';max='';preset=0;sort='rec
     refill:p.refill||'',delivery:cat==='redes'?'Entrega a tu usuario o enlace':cat==='streaming'?'Perfil o cuenta · ver variantes':'Entrega digital · ver variantes',
     region:cat==='redes'?'Global':'México / global según variante',
     tags:cat==='redes'?[]:variants,badge:p.soldout?'Agotado':(p.badge||'Disponible'),
-    fit:cat==='streaming'?'contain':undefined,soldout:p.soldout,order:i,cta:'Ver opciones'}});
+    fit:cat==='streaming'||cat==='redes'?'contain':undefined,soldout:p.soldout,order:i,cta:'Ver opciones'}});
   loaded=true}).catch(e=>{err='No se pudo cargar: '+e.message;loaded=true})});
 let servicios=$derived([...new Set(items.map(x=>x.service))]);
 let servCount=s=>items.filter(x=>x.service===s).length;
