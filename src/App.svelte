@@ -2,7 +2,7 @@
 import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs} from './data.js';
 const secs=[['inicio','TODOS','⌂'],['coins','COINS','🪙'],['fortnite','FORTNITE','🎯'],['xbox','XBOX ONE / SERIES','🎮'],['cuentas','XBOX CUENTAS','👤'],['streaming','STREAMING','🍿'],['software','SOFTWARE','💻'],['actas','ACTAS GOB','📄'],['redes','REDES','📱']];
 const valid=new Set(secs.map(x=>x[0]));
-let sec=$state(valid.has(location.hash.slice(1))?location.hash.slice(1):'inicio'),Comp=$state(null),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),loginNote=$state(false),cur=$state(currency()),favCount=$state(favs.length),searchEl;
+let sec=$state(valid.has(location.hash.slice(1))?location.hash.slice(1):'inicio'),Comp=$state(null),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),loginNote=$state(false),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),searchEl;
 async function load(s){if(!valid.has(s))s='inicio';sec=s;if(location.hash!=='#'+s)location.hash=s;detail=null;window.scrollTo({top:0});
  if(s==='inicio')Comp=(await import('./sections/Inicio.svelte')).default;
  else if(s==='coins')Comp=(await import('./sections/Coins.svelte')).default;
@@ -24,6 +24,7 @@ redes:{cat:'redes',sec:'redes',icon:'📱',title:'Redes',sub:'Seguidores, likes,
 let cuentaTotal=$derived(items.filter(x=>x.cuenta).reduce((a,x)=>a+x.price,0));
 let total=$derived(items.reduce((a,x)=>a+x.price,0));
 function open(x){detail=x;selOpt=(x.options||[]).find(o=>o.price===x.price)||x.options?.[0]||null}
+let toastT;function confirmAdd(item){addCart(item);detail=null;toast='✓ Agregado al carrito: '+item.title;clearTimeout(toastT);toastT=setTimeout(()=>toast='',3200)}
 let q=$state(''),res=$state(null),t;
 function buscar(){clearTimeout(t);if(q.trim().length<2){res=null;return}
  t=setTimeout(async()=>{const s=encodeURIComponent(q.trim());
@@ -44,8 +45,8 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
   <input bind:this={searchEl} placeholder="Buscar juegos, cuentas, software, monedas..." bind:value={q} oninput={buscar} onfocus={buscar}>
   <kbd>Ctrl K</kbd>
   {#if res}<div class="results">
-   {#if res.cod.length}<h4>XBOX ONE / SERIES — CÓDIGO</h4>{#each res.cod as x}<button onclick={()=>{res=null;open({id:'cod-'+x.slug,title:x.title,price:x.price,list:x.precio_lista,image:x.image,tag:'Xbox',categoryLabel:'Xbox',delivery:'Se entrega en código',desc:x.platform})}}><span>{x.title}</span><b>{money(x.price)}</b></button>{/each}{/if}
-   {#if res.cta.length}<h4>XBOX CUENTAS — CUENTA NUEVA</h4>{#each res.cta as x}<button onclick={()=>{res=null;open({id:'cta-'+x.slug,title:x.title,price:x.venta_mxn,from:true,image:x.image,tag:'Xbox Cuentas',categoryLabel:'Xbox Cuentas',delivery:'Se entrega en cuenta nueva',cuenta:true})}}><span>{x.title}</span><b>DESDE {money(x.venta_mxn)}</b></button>{/each}{/if}
+   {#if res.cod.length}<h4>XBOX ONE / SERIES — CÓDIGO</h4>{#each res.cod as x}<button onclick={()=>{res=null;open({id:'cod-'+x.slug,title:x.title,price:x.price,list:x.precio_lista,image:x.image,tag:'Xbox',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.platform})}}><span>{x.title}</span><b>{money(x.price)}</b></button>{/each}{/if}
+   {#if res.cta.length}<h4>XBOX CUENTAS — CUENTA NUEVA</h4>{#each res.cta as x}<button onclick={()=>{res=null;open({id:'cta-'+x.slug,title:x.title,price:x.venta_mxn,from:true,image:x.image,tag:'Xbox Cuentas',categoryLabel:'Xbox Cuentas',delivery:'Se entrega en cuenta nueva',region:x.platform,desc:x.platform,cuenta:true})}}><span>{x.title}</span><b>DESDE {money(x.venta_mxn)}</b></button>{/each}{/if}
    {#if res.prod.length}<h4>PRODUCTOS</h4>{#each res.prod as x}<button onclick={()=>{res=null;load(x.category==='gaming'?'coins':x.category)}}><span>{x.title}</span><b>Ver</b></button>{/each}{/if}
    {#if !res.cod.length&&!res.cta.length&&!res.prod.length}<button>Sin resultados para “{q}”</button>{/if}
   </div>{/if}
@@ -121,13 +122,19 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#if detail.image}<img class="mimg" class:contain={detail.fit==='contain'} src={img(detail.image,640)} alt={detail.title}>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
 <div class="mbody"><small>{detail.tag||''}</small><h2>{detail.title}</h2>
 {#if detail.desc}<p class="desc">{detail.desc}</p>{/if}
+<div class="modal-meta">
+ <span><b>Entrega</b>{detail.delivery||(detail.cuenta?'Se entrega en cuenta nueva':detail.options?.length?'Elige tu opción':'Entrega digital')}</span>
+ <span><b>Región</b>{detail.region||detail.edition||'México / global según producto'}</span>
+ <span><b>Precio</b>{money(selOpt?.price??detail.price)} final en MXN</span>
+</div>
 {#if detail.soldout}<p class="note">Sin existencia por el momento.</p>{/if}
 {#if detail.options?.length}{#each detail.options as o}<button class="opt" class:on={selOpt===o} onclick={()=>selOpt=o}>{o.name} · <b>{money(o.price)}</b></button>{/each}
-<button class="add buy" disabled={detail.soldout||!selOpt} onclick={()=>addCart({...detail,id:detail.id+'-'+selOpt.name,price:selOpt.price,title:detail.title+' — '+selOpt.name})}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>
+<button class="add buy" disabled={detail.soldout||!selOpt} onclick={()=>confirmAdd({...detail,id:detail.id+'-'+selOpt.name,price:selOpt.price,title:detail.title+' — '+selOpt.name})}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>
 {:else}<p class="price"><span class="amt">{money(detail.price)}</span>{#if detail.list&&detail.list>detail.price}<s>{money(detail.list)}</s>{/if}</p>
-<button class="add buy" disabled={detail.soldout} onclick={()=>addCart(detail)}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>{/if}
+<button class="add buy" disabled={detail.soldout} onclick={()=>confirmAdd(detail)}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>{/if}
 {#if detail.cuenta}<p class="note">Compra mínima $200 MXN en juegos en cuenta nueva. Se entrega en cuenta nueva, solo para ti.</p>{/if}
 </div></div></div>{/if}
+{#if toast}<button class="toast" onclick={()=>{toast='';showCart=true}}>{toast} · Ver carrito</button>{/if}
 {#if showCart}<div class="overlay" style="place-items:stretch"><aside class="drawer"><button class="x" onclick={()=>showCart=false}>×</button><h2>Tu carrito</h2>
 {#each items as x}<div class="row"><span>{x.title}<br><b>{money(x.price)}</b></span><button onclick={()=>removeCart(x.id)}>Quitar</button></div>{:else}<p>Tu carrito está vacío.</p>{/each}
 {#if cuentaTotal>0&&cuentaTotal<200}<p class="note">Compra mínima $200 MXN solo en cuenta nueva: llevas {money(cuentaTotal)}, te faltan {money(200-cuentaTotal)}.</p>{/if}

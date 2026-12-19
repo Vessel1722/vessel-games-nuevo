@@ -48,8 +48,40 @@ export async function products(cat){
    const opts=(p.options||[]).filter(o=>o.price>0);
    if(opts.length)p.description=opts.slice(0,3).map(o=>`${o.name} $${Number(o.price).toLocaleString('es-MX')} MXN`).join(' · ');
   }
-  const ORDEN_SOFTWARE=['ccleaner','google ia plus','office 365','chatgpt','canva','servicio de sms','capcut','adobe','duolingo','express vpn','nord vpn','elevenlabs','kaspersky','solidworks','surfshark','tripo'];
+  const ORDEN_SOFTWARE=['google ia plus','office 365','chatgpt','canva','servicio de sms','capcut','adobe','duolingo','express vpn','nord vpn','elevenlabs','kaspersky','ccleaner','solidworks','surfshark','tripo'];
   out.sort((a,b)=>{const ia=ORDEN_SOFTWARE.findIndex(k=>norm(a.title).includes(k)),ib=ORDEN_SOFTWARE.findIndex(k=>norm(b.title).includes(k));return (ia<0?99:ia)-(ib<0?99:ib)});
+ }else if(cat==='redes'){
+  /* Catálogo vigente: 52 servicios SMM + filas viejas duplicadas en la
+     misma tabla. Se descartan las viejas (id<224) y se unifican las
+     variantes de Instagram y Facebook Likes: 46 tarjetas. Nunca se
+     expone la descripción interna (proveedor, rate, status, panel). */
+  const platformOf=t=>/^ig\b/i.test(t)?'Instagram':t.split(' ')[0];
+  const refillOf=d=>{const m=String(d||'').match(/Refill:\s*([^·]+)/i);return m?m[1].trim():''};
+  const cleanDesc=p=>{const r=refillOf(p.description);
+   return [p.title.replace(/^\S+\s+/,'')+' para tu cuenta',r&&!/^no/i.test(r)?'Refill '+r.replace(/d$/,' días'):'']
+    .filter(Boolean).join(' · ')};
+  const imgByPlatform={};
+  for(const p of db)if(p.image&&!imgByPlatform[platformOf(p.title)])imgByPlatform[platformOf(p.title)]=p.image;
+  const current=db.filter(p=>p.active!==false&&Number(p.id)>=224)
+   .map(p=>({...p,description:cleanDesc(p),image:p.image||imgByPlatform[platformOf(p.title)]||'/pose-redes.webp',
+     badge:/refill 10/i.test(p.title)?'Refill 10 días':''}));
+  const groups=[
+   {title:'Instagram Seguidores',match:t=>/^instagram seguidores/i.test(t),variant:t=>/refill/i.test(t)?'Refill 10 días':/barato/i.test(t)?'Barato':'Estándar'},
+   {title:'Instagram Likes',match:t=>/^instagram (auto )?likes/i.test(t)&&!/comentario/i.test(t),variant:t=>/refill/i.test(t)?'Refill 10 días':/task/i.test(t)?'Task':/auto/i.test(t)?'Auto Likes':'Estándar'},
+   {title:'Facebook Likes',match:t=>/^facebook likes/i.test(t),variant:()=>'Estándar'}];
+  out=[];
+  for(const p of current){
+   const g=groups.find(x=>x.match(p.title));
+   if(!g){out.push(p);continue}
+   let card=out.find(x=>x.title===g.title);
+   if(!card){card={...p,title:g.title,options:[],description:'Variantes en la ficha · elige cantidad y tipo'};out.push(card)}
+   const variant=g.variant(p.title);
+   for(const o of p.options||[]){
+    const name=variant+' · '+o.name;
+    if(!card.options.some(x=>x.name===name&&x.price===o.price))card.options.push({...o,name});
+   }
+  }
+  out.sort((a,b)=>(a.sort_order??99)-(b.sort_order??99)||a.id-b.id);
  }else{
   out=db.filter(p=>p.active!==false);
   for(const e of EXTRAS[cat]||[])if(!byTitle.has(norm(e.title)))out.push(e);

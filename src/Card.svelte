@@ -14,7 +14,7 @@ let showDisc=$derived(disc>=1);
 let category=$derived(item.categoryLabel||String(item.tag||'').split('·')[0].trim()||'Vessel Games');
 let delivery=$derived(item.delivery||(/CUENTA NUEVA/i.test(item.tag||'')||item.cuenta?'Se entrega en cuenta nueva':/CÓDIGO/i.test(item.tag||'')?'Se entrega en código':item.options?.length?'Elige tu opción en la ficha':'Entrega digital'));
 let desc=$derived(item.desc||item.description||item.generos||'');
-let badge=$derived(item.soldout?'':item.badge||'');
+let badge=$derived(item.badge||'');
 let cta=$derived(item.cta||(item.options?.length?'Ver opciones':'Comprar'));
 let copied=$state(false);
 function copyLink(){const url=location.origin+location.pathname+'#'+(item.sec||location.hash.slice(1)||'inicio');
@@ -24,7 +24,7 @@ function copyLink(){const url=location.origin+location.pathname+'#'+(item.sec||l
   <button class="cover" class:contain={item.fit==='contain'} onclick={()=>onopen?.({...item,title})} aria-label={title}>
    {#if item.image}<img loading="lazy" decoding="async" width="320" height="200" src={img(item.image)} alt={title}>{:else}<span class="noimg">VESSEL<br>GAMES</span>{/if}
   </button>
-  {#if showDisc}<span class="disc">-{disc}%</span>{:else if badge}<span class="badge" class:ok={/disponible/i.test(badge)}>{badge}</span>{/if}
+  {#if badge}<span class="badge" class:ok={/disponible|refill/i.test(badge)}>{badge}</span>{:else if showDisc}<span class="disc">-{disc}%</span>{/if}
   {#if item.soldout}<span class="soldout-tag">AGOTADO</span>{/if}
   <button class="heart" class:on={fav} aria-label="Favorito" onclick={()=>fav=toggleFav(item.id)}>{fav?'♥':'♡'}</button>
  </div>
