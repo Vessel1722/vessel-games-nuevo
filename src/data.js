@@ -120,12 +120,16 @@ export async function products(cat){
  }
  return cat==='software'?out:out.sort((a,b)=>(a.sort_order??99)-(b.sort_order??99)||a.id-b.id);
 }
+const slim=x=>({id:x.id,slug:x.slug||(/^(cod|cta)-/.test(x.id)?x.id.replace(/^(cod|cta)-/,''):''),title:x.title,price:+x.price||0,list:x.list||null,image:x.image||'',tag:x.tag||'',categoryLabel:x.categoryLabel||'',delivery:x.delivery||'',region:x.region||'',desc:x.desc||'',cuenta:!!x.cuenta,from:!!x.from,fit:x.fit||'',options:x.options||undefined});
 export let cart=JSON.parse(localStorage.getItem('vg_nuevo_cart')||'[]');
-export const saveCart=()=>localStorage.setItem('vg_nuevo_cart',JSON.stringify(cart));
-export function addCart(item){if(item.soldout)return;if(!cart.find(x=>x.id===item.id))cart.push(item);saveCart();dispatchEvent(new CustomEvent('cart'))}
-export function removeCart(id){cart=cart.filter(x=>x.id!==id);saveCart();dispatchEvent(new CustomEvent('cart'))}
-export let favs=JSON.parse(localStorage.getItem('vg_nuevo_favs')||'[]');
-export const isFav=id=>favs.includes(id);
-export function toggleFav(id){favs=isFav(id)?favs.filter(x=>x!==id):[...favs,id];localStorage.setItem('vg_nuevo_favs',JSON.stringify(favs));dispatchEvent(new CustomEvent('favs'));return isFav(id)}
+export const saveCart=()=>{localStorage.setItem('vg_nuevo_cart',JSON.stringify(cart));dispatchEvent(new CustomEvent('cart'))};
+export function addCart(item){if(item.soldout)return;if(!cart.find(x=>x.id===item.id))cart.push(slim(item));saveCart()}
+export function removeCart(id){cart=cart.filter(x=>x.id!==id);saveCart()}
+export function clearCart(){cart=[];saveCart()}
+export function setCart(items){const seen=new Set();cart=(items||[]).filter(x=>x&&x.id&&!seen.has(x.id)&&seen.add(x.id)).map(slim);saveCart()}
+export let favs=JSON.parse(localStorage.getItem('vg_nuevo_favs')||'[]').map(x=>typeof x==='string'?{id:x,title:x}:slim(x));
+export const isFav=id=>favs.some(x=>x.id===id);
+export function toggleFav(item){const id=typeof item==='string'?item:item.id;favs=isFav(id)?favs.filter(x=>x.id!==id):[...favs,typeof item==='string'?{id,title:id}:slim(item)];localStorage.setItem('vg_nuevo_favs',JSON.stringify(favs));dispatchEvent(new CustomEvent('favs'));return isFav(id)}
+export function setFavs(items){const seen=new Set();favs=(items||[]).filter(x=>x&&x.id&&!seen.has(x.id)&&seen.add(x.id)).map(x=>typeof x==='string'?{id:x,title:x}:slim(x));localStorage.setItem('vg_nuevo_favs',JSON.stringify(favs));dispatchEvent(new CustomEvent('favs'))}
 export async function supaCount(t,q){const r=await fetch(`${SUPA}/rest/v1/${t}?${q}`,{headers:{apikey:ANON,Authorization:'Bearer '+ANON,Prefer:'count=exact'}});const total=+((r.headers.get('content-range')||'').split('/')[1]||0);return{rows:await r.json(),total}}
 export async function countOnly(t,q){try{const r=await fetch(`${SUPA}/rest/v1/${t}?select=slug&limit=1&${q}`,{headers:{apikey:ANON,Authorization:'Bearer '+ANON,Prefer:'count=exact'}});return +((r.headers.get('content-range')||'').split('/')[1]||0)}catch{return 0}}

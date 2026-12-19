@@ -1,0 +1,167 @@
+<script>
+import {money,img,supa} from './data.js';
+import {sb,rpc,cleanPhone} from './auth.js';
+import Chat from './Chat.svelte';
+let {user,profile,onclose}=$props();
+let tab=$state('mando'),orders=$state([]),messages=$state([]),busy=$state(true),err=$state(''),ok=$state(''),filter=$state('todos'),q=$state(''),selected=$state(null),proof=$state(''),deliverText=$state(''),deliveryMethod=$state('manual');
+let section=$state('productos'),rows=$state([]),editQ=$state(''),analytics=$state([]);
+const when=v=>v?new Date(v).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):'';
+const today=v=>v&&new Date(v).toDateString()===new Date().toDateString();
+async function load(){
+ busy=true;err='';
+ try{const c=await sb();
+  const [o,m]=await Promise.allSettled([
+   c.from('orders').select('id,created_at,status,total,items,product_title,product_option,customer_name,client_name,customer_phone,client_phone,customer_email,delivery_data,unread_admin,source').order('created_at',{ascending:false}).limit(300),
+   c.from('vg_live_chat_messages').select('id,thread_type,thread_ref,sender_role,sender_name,message,read_by_admin,created_at').order('created_at',{ascending:false}).limit(200)]);
+  if(o.status==='fulfilled'){if(o.value.error)throw o.value.error;orders=o.value.data||[]}
+  if(m.status==='fulfilled'&&!m.value.error)messages=m.value.data||[];
+ }catch(e){err=e.message}
+ busy=false;
+}
+load();
+let ventasHoy=$derived(orders.filter(o=>o.status==='entregado'&&today(o.created_at)).reduce((a,o)=>a+ +o.total,0));
+let pendientes=$derived(orders.filter(o=>o.status==='pendiente').length);
+let sinLeer=$derived(messages.filter(m=>m.sender_role==='client'&&!m.read_by_admin).length);
+let visibleOrders=$derived(orders.filter(o=>(filter==='todos'||o.status===filter)&&(!q||JSON.stringify(o).toLowerCase().includes(q.toLowerCase()))));
+async function openOrder(o){selected=o;proof='';deliveryMethod=(String(o.delivery_data||'').match(/smmturk_delivery_method=(\w+)/)||[])[1]||'manual';
+ try{const c=await sb();const {data}=await c.from('orders').select('proof_data_url,proof_file_name').eq('id',o.id).maybeSingle();proof=data?.proof_data_url||''}catch{}}
+async function updateOrder(patch){
+ const c=await sb();const {data,error}=await c.from('orders').update(patch).eq('id',selected.id).select().single();
+ if(error){err=error.message;return false}selected={...selected,...data};orders=orders.map(o=>o.id===data.id?{...o,...data}:o);ok='Pedido actualizado.';return true;
+}
+async function setStatus(status){
+ if(status==='proceso'&&!confirm('¿Ya verificaste el comprobante de pago?'))return;
+ await updateOrder({status,unread_admin:false});
+}
+async function saveDelivery(){
+ const base=String(selected.delivery_data||'').replace(/smmturk_delivery_method=\w+\n?/,'');
+ await updateOrder({delivery_data:'smmturk_delivery_method='+deliveryMethod+'\n'+base});
+}
+async function deliver(){
+ if(!deliverText.trim())return;busy=true;err='';
+ try{await rpc('vg_deliver_order_v17',{p_order_id:selected.id,p_message:deliverText.trim()});ok='Entrega enviada y pedido marcado entregado.';deliverText='';await load();selected=orders.find(o=>o.id===selected.id)||selected}
+ catch(e){
+  try{await rpc('vg_live_chat_send_v10fixed',{p_thread_type:'order',p_thread_ref:String(selected.id),p_sender_role:'admin',p_sender_name:'Vessel Games',p_sender_phone:null,p_message:deliverText.trim(),p_attachment_url:null});await updateOrder({status:'entregado'});deliverText=''}
+  catch{err=e.message||'No se pudo entregar.'}
+ }
+ busy=false;
+}
+const editors={
+ productos:{label:'Streaming / Software / Redes / COINS',table:'products',select:'id,title,category,image,options,badge,description,stock,active,sort_order',search:'title',fields:['title','category','image','badge','stock','sort_order'],active:'active'},
+ xbox:{label:'Xbox One / Series código',table:'vg_xbox_games',select:'slug,title,image,price,precio_lista,platform,status',search:'title',fields:['title','image','price','precio_lista','platform','status'],key:'slug'},
+ cuentas:{label:'Xbox Cuentas',table:'vg_xbox_tr',select:'slug,title,image,venta_mxn,platform,status',search:'title',fields:['title','image','venta_mxn','platform','status'],key:'slug'},
+ actas:{label:'Actas Gob',table:'vg_actas_precios',select:'tramite,precio',search:'tramite',fields:['tramite','precio'],key:'tramite'},
+ inicio:{label:'Inicio',table:'vg_inicio_contenido',select:'id,tipo,titulo,subtitulo,imagen,enlace,precio,precio_mx,orden,activo,badge,boton',search:'titulo',fields:['tipo','titulo','subtitulo','imagen','enlace','precio','precio_mx','orden','badge','boton'],active:'activo'},
+ pagos:{label:'Métodos de pago',table:'vg_datos_pago',select:'clave,etiqueta,banco,numero,titular,nota,activo,orden',search:'etiqueta',fields:['clave','etiqueta','banco','numero','titular','nota','orden'],key:'clave',active:'activo'},
+ gamepass:{label:'Game Pass',table:'vg_gamepass_precios',select:'*',search:'tipo',fields:['tipo','precio_venta','xbox_precio','estado'],key:'tipo'},
+ temporadas:{label:'COINS temporadas',table:'vg_coins_temporadas',select:'*',search:'juego',fields:['juego','etiqueta','imagen','inicio','fin'],active:'activo'}
+};
+async function loadSection(){
+ busy=true;err='';rows=[];const e=editors[section];
+ try{const c=await sb();let query=c.from(e.table).select(e.select).limit(80);
+  if(editQ)query=query.ilike(e.search,'%'+editQ+'%');
+  const {data,error}=await query;if(error)throw error;rows=(data||[]).map(r=>({...r,_orig:JSON.stringify(r)}));
+ }catch(ex){
+  if(section==='gamepass'){try{const d=await fetch('/api/gamepass-precios').then(r=>r.json());rows=(d.productos||[]).map(r=>({...r,_readonly:true}));err='Game Pass se lee de la misma fuente del panel; para editarlo aquí falta permiso de escritura en vg_gamepass_precios.'}catch{err=ex.message}}
+  else err=ex.message;
+ }
+ busy=false;
+}
+async function saveRow(r){
+ const e=editors[section];busy=true;err='';ok='';
+ const payload={};for(const f of e.fields)payload[f]=r[f];if(e.active)payload[e.active]=!!r[e.active];
+ if(section==='productos'&&r.options)payload.options=r.options;
+ try{const c=await sb();let res;
+  if(e.key)res=await c.from(e.table).update(payload).eq(e.key,JSON.parse(r._orig)[e.key]).select();
+  else res=await c.from(e.table).update(payload).eq('id',r.id).select();
+  if(res.error)throw res.error;
+  if(section==='productos'){try{await c.from('products_admin').upsert({product_id:String(r.id),title:r.title,category:r.category,image:r.image,badge:r.badge,stock:r.stock,options:r.options||[]},{onConflict:'product_id'})}catch{}}
+  ok='Guardado en la misma fuente que lee la tienda.';await loadSection();
+ }catch(ex){err=ex.message}
+ busy=false;
+}
+async function loadAnalytics(){
+ busy=true;err='';
+ try{const c=await sb();const {data,error}=await c.from('vg_analytics_events').select('id,created_at,session_id,event_type,product_name,section,city,region,country').order('created_at',{ascending:false}).limit(5000);if(error)throw error;analytics=data||[]}
+ catch(e){err=e.message}
+ busy=false;
+}
+const top=(key)=>{const m=new Map();for(const r of analytics){const v=r[key]||'Sin dato';m.set(v,(m.get(v)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1]).slice(0,12)};
+let visits=$derived(analytics.filter(r=>r.event_type==='page_view').length);
+let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
+</script>
+<div class="overlay account-overlay" role="dialog" aria-label="Panel admin"><div class="account admin">
+<button class="x" onclick={onclose} aria-label="Cerrar">×</button>
+<aside class="account-side"><img src="/vesselito.webp" alt="Vesselito"><h2>Panel admin</h2><p>{profile?.name||user?.email}</p>
+<nav>
+ <button class:on={tab==='mando'} onclick={()=>tab='mando'}>Mando</button>
+ <button class:on={tab==='bandeja'} onclick={()=>tab='bandeja'}>Bandeja {#if pendientes}<em>{pendientes}</em>{/if}</button>
+ <button class:on={tab==='secciones'} onclick={()=>{tab='secciones';loadSection()}}>Secciones</button>
+ <button class:on={tab==='mensajes'} onclick={()=>tab='mensajes'}>Mensajes {#if sinLeer}<em>{sinLeer}</em>{/if}</button>
+ <button class:on={tab==='analitica'} onclick={()=>{tab='analitica';loadAnalytics()}}>Analítica / mapa</button>
+ <button onclick={load}>Actualizar</button>
+</nav></aside>
+<section class="account-main">
+{#if err}<p class="note">{err}</p>{/if}{#if ok}<p class="ok-note">{ok}</p>{/if}
+{#if tab==='mando'}
+ <h3>Mando</h3><div class="kpis">
+ <article><small>Ventas hoy</small><b>{money(ventasHoy)}</b><span>entregados hoy</span></article>
+ <article><small>Pendientes</small><b>{pendientes}</b><span>por verificar</span></article>
+ <article><small>Mensajes sin leer</small><b>{sinLeer}</b><span>de clientes</span></article>
+ <article><small>Pedidos recientes</small><b>{orders.length}</b><span>cargados</span></article></div>
+ <h4>Cola de atención</h4>
+ {#each orders.filter(o=>o.status==='pendiente').slice(0,10) as o}<button class="order-card" onclick={()=>{tab='bandeja';openOrder(o)}}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)}</small></span><b>{money(o.total)}</b></button>
+ {:else}<p class="desc">Sin pedidos pendientes.</p>{/each}
+{:else if tab==='bandeja'}
+ <h3>Bandeja de pedidos</h3>
+ <div class="tools"><input bind:value={q} placeholder="Buscar pedido, cliente, teléfono o producto">
+ <select bind:value={filter}><option value="todos">Todos</option><option value="pendiente">Pendiente</option><option value="proceso">Proceso</option><option value="entregado">Entregado</option><option value="cancelado">Cancelado</option></select></div>
+ {#if selected}<button class="link-btn" onclick={()=>selected=null}>← Bandeja</button>
+  <div class="order-detail"><h4>Pedido #{selected.id} · {money(selected.total)}</h4>
+  <p class="desc">{selected.customer_name||selected.client_name} · {selected.customer_phone||selected.client_phone||'sin teléfono'} · {selected.customer_email||''}<br>{when(selected.created_at)} · Estado: <b>{selected.status}</b></p>
+  {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
+  {#if selected.delivery_data}<p class="desc"><b>Datos:</b> {selected.delivery_data}</p>{/if}
+  {#if proof}<h4>Comprobante</h4><img class="proof-img" src={proof} alt="Comprobante de pago">{/if}
+  <h4>Entrega</h4><div class="pay-methods">
+   <button class="pay-method" class:on={deliveryMethod==='manual'} onclick={()=>deliveryMethod='manual'}><b>Manual</b><span>Lo entrego yo</span></button>
+   <button class="pay-method" class:on={deliveryMethod==='kinguin'} onclick={()=>deliveryMethod='kinguin'}><b>API Kinguin</b><span>Solo códigos Xbox</span></button>
+   <button class="pay-method" class:on={deliveryMethod==='smmturk'} onclick={()=>deliveryMethod='smmturk'}><b>SMMTurk</b><span>Solo Redes</span></button></div>
+  <button class="viewbtn" onclick={saveDelivery}>Guardar método de entrega</button>
+  <div class="checkout-actions">
+   {#if selected.status==='pendiente'}<button class="add buy" onclick={()=>setStatus('proceso')}>Pago verificado → Proceso</button>{/if}
+   {#if selected.status!=='entregado'}<button class="viewbtn" onclick={()=>setStatus('entregado')}>Marcar entregado</button>{/if}
+   {#if selected.status!=='cancelado'}<button class="viewbtn danger" onclick={()=>setStatus('cancelado')}>Cancelar</button>{/if}</div>
+  <label class="field">Entregar código / datos<textarea rows="3" bind:value={deliverText} placeholder="Código, cuenta o instrucciones para el cliente"></textarea></label>
+  <button class="add buy" disabled={busy||!deliverText.trim()} onclick={deliver}>Enviar entrega al chat</button>
+  <Chat type="order" refId={selected.id} {user} {profile} admin={true}/></div>
+ {:else}{#each visibleOrders as o}<button class="order-card" onclick={()=>openOrder(o)}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)} · {o.status}{#if o.unread_admin} · sin leer{/if}</small></span><b>{money(o.total)}</b></button>
+ {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}{/if}
+{:else if tab==='secciones'}
+ <h3>Secciones</h3><p class="desc">Edita la misma fuente que lee la tienda. Guarda fila por fila.</p>
+ <div class="tools"><select bind:value={section} onchange={loadSection}>{#each Object.entries(editors) as [id,e]}<option value={id}>{e.label}</option>{/each}</select>
+ <input bind:value={editQ} placeholder="Buscar para editar" onkeydown={e=>e.key==='Enter'&&loadSection()}><button class="viewbtn" onclick={loadSection}>Buscar</button></div>
+ {#each rows as r}<article class="editor-row">
+  {#if r.image||r.imagen}<img src={img(r.image||r.imagen,160)} alt="">{/if}
+  <div class="editor-fields">{#each editors[section].fields as f}<label class="field">{f}<input bind:value={r[f]} disabled={r._readonly}></label>{/each}
+  {#if editors[section].active}<label class="check"><input type="checkbox" bind:checked={r[editors[section].active]}> Activo</label>{/if}
+  {#if section==='productos'&&r.options?.length}<div class="option-editor">{#each r.options as o}<label class="field">{o.name}<input type="number" bind:value={o.price}></label>{/each}</div>{/if}
+  </div><button class="add" disabled={busy||r._readonly} onclick={()=>saveRow(r)}>Guardar</button></article>
+ {:else}<p class="desc">{busy?'Cargando...':'Sin filas. Busca un producto para editarlo.'}</p>{/each}
+{:else if tab==='mensajes'}
+ <h3>Mensajes recientes</h3>
+ {#each messages.slice(0,60) as m}<div class="row"><span><b>{m.sender_name||m.sender_role}</b> · {m.thread_type} {m.thread_ref}<br>{m.message}<br><small>{when(m.created_at)}</small></span>{#if m.sender_role==='client'&&!m.read_by_admin}<em class="unread">sin leer</em>{/if}</div>
+ {:else}<p class="desc">Sin mensajes.</p>{/each}
+ <p class="desc">Para responder, abre el pedido en Bandeja. Los mensajes directos se inician desde el panel actual hasta conectar el selector de clientes aquí.</p>
+{:else if tab==='analitica'}
+ <h3>Analítica y mapa de visitas</h3><div class="kpis">
+ <article><small>Visitas</small><b>{visits}</b><span>page_view</span></article>
+ <article><small>Sesiones</small><b>{sessions}</b><span>únicas</span></article>
+ <article><small>Eventos</small><b>{analytics.length}</b><span>recientes</span></article></div>
+ <div class="analytics-grid">
+  <section><h4>Países</h4>{#each top('country') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('country')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
+  <section><h4>Ciudades</h4>{#each top('city') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('city')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
+  <section><h4>Secciones</h4>{#each top('section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
+  <section><h4>Productos vistos</h4>{#each top('product_name') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('product_name')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
+ </div>
+{/if}
+</section></div></div>

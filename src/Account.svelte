@@ -1,0 +1,106 @@
+<script>
+import {money,img,favs,toggleFav,addCart} from './data.js';
+import {sb,rpc,saveProfile,signOut} from './auth.js';
+import Chat from './Chat.svelte';
+let {user,profile,admin,onclose,onopen,onadmin,onlogin}=$props();
+let tab=$state('cuenta'),orders=$state([]),wallet=$state(null),rewards=$state(null),config=$state([]),busy=$state(true),err=$state(''),ok=$state(''),selected=$state(null),favList=$state([...favs]);
+let name=$state(profile?.name||''),phone=$state(profile?.phone||'');
+let supportTitle=$state(''),supportDetail=$state('');
+addEventListener('favs',()=>favList=[...favs]);
+const first=v=>Array.isArray(v)?v[0]:v;
+async function load(){
+ busy=true;err='';
+ try{
+  const c=await sb();
+  const [o,w,r,cfg]=await Promise.allSettled([
+   c.from('orders').select('id,created_at,status,total,currency,items,product_title,product_option,delivery_data,unread_client').order('created_at',{ascending:false}).limit(60),
+   rpc('vg_mi_wallet'),rpc('vg_mis_recompensas'),
+   c.from('vg_token_config').select('*').limit(20)]);
+  if(o.status==='fulfilled'&&!o.value.error)orders=o.value.data||[];
+  if(w.status==='fulfilled')wallet=first(w.value);
+  if(r.status==='fulfilled')rewards=first(r.value);
+  if(cfg.status==='fulfilled'&&!cfg.value.error)config=cfg.value.data||[];
+ }catch(e){err=e.message}
+ busy=false;
+}
+load();
+const balance=()=>Math.max(0,Number(wallet?.balance??wallet?.saldo??rewards?.balance??rewards?.saldo??0));
+const gifts=()=>rewards?.regalos||rewards?.recompensas||rewards?.catalogo||rewards?.gifts||[];
+const history=()=>wallet?.movimientos||wallet?.transactions||rewards?.historial||[];
+const statusLabel=s=>({pendiente:'Pedido recibido',validado:'Pago verificado',proceso:'En proceso',entregado:'Entregado',cancelado:'Cancelado'}[s]||s||'Pendiente');
+const when=v=>v?new Date(v).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'}):'';
+async function redeem(g){
+ if(balance()<Number(g.costo||g.cost||g.tokens||0))return;busy=true;err='';ok='';
+ try{await rpc('vg_canjear_recompensa',{p_recompensa_id:g.id});ok='Canje solicitado. Miguel lo prepara y te avisa en tus mensajes.';await load()}
+ catch(e){try{await rpc('vg_canjear_recompensa',{p_id:g.id});ok='Canje solicitado.';await load()}catch{err=e.message||'No se pudo canjear.'}}
+ busy=false;
+}
+async function saveData(){busy=true;err='';ok='';try{await saveProfile({name,phone});ok='Datos guardados.'}catch(e){err=e.message}busy=false}
+async function support(){
+ if(supportTitle.trim().length<3)return;busy=true;err='';ok='';
+ try{const d=await rpc('vg_create_order_v17',{p_items:[{title:'Soporte / cotización: '+supportTitle.trim(),option:'',price:0}],p_total:0,p_product_title:'Soporte / cotización: '+supportTitle.trim(),p_product_option:'',p_delivery_data:supportDetail.trim(),p_source:'soporte-nuevo'});
+  const o=first(d);ok='Mensaje enviado. Te respondemos en el chat de este pedido.';supportTitle='';supportDetail='';await load();selected=orders.find(x=>String(x.id)===String(o?.id))||selected;tab='pedidos';
+ }catch(e){err=e.message||'No se pudo enviar.'}
+ busy=false;
+}
+const refLink=()=>profile?.referral_code?location.origin+location.pathname+'?ref='+encodeURIComponent(profile.referral_code):'';
+</script>
+<div class="overlay account-overlay" role="dialog" aria-label="Mi cuenta"><div class="account">
+<button class="x" onclick={onclose} aria-label="Cerrar">×</button>
+<aside class="account-side"><img src="/vesselito.webp" alt="Vesselito"><h2>{profile?.name||'Mi cuenta'}</h2><p>{user?.email}</p>
+<nav>
+ <button class:on={tab==='cuenta'} onclick={()=>tab='cuenta'}>Mi cuenta</button>
+ <button class:on={tab==='pedidos'} onclick={()=>tab='pedidos'}>Mis pedidos {#if orders.length}<em>{orders.length}</em>{/if}</button>
+ <button class:on={tab==='tokens'} onclick={()=>tab='tokens'}>Tokens y regalos</button>
+ <button class:on={tab==='favoritos'} onclick={()=>tab='favoritos'}>Favoritos {#if favList.length}<em>{favList.length}</em>{/if}</button>
+ <button class:on={tab==='mensajes'} onclick={()=>tab='mensajes'}>Mensajes</button>
+ <button class:on={tab==='datos'} onclick={()=>tab='datos'}>Mis datos</button>
+ {#if admin}<button class="admin-entry" onclick={onadmin}>Panel admin</button>{/if}
+ <button onclick={async()=>{await signOut();onclose()}}>Cerrar sesión</button>
+</nav></aside>
+<section class="account-main">
+{#if busy&&!orders.length}<p class="desc">Cargando tu cuenta...</p>{/if}
+{#if err}<p class="note">{err}</p>{/if}{#if ok}<p class="ok-note">{ok}</p>{/if}
+{#if tab==='cuenta'}
+ <h3>Hola, {profile?.name||'cliente'}</h3>
+ <div class="kpis"><article><small>Tokens</small><b>{balance().toLocaleString('es-MX')}</b><span>para regalos</span></article>
+ <article><small>Compras</small><b>{Number(profile?.total_purchases||orders.filter(o=>o.status==='entregado').length).toLocaleString('es-MX')}</b><span>pedidos entregados</span></article>
+ <article><small>Pedidos</small><b>{orders.length}</b><span>en tu historial</span></article>
+ <article><small>Favoritos</small><b>{favList.length}</b><span>guardados</span></article></div>
+ {#if orders[0]}<h4>Pedido reciente</h4><button class="order-card" onclick={()=>{selected=orders[0];tab='pedidos'}}><span><b>#{orders[0].id} · {orders[0].product_title||orders[0].items?.[0]?.title||'Pedido'}</b><small>{when(orders[0].created_at)} · {statusLabel(orders[0].status)}</small></span><b>{money(orders[0].total)}</b></button>{/if}
+ {#if refLink()}<h4>Tu link de referido</h4><div class="copy-row"><input readonly value={refLink()}><button class="viewbtn" onclick={()=>navigator.clipboard.writeText(refLink())}>Copiar</button></div>{/if}
+{:else if tab==='pedidos'}
+ <h3>Mis pedidos</h3>
+ {#if selected}<button class="link-btn" onclick={()=>selected=null}>← Todos mis pedidos</button>
+  <div class="order-detail"><h4>Pedido #{selected.id}</h4><p class="desc">{when(selected.created_at)} · <b>{statusLabel(selected.status)}</b> · {money(selected.total)}</p>
+  <ol class="order-steps"><li class:on={true}>Recibido</li><li class:on={['validado','proceso','entregado'].includes(selected.status)}>Pago verificado</li><li class:on={['proceso','entregado'].includes(selected.status)}>En proceso</li><li class:on={selected.status==='entregado'}>Entregado</li></ol>
+  {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
+  <Chat type="order" refId={selected.id} {user} {profile}/></div>
+ {:else}{#each orders as o}<button class="order-card" onclick={()=>selected=o}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{when(o.created_at)} · {statusLabel(o.status)}{#if o.unread_client} · mensaje nuevo{/if}</small></span><b>{money(o.total)}</b></button>
+ {:else}<p class="desc">Todavía no tienes pedidos.</p>{/each}{/if}
+{:else if tab==='tokens'}
+ <h3>Tokens y regalos</h3><div class="token-balance"><small>Tu saldo</small><b>{balance().toLocaleString('es-MX')} tokens</b></div>
+ {#if config.length}<div class="conditions-grid token-rules">{#each config as c}<article><b>{c.nombre||c.clave||c.tipo||'Regla'}</b><p>{c.descripcion||c.valor||c.tokens||''}</p></article>{/each}</div>{/if}
+ <div class="gift-grid">{#each gifts() as g}<article class="gift">{#if g.imagen||g.image}<img src={img(g.imagen||g.image,320)} alt={g.nombre||g.name}>{/if}
+  <h4>{g.nombre||g.name||g.title}</h4><p>{g.descripcion||g.description||''}</p><b>{Number(g.costo||g.cost||g.tokens||0).toLocaleString('es-MX')} tokens</b>
+  <button class="add" disabled={busy||balance()<Number(g.costo||g.cost||g.tokens||0)} onclick={()=>redeem(g)}>{balance()>=Number(g.costo||g.cost||g.tokens||0)?'Canjear regalo':'Te faltan '+(Number(g.costo||g.cost||g.tokens||0)-balance()).toLocaleString('es-MX')}</button></article>
+ {:else}<p class="desc">No hay regalos activos para mostrar todavía.</p>{/each}</div>
+ {#if history().length}<h4>Movimientos</h4>{#each history().slice(0,20) as h}<div class="row"><span>{h.descripcion||h.concepto||h.tipo||'Movimiento'}<br><small>{when(h.created_at||h.fecha)}</small></span><b>{h.cantidad||h.tokens||h.monto||''}</b></div>{/each}{/if}
+{:else if tab==='favoritos'}
+ <h3>Favoritos</h3><div class="fav-grid">{#each favList as f}<article class="fav-card">{#if f.image}<img src={img(f.image,320)} alt={f.title}>{/if}<h4>{f.title}</h4>{#if f.price}<b>{money(f.price)}</b>{/if}
+ <div><button class="viewbtn" onclick={()=>onopen(f)}>Ver</button>{#if f.price}<button class="viewbtn" onclick={()=>addCart(f)}>Agregar</button>{/if}<button class="viewbtn danger" onclick={()=>toggleFav(f)}>Quitar</button></div></article>
+ {:else}<p class="desc">Toca el corazón de una tarjeta para guardarla aquí. Se conserva en tu cuenta.</p>{/each}</div>
+{:else if tab==='mensajes'}
+ <h3>Mensajes</h3>
+ {#if profile?.phone}<Chat type="direct" {user} {profile} title="Mensajes con Vessel Games"/>
+ {:else}<p class="desc">Agrega tu WhatsApp en Mis datos para ver los mensajes directos que te inicie Vessel Games.</p>{/if}
+ <h4>Soporte / cotización</h4><label class="field">¿Qué necesitas?<input bind:value={supportTitle} placeholder="Juego, servicio o falla"></label>
+ <label class="field">Detalle<textarea rows="3" bind:value={supportDetail}></textarea></label>
+ <button class="add buy" disabled={busy||supportTitle.trim().length<3} onclick={support}>Enviar a Vessel Games</button>
+{:else if tab==='datos'}
+ <h3>Mis datos</h3><label class="field">Nombre<input bind:value={name}></label>
+ <label class="field">WhatsApp <small>(opcional)</small><input bind:value={phone} inputmode="tel" placeholder="10 dígitos"></label>
+ <label class="field">Correo<input value={user?.email} disabled></label>
+ <button class="add buy" disabled={busy||!name.trim()} onclick={saveData}>Guardar datos</button>
+{/if}
+</section></div></div>

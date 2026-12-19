@@ -1,0 +1,87 @@
+<script>
+import {money,clearCart,supa} from './data.js';
+import {sb,rpc,cleanPhone} from './auth.js';
+let {items,user,profile,onclose,onlogin,ondone}=$props();
+let step=$state(1),methods=$state([]),method=$state(null),name=$state(profile?.name||''),phone=$state(profile?.phone||''),delivery=$state(''),proof=$state(null),proofUrl=$state(''),busy=$state(false),err=$state(''),order=$state(null),copied=$state('');
+let total=$derived(items.reduce((a,x)=>a+ +x.price,0));
+let cuenta=$derived(items.filter(x=>x.cuenta).reduce((a,x)=>a+ +x.price,0));
+const brands={bbva:['BBVA','Transferencia / depósito'],oxxo:['Spin by OXXO','Depósito en OXXO'],spin:['Spin by OXXO','Depósito en OXXO'],binance:['Binance Pay','USDT / Binance Pay']};
+async function loadMethods(){
+ try{const c=await sb();const {data,error}=await c.from('vg_datos_pago').select('clave,etiqueta,banco,numero,titular,nota,activo,orden').eq('activo',true).order('orden');if(!error&&data?.length)methods=data}catch{}
+ if(!methods.length)methods=Object.entries(brands).map(([clave,[etiqueta,banco]],i)=>({clave,etiqueta,banco,numero:'',titular:'',nota:'',orden:i,missing:true}));
+ method=methods[0];
+}
+loadMethods();
+function pickProof(e){const f=e.target.files?.[0];if(!f)return;if(!f.type.startsWith('image/')){err='El comprobante debe ser una imagen.';return}if(f.size>6*1024*1024){err='La imagen pesa más de 6 MB. Sube una captura más ligera.';return}proof=f;err='';const r=new FileReader();r.onload=()=>proofUrl=r.result;r.readAsDataURL(f)}
+async function copy(v,label){await navigator.clipboard.writeText(String(v));copied=label;setTimeout(()=>copied='',1800)}
+async function revalidate(){
+ // Relee precios vigentes donde la fuente es pública; si cambió, detiene y avisa.
+ for(const x of items){
+  try{
+   if(x.id.startsWith('cod-')){const slug=x.id.slice(4);const [r]=await supa('vg_xbox_games',`select=price,status&slug=eq.${encodeURIComponent(slug)}&limit=1`);if(!r||r.status!=='active')throw new Error(x.title+' ya no está disponible.');if(+r.price!==+x.price)throw new Error('El precio de '+x.title+' cambió a '+money(r.price)+'. Vuelve a agregarlo para pagar el precio vigente.')}
+   if(x.id.startsWith('cta-')){const [r]=await supa('vg_xbox_tr',`select=venta_mxn,status&slug=eq.${encodeURIComponent(x.slug||x.id.slice(4))}&limit=1`);if(r&&+r.venta_mxn!==+x.price&&x.from!==true)throw new Error('El precio de '+x.title+' cambió a '+money(r.venta_mxn)+'.')}
+  }catch(e){if(/precio|disponible/.test(e.message))throw e}
+ }
+}
+async function submit(){
+ err='';if(!user){onlogin();return}
+ if(cuenta>0&&cuenta<200){err='La compra mínima en cuenta nueva es $200 MXN.';return}
+ if(!name.trim()){err='Escribe tu nombre.';return}
+ if(!method){err='Elige un método de pago.';return}
+ if(!proof){err='Sube la captura de tu comprobante para confirmar el pedido.';return}
+ busy=true;
+ try{
+  await revalidate();
+  const orderItems=items.map(x=>({id:x.id,title:x.title,option:x.desc||x.tag||'',price:+x.price,image:x.image||'',cuenta:!!x.cuenta}));
+  const deliveryData=[method?`Método: ${method.etiqueta}`:'',delivery.trim()].filter(Boolean).join('\n');
+  const args={p_customer_name:name.trim(),p_customer_phone:cleanPhone(phone),p_customer_email:user.email||'',p_items:orderItems,p_total:total,p_delivery_data:deliveryData,p_proof_data_url:proofUrl,p_proof_file_name:proof.name||'comprobante.jpg',p_proof_mime:proof.type||'image/jpeg',p_source:'vessel-games-nuevo'};
+  let created;
+  try{created=await rpc('vg_create_order_v10fixed',args)}catch(e){
+   const c=await sb();const payload={status:'pendiente',source:'vessel-games-nuevo',total,currency:'MXN',items:orderItems,customer_name:name.trim(),customer_phone:cleanPhone(phone),client_name:name.trim(),client_phone:cleanPhone(phone),customer_email:user.email||'',delivery_data:deliveryData,product_title:orderItems[0].title,product_option:orderItems[0].option,proof_data_url:proofUrl,proof_file_name:proof.name,proof_mime:proof.type,unread_admin:true,unread_client:false};
+   const {data,error}=await c.from('orders').insert(payload).select().single();if(error)throw error;created=data;
+  }
+  order=Array.isArray(created)?created[0]:created;
+  try{await rpc('vg_live_chat_send_v10fixed',{p_thread_type:'order',p_thread_ref:String(order.id),p_sender_role:'system',p_sender_name:'Vessel Games',p_sender_phone:null,p_message:'Pedido recibido.\n'+orderItems.map(x=>'• '+x.title+' — '+money(x.price)).join('\n')+'\nTotal: '+money(total)+'\nMétodo: '+method.etiqueta,p_attachment_url:null})}catch{}
+  clearCart();step=4;ondone?.(order);
+ }catch(e){err=e.message||'No se pudo crear el pedido.'}
+ busy=false;
+}
+const needsData=()=>items.some(x=>/free fire|mobile legends|redes|actas|coins|diamantes|pavos|robux/i.test(x.title+' '+(x.categoryLabel||'')));
+</script>
+<div class="overlay checkout-overlay" role="dialog" aria-label="Finalizar compra"><div class="checkout">
+<button class="x" onclick={onclose} aria-label="Cerrar">×</button>
+<h2>Finalizar compra</h2>
+<ol class="steps"><li class:on={step>=1}>1 Datos</li><li class:on={step>=2}>2 Pago</li><li class:on={step>=3}>3 Comprobante</li><li class:on={step>=4}>4 Listo</li></ol>
+{#if step<4}<div class="checkout-grid"><section>
+{#if step===1}
+ {#if !user}<div class="empty"><h3>Inicia sesión para registrar tu pedido</h3><p>Así ves tu entrega y mensajes en Mi cuenta.</p><button class="add buy" onclick={onlogin}>Entrar / crear cuenta</button></div>
+ {:else}<label class="field">Nombre<input bind:value={name} autocomplete="name"></label>
+ <label class="field">WhatsApp <small>(opcional, para avisos)</small><input bind:value={phone} inputmode="tel" autocomplete="tel" placeholder="10 dígitos"></label>
+ {#if needsData()}<label class="field">Datos de entrega<textarea rows="4" bind:value={delivery} placeholder="ID del juego, usuario de la red social o datos del trámite, según tu compra"></textarea></label>{/if}
+ <button class="add buy" disabled={!name.trim()} onclick={()=>step=2}>Continuar al pago</button>{/if}
+{:else if step===2}
+ <h3>Elige cómo pagar</h3><div class="pay-methods">
+ {#each methods as m}<button class="pay-method" class:on={method===m} onclick={()=>method=m}><b>{m.etiqueta}</b><span>{m.banco||brands[m.clave]?.[1]||''}</span></button>{/each}</div>
+ {#if method}<div class="pay-data">
+  {#if method.numero}<div><small>{method.nota||'Número / CLABE'}</small><b>{method.numero}</b><button onclick={()=>copy(method.numero,'numero')}>{copied==='numero'?'Copiado ✓':'Copiar'}</button></div>
+  {:else}<p class="note">Los datos de este método todavía no están cargados en vg_datos_pago. Miguel debe completarlos en el panel antes de cobrar por aquí.</p>{/if}
+  {#if method.titular}<div><small>Titular</small><b>{method.titular}</b><button onclick={()=>copy(method.titular,'titular')}>{copied==='titular'?'Copiado ✓':'Copiar'}</button></div>{/if}
+  <div><small>Monto exacto</small><b>{money(total)}</b><button onclick={()=>copy(total,'monto')}>{copied==='monto'?'Copiado ✓':'Copiar'}</button></div>
+ </div>{/if}
+ <div class="checkout-actions"><button class="viewbtn" onclick={()=>step=1}>Atrás</button><button class="add buy" disabled={!method?.numero} onclick={()=>step=3}>Ya pagué, subir comprobante</button></div>
+{:else if step===3}
+ <h3>Sube tu comprobante</h3><p class="desc">Pedido por <b>{money(total)}</b> con {method?.etiqueta}. Al enviarlo queda pendiente de verificación; la entrega estimada es de 20 minutos a 2 horas.</p>
+ <label class="proof-drop">{#if proofUrl}<img src={proofUrl} alt="Comprobante">{:else}<span>📷 Toca para subir la captura del pago</span>{/if}<input type="file" accept="image/*" onchange={pickProof}></label>
+ {#if proof}<p class="desc">{proof.name}</p>{/if}
+ <div class="checkout-actions"><button class="viewbtn" onclick={()=>step=2}>Atrás</button><button class="add buy" disabled={busy||!proof} onclick={submit}>{busy?'Creando pedido...':'Confirmar pedido · '+money(total)}</button></div>
+{/if}
+{#if err}<p class="note">{err}</p>{/if}
+</section><aside class="summary"><h3>Resumen</h3>
+{#each items as x}<div class="row"><span>{x.title}{#if x.cuenta}<br><small>Cuenta nueva</small>{/if}</span><b>{money(x.price)}</b></div>{/each}
+{#if cuenta>0}<p class="desc">Cuenta nueva: {money(cuenta)} de $200 MXN mínimo.</p>{/if}
+<p class="summary-total">Total <b>{money(total)}</b></p><p class="desc">Precios finales en MXN. Sin cargos escondidos.</p>
+</aside></div>
+{:else}<div class="success"><div class="success-ico">✓</div><h3>¡Pedido recibido!</h3>
+<p>Tu pedido <b>#{order?.id}</b> quedó pendiente de verificación de pago. Te avisamos en el chat de entrega de Mi cuenta.</p>
+<button class="add buy" onclick={onclose}>Ver mi cuenta</button></div>{/if}
+</div></div>

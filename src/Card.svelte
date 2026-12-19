@@ -26,7 +26,7 @@ function copyLink(){const url=location.origin+location.pathname+'#'+(item.sec||l
   </button>
   {#if badge}<span class="badge" class:ok={/disponible|refill/i.test(badge)}>{badge}</span>{:else if showDisc}<span class="disc">-{disc}%</span>{/if}
   {#if item.soldout}<span class="soldout-tag">AGOTADO</span>{/if}
-  <button class="heart" class:on={fav} aria-label="Favorito" onclick={()=>fav=toggleFav(item.id)}>{fav?'♥':'♡'}</button>
+  <button class="heart" class:on={fav} aria-label="Favorito" onclick={()=>fav=toggleFav(item)}>{fav?'♥':'♡'}</button>
  </div>
  <div class="body">
   <small>{category}</small>
