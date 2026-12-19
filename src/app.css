@@ -548,3 +548,23 @@ footer .logo .logo-mark{width:82px;height:66px}
 .mimg-wrap .mimg{height:100%}
 .modal-watermark{width:48px;height:62px;right:12px;bottom:12px;opacity:.58}
 @media(max-width:760px){.mimg-wrap{min-height:230px}.banner-covers img{width:82px;height:112px}.banner-pose{width:150px;height:200px}}
+/* Servicios v2: imagen 1200x750 = marco 16:10 exacto, sin recorte ni marco interno */
+.card.service .cover,.card.compact.service .cover{aspect-ratio:16/10}
+.card.service .cover-img,.card.service .cover.contain .cover-img{object-fit:cover;object-position:center;padding:0;background:none}
+.card.list.service{grid-template-columns:220px 1fr}
+.card.list.service .cover{aspect-ratio:16/10;height:auto;min-height:0;align-self:start}
+@media(max-width:560px){.card.list.service{grid-template-columns:132px 1fr}}
+/* Banner: miniaturas panorámicas 16:10 (antes verticales, recortaban servicios) */
+.banner-covers img{width:168px;height:105px;object-fit:cover;object-position:center;padding:0;background:none}
+@media(max-width:1200px){.banner-covers img{width:138px;height:86px}}
+/* COINS: fondo decorativo centrado; miniatura completa 16:10 */
+.coin-bg img{object-position:center 42%}
+.coin-banner .coin-thumb{width:118px;height:74px;object-fit:cover;object-position:center;padding:0;background:none}
+@media(max-width:560px){.coin-banner .coin-thumb{width:92px;height:58px}}
+/* Ficha/modal de servicio: imagen completa, sin recorte */
+.mimg-wrap.service-img{min-height:0;aspect-ratio:16/10;align-self:start}
+.mimg-wrap.service-img .mimg{width:100%;height:100%;min-height:0;object-fit:cover;object-position:center;padding:0}
+@media(max-width:760px){.mimg-wrap.service-img{min-height:0}}
+/* Favoritos/editor: miniatura 16:10 completa */
+.fav-card img{height:auto;aspect-ratio:16/10;object-fit:cover}
+.editor-row>img{width:118px;height:74px;object-fit:cover}

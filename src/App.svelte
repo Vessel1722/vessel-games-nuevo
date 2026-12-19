@@ -154,7 +154,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {:else}<p class="desc">Todavía no tienes favoritos. Toca el corazón de una tarjeta para guardarla aquí y en tu cuenta.</p>{/each}
 <button class="add buy" onclick={()=>showFavs=false}>Seguir viendo</button></aside></div>{/if}
 {#if detail}<div class="overlay" role="dialog"><div class="modal" class:modal-redes={detail.categoryLabel==='Redes'}><button class="x" onclick={()=>detail=null}>×</button>
-{#if detail.image}<div class="mimg-wrap"><img class="mimg" class:contain={detail.fit==='contain'} src={img(detail.image,640)} alt={modalTitle}></div>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
+{#if detail.image}<div class="mimg-wrap" class:service-img={detail.watermark}><img class="mimg" class:contain={detail.fit==='contain'||detail.watermark} src={img(detail.image,640)} alt={modalTitle}></div>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
 <div class="mbody"><small>{detail.tag||''}</small><h2>{modalTitle}</h2>
 {#if modalDesc}<p class="desc">{modalDesc}</p>{/if}
 <div class="modal-meta">
