@@ -1,8 +1,9 @@
 <script>
 import {supa,supaCount,countOnly} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
+import {hashParts,writeHash,shareUrl,copyText} from '../urlstate.js';import {onMount} from 'svelte';
 let {onopen}= $props();
 let q=$state(''),plat=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),allTotal=$state(null),
- items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),groups=$state([]),bannerCovers=$state([]);
+ items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),groups=$state([]),bannerCovers=$state([]),copied=$state(false);
 /* Sidebar abreviada como pidió Miguel. One y Series incluyen los
    One / Series al filtrar; el carrusel los agrupa aparte. */
 const plats=[['','Todos'],['Clásico','Xbox Clásico'],['Xbox 360','Xbox 360'],['Xbox One','Xbox One'],['Xbox Series','Xbox Series']];
@@ -40,7 +41,30 @@ async function loadGroups(){
  groups=defs.map(([v,label],i)=>({v,label,items:(rs[i].status==='fulfilled'?rs[i].value:[]).filter(noBundle).slice(0,12).map(mapItem)})).filter(g=>g.items.length);
  bannerCovers=groups.flatMap(g=>g.items.slice(0,1).map(x=>x.image)).slice(0,3);
 }
-async function load(reset=true){if(reset)page=0;loading=true;
+/* Filtros compartibles: el estado vive también en la URL
+   (#cuentas?q=...&grupo=Xbox 360&p=2) para copiar y abrir links. */
+function currentParams(){const p=new URLSearchParams();
+ if(q)p.set('q',q);
+ if(plat)p.set('grupo',plat);
+ if(min!==''&&min!=null)p.set('min',min);
+ if(max!==''&&max!=null)p.set('max',max);
+ if(preset)p.set('preset',preset);
+ if(sort!=='rec')p.set('orden',sort);
+ if(page>0)p.set('p',page+1);
+ return p}
+function syncUrl(){writeHash('cuentas',currentParams())}
+function applyParams(){const {sec,params}=hashParts();if(sec!=='cuentas')return false;
+ q=params.get('q')||'';
+ const g=params.get('grupo')||params.get('plataforma')||'';
+ plat=plats.some(([v])=>v===g)?g:'';
+ min=params.get('min')||'';max=params.get('max')||'';
+ preset=+params.get('preset')||0;
+ const o=params.get('orden');sort=['rec','menor','mayor','nombre'].includes(o)?o:'rec';
+ page=Math.max(0,(parseInt(params.get('p'),10)||1)-1);
+ return true}
+let copyT;async function copiar(){copied=await copyText(shareUrl('cuentas',currentParams()));clearTimeout(copyT);copyT=setTimeout(()=>copied=false,1800)}
+onMount(()=>{const h=()=>{if(applyParams())load(false)};addEventListener('hashchange',h);return()=>removeEventListener('hashchange',h)});
+async function load(reset=true){if(reset)page=0;loading=true;syncUrl();
  /* Recomendado: desde $20, 360/Clásico primero en carruseles y sin
     bundles caros; en rejilla, mayor valor en México con precio bajo. */
  const ord=sort==='mayor'?'venta_mxn.desc,slug.asc':sort==='nombre'?'title.asc,slug.asc'
@@ -54,9 +78,9 @@ async function load(reset=true){if(reset)page=0;loading=true;
  }catch(e){console.error(e)}finally{loading=false}}
 function verTodos(v){plat=v==='Xbox One / Series'?'Xbox One':v;sort='rec';load();gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
 function goPage(n){page=n;load(false);gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
-let t;function later(){clearTimeout(t);t=setTimeout(()=>load(),300)}
+let t;function later(){clearTimeout(t);t=setTimeout(()=>load(),150)}
 function limpiar(){q='';plat='';min='';max='';preset=0;sort='rec';load()}
-load();
+applyParams();load(false);
 let countsSeq=0;
 async function loadCounts(){
  const seq=++countsSeq;
@@ -104,6 +128,7 @@ function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector(
   <div class="tools results-head" bind:this={gridEl}>
    <span class="count">{#if grouped&&allTotal!=null}<b>{allTotal.toLocaleString('es-MX')}</b> juegos en total · agrupados por plataforma{:else if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos{preset?' hasta $'+preset.toLocaleString('es-MX'):filtered?' con esos filtros':sort==='rec'?' recomendados':''} · mostrando {items.length} · 50 por página{:else}Juegos en cuenta nueva{/if}</span>
    <input placeholder="Buscar juego…" bind:value={q} oninput={later} aria-label="Buscar juego">
+   <button class="copy-link" onclick={copiar} aria-label="Copiar link con estos filtros" title="Copiar link con estos filtros">{copied?'✓ ¡Copiado!':'🔗 Copiar link'}</button>
    <div class="view-toggle" role="group" aria-label="Vista">
     <button class:on={!list} onclick={()=>list=false} aria-label="Cuadrícula" title="Cuadrícula">▦</button>
     <button class:on={list} onclick={()=>list=true} aria-label="Lista" title="Lista">☰</button>

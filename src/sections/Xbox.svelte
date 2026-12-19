@@ -1,8 +1,31 @@
 <script>
 import {supa,supaCount,countOnly,products,minPrice} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
-let {onopen}= $props();let q=$state(''),plat=$state(''),genre=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),genres=$state([]),gp=$state([]),bannerCovers=$state([]);
+import {hashParts,writeHash,shareUrl,copyText} from '../urlstate.js';import {onMount} from 'svelte';
+let {onopen}= $props();let q=$state(''),plat=$state(''),genre=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),genres=$state([]),gp=$state([]),bannerCovers=$state([]),copied=$state(false);
 const ORD={rec:'orden.asc,slug.asc',menor:'price.asc,slug.asc',mayor:'price.desc,slug.asc',nombre:'title.asc,slug.asc'};
-async function load(reset=true){if(reset)page=0;loading=true;
+/* Filtros compartibles: el estado vive también en la URL
+   (#xbox?q=halo&plataforma=...&p=2) para poder copiar y abrir links. */
+function currentParams(){const p=new URLSearchParams();
+ if(q)p.set('q',q);
+ if(plat)p.set('plataforma',plat);
+ if(genre)p.set('genero',genre);
+ if(min!==''&&min!=null)p.set('min',min);
+ if(max!==''&&max!=null)p.set('max',max);
+ if(preset)p.set('preset',preset);
+ if(sort!=='rec')p.set('orden',sort);
+ if(page>0)p.set('p',page+1);
+ return p}
+function syncUrl(){writeHash('xbox',currentParams())}
+function applyParams(){const {sec,params}=hashParts();if(sec!=='xbox')return false;
+ q=params.get('q')||'';plat=params.get('plataforma')||'';genre=params.get('genero')||'';
+ min=params.get('min')||'';max=params.get('max')||'';
+ preset=+params.get('preset')||0;
+ const o=params.get('orden');sort=ORD[o]?o:'rec';
+ page=Math.max(0,(parseInt(params.get('p'),10)||1)-1);
+ return true}
+let copyT;async function copiar(){copied=await copyText(shareUrl('xbox',currentParams()));clearTimeout(copyT);copyT=setTimeout(()=>copied=false,1800)}
+onMount(()=>{const h=()=>{if(applyParams())load(false)};addEventListener('hashchange',h);return()=>removeEventListener('hashchange',h)});
+async function load(reset=true){if(reset)page=0;loading=true;syncUrl();
  let f=`select=slug,title,edicion,platform,price,precio_lista,image,generos&status=eq.active&order=${ORD[sort]}&limit=50&offset=`+(page*50);
  if(q)f+=`&title=ilike.*${encodeURIComponent(q)}*`;
  if(plat)f+=`&platform=eq.${encodeURIComponent(plat)}`;
@@ -13,9 +36,9 @@ async function load(reset=true){if(reset)page=0;loading=true;
     tag:'Xbox · Código',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.generos||x.platform,sec:'xbox',copyLink:true,tags:[x.platform,'Código']}));
  }catch(e){console.error(e)}finally{loading=false}}
 function goPage(n){page=n;load(false);gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
-let t;function later(){clearTimeout(t);t=setTimeout(()=>load(),300)}
+let t;function later(){clearTimeout(t);t=setTimeout(()=>load(),150)}
 function limpiar(){q='';plat='';genre='';min='';max='';preset=0;sort='rec';load()}
-load();
+applyParams();load(false);
 /* Game Pass Trial/Personal en cuenta nueva, misma fuente del panel. */
 (async()=>{let d=null;
  for(const url of ['/api/gamepass-precios','https://www.vesselgames.xyz/api/gamepass-precios']){
@@ -73,6 +96,7 @@ supa('vg_xbox_games','select=image&status=eq.active&image=not.is.null&order=orde
   <div class="tools results-head" bind:this={gridEl}>
    <span class="count">{#if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos · 50 por página{:else}Juegos en código{/if}</span>
    <input placeholder="Buscar juego…" bind:value={q} oninput={later} aria-label="Buscar juego">
+   <button class="copy-link" onclick={copiar} aria-label="Copiar link con estos filtros" title="Copiar link con estos filtros">{copied?'✓ ¡Copiado!':'🔗 Copiar link'}</button>
    <div class="view-toggle" role="group" aria-label="Vista">
     <button class:on={!list} onclick={()=>list=false} aria-label="Cuadrícula" title="Cuadrícula">▦</button>
     <button class:on={list} onclick={()=>list=true} aria-label="Lista" title="Lista">☰</button>
