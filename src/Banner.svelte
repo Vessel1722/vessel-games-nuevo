@@ -1,2 +1,8 @@
-<script>let {title,sub,color='#8b5cf6',note=''}= $props();</script>
-<section class="banner" style="--c:{color}"><div><h1>{title}</h1><p>{sub}</p>{#if note}<strong class="note">{note}</strong>{/if}</div><img src="/vesselito.webp" alt="Vesselito" width="180" height="180"></section>
+<script>let {title,sub='',line='',benefits=[],color='#a855f7',note='',img='/vesselito.webp'}= $props();</script>
+<section class="banner" style="--c:{color}">
+ <div class="banner-txt"><h1>{title}</h1>{#if sub}<p>{sub}</p>{/if}
+ {#if line}<strong class="banner-line">{line}</strong>{/if}
+ {#if benefits.length}<div class="benefits">{#each benefits as b}<span>⚡ {b}</span>{/each}</div>{/if}
+ {#if note}<strong class="min-note">{note}</strong>{/if}</div>
+ <div class="banner-art"><img src={img} alt="Vesselito" width="300" height="380" fetchpriority="high"></div>
+</section>
