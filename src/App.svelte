@@ -180,4 +180,5 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#if showAccount&&Account}<Account user={auth.user} profile={auth.profile} admin={auth.admin} onclose={()=>load('inicio')} onopen={x=>{showAccount=false;open(x)}} onadmin={()=>load('panel')} onlogin={openAuth} recovery={auth.recovery}/>{/if}
 {#if showCheckout&&Checkout}<Checkout {items} user={auth.user} profile={auth.profile} onclose={()=>{showCheckout=false;if(auth.user)load('cuenta')}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>track('order_created',{section:sec})}/>{/if}
 {#if showAdmin&&Admin}<Admin user={auth.user} profile={auth.profile} onclose={()=>load('inicio')}/>{/if}
-{#if auth.admin&&!showAdmin}<button class="admin-float" onclick={()=>load('panel')}>Panel · pendientes</button>{/if}
+<!-- v4: sin botón flotante de admin (tapaba tarjetas/precios); el acceso
+     al panel queda solo en Mi cuenta (Account: «Panel admin»). -->

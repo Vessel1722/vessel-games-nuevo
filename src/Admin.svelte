@@ -92,7 +92,7 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
 </script>
 <div class="overlay account-overlay" role="dialog" aria-label="Panel admin"><div class="account admin">
 <button class="x" onclick={onclose} aria-label="Cerrar">×</button>
-<aside class="account-side"><img src="/vesselito.webp" alt="Vesselito"><h2>Panel admin</h2><p>{profile?.name||user?.email}</p>
+<aside class="account-side"><img src="/vesselito.webp" alt="Vesselito"><h2>Panel admin</h2><p class="side-email" title={user?.email}>{profile?.name||user?.email}</p>
 <nav>
  <button class:on={tab==='mando'} onclick={()=>tab='mando'}>Mando</button>
  <button class:on={tab==='bandeja'} onclick={()=>tab='bandeja'}>Bandeja {#if pendientes}<em>{pendientes}</em>{/if}</button>
@@ -140,12 +140,16 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  <h3>Secciones</h3><p class="desc">Edita la misma fuente que lee la tienda. Guarda fila por fila.</p>
  <div class="tools"><select bind:value={section} onchange={loadSection}>{#each Object.entries(editors) as [id,e]}<option value={id}>{e.label}</option>{/each}</select>
  <input bind:value={editQ} placeholder="Buscar para editar" onkeydown={e=>e.key==='Enter'&&loadSection()}><button class="viewbtn" onclick={loadSection}>Buscar</button></div>
- {#each rows as r}<article class="editor-row">
+ {#each rows as r}<article class="editor-row" class:noimg={!r.image&&!r.imagen}>
   {#if r.image||r.imagen}<img src={img(r.image||r.imagen,160)} alt="">{/if}
   <div class="editor-fields">{#each editors[section].fields as f}<label class="field">{f}<input bind:value={r[f]} disabled={r._readonly}></label>{/each}
   {#if editors[section].active}<label class="check"><input type="checkbox" bind:checked={r[editors[section].active]}> Activo</label>{/if}
   {#if section==='productos'&&r.options?.length}<div class="option-editor">{#each r.options as o}<label class="field">{o.name}<input type="number" bind:value={o.price}></label>{/each}</div>{/if}
-  </div><button class="add" disabled={busy||r._readonly} onclick={()=>saveRow(r)}>Guardar</button></article>
+  <!-- v4: Guardar DENTRO de la tarjeta, al final de sus campos; antes
+       iba en una tercera columna y al hacer scroll se montaba sobre
+       los campos de la tarjeta siguiente. -->
+  <div class="editor-save"><button class="add" disabled={busy||r._readonly} onclick={()=>saveRow(r)}>Guardar</button></div>
+  </div></article>
  {:else}<p class="desc">{busy?'Cargando...':'Sin filas. Busca un producto para editarlo.'}</p>{/each}
 {:else if tab==='mensajes'}
  <h3>Mensajes recientes</h3>

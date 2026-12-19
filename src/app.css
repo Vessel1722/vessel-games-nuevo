@@ -497,7 +497,6 @@ footer{padding:24px 2.2vw 92px}
 .pay-data{margin:16px 0;background:#10121c;border:1px solid var(--line);border-radius:15px;padding:17px}.pay-data div{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.pay-data small{width:130px;color:var(--mut);font-weight:900}.pay-data b{flex:1;overflow-wrap:anywhere}.pay-data button{background:none;border:1px solid var(--mint);color:var(--mint);border-radius:9px;padding:7px 11px;font-weight:900}
 .checkout-actions{display:flex;gap:10px;margin-top:18px}.checkout-actions .add{flex:1}.proof-drop{display:grid;place-items:center;min-height:230px;border:2px dashed var(--pur);border-radius:16px;background:#141625;cursor:pointer;overflow:hidden}.proof-drop input{display:none}.proof-drop img{max-height:360px;width:100%;object-fit:contain}
 .success{text-align:center;padding:36px}.success-ico{width:82px;height:82px;margin:auto;display:grid;place-items:center;border-radius:50%;background:#0b2f2b;color:var(--mint);font-size:44px;border:2px solid var(--mint)}
-.admin-float{position:fixed;right:20px;bottom:92px;z-index:36;background:linear-gradient(90deg,#7c3aed,#0d9488);color:#fff;border:0;border-radius:99px;padding:12px 18px;font-weight:950;box-shadow:0 14px 34px #000a}
 .editor-row{display:grid;grid-template-columns:92px 1fr 120px;gap:14px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;margin:11px 0}.editor-row>img{width:92px;height:92px;object-fit:cover;border-radius:11px}
 .editor-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px}.editor-fields .field{margin:5px 0}.option-editor{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px}
 .check{display:flex;gap:8px;align-items:center;font-weight:850;margin-top:12px}.proof-img{max-width:520px;width:100%;border-radius:14px;border:1px solid var(--line)}
@@ -505,7 +504,7 @@ footer{padding:24px 2.2vw 92px}
 .bar-row{display:grid;grid-template-columns:130px 1fr 42px;gap:10px;align-items:center;margin:9px 0}.bar-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar-row i{display:block;height:12px;border-radius:99px;background:linear-gradient(90deg,#7c3aed,#22f1d1)}.unread{color:var(--red);font-style:normal;font-weight:950}
 .fav-row img{width:54px;height:54px;object-fit:cover;border-radius:9px}.fav-row>span:last-child{display:flex;flex-direction:column;gap:5px}
 @media(max-width:900px){.account{grid-template-columns:1fr;max-height:96vh}.account-side{padding:16px}.account-side img{display:none}.account-side nav{flex-direction:row;overflow-x:auto}.account-side nav button{white-space:nowrap}.account-main{padding:19px}.kpis{grid-template-columns:1fr 1fr}.gift-grid,.fav-grid{grid-template-columns:1fr 1fr}.checkout-grid{grid-template-columns:1fr}.auth-modal{grid-template-columns:1fr}.auth-brand{padding:18px}.auth-brand img{width:92px;height:92px}.editor-row{grid-template-columns:1fr}.editor-fields,.option-editor{grid-template-columns:1fr 1fr}.analytics-grid{grid-template-columns:1fr}}
-@media(max-width:560px){.pay-methods{grid-template-columns:1fr}.steps{font-size:11.5px}.gift-grid,.fav-grid{grid-template-columns:1fr}.order-steps{grid-template-columns:1fr 1fr}.admin-float{bottom:86px}}
+@media(max-width:560px){.pay-methods{grid-template-columns:1fr}.steps{font-size:11.5px}.gift-grid,.fav-grid{grid-template-columns:1fr}.order-steps{grid-template-columns:1fr 1fr}}
 .app-error{position:sticky;top:68px;z-index:90;display:flex;gap:12px;align-items:center;justify-content:space-between;margin:10px auto;max-width:1180px;padding:12px 16px;border:1px solid #f87171;border-radius:12px;background:#450a0a;color:#fee2e2;font-weight:700;box-shadow:0 10px 30px #0008}.app-error button{background:none;border:0;color:inherit;font-size:22px;cursor:pointer}
 
 /* Panel/modal: fondo bloqueado y scroll propio (PC + móvil) */
@@ -604,3 +603,34 @@ footer .logo .logo-mark{width:82px;height:66px}
 /* Hero «bare» (Office): la imagen ya trae su título impreso; velo más
    fuerte para que no se duplique con el texto de la oferta */
 .hero-card.bare:before{background:linear-gradient(90deg,#05060af7 0,#05060ae0 52%,#05060a59 100%)}
+
+/* ===== Ronda v4 (2026-12-18): defectos de la verificación en vivo ===== */
+/* 4) Filas de juegos de INICIO: portada COMPLETA igual que la rejilla.
+   Las portadas de la base son cuadradas 1:1 (Microsoft) o verticales
+   3:4 (Kinguin); en las filas de Inicio se veían cortadas arriba o a
+   la derecha (MAD MAX, Destroy All Humans!). Marco 1:1 + contain con
+   especificidad alta para que ninguna regla anterior vuelva a
+   recortarlas, y la imagen nunca excede su marco. */
+.home-rows .card:not(.service) .cover{aspect-ratio:1/1;background:radial-gradient(circle at 50% 32%,#23263f,#0b0d16 78%)}
+.home-rows .card:not(.service) .cover .cover-img{object-fit:contain;object-position:center;padding:6px;box-sizing:border-box;width:100%;height:100%;max-width:100%}
+.home-rows .card.compact:not(.service) .cover{aspect-ratio:1/1}
+.home-rows .card.compact:not(.service) .cover .cover-img{object-fit:contain;object-position:center;padding:6px;box-sizing:border-box}
+/* Servicios en filas de Inicio: marco 16:10 exacto de la imagen v2 */
+.home-rows .card.service .cover{aspect-ratio:16/10}
+.home-rows .card.service .cover .cover-img{object-fit:cover;object-position:center;padding:0;box-sizing:border-box;width:100%;height:100%}
+/* 6) Correo en Mi cuenta / Panel: una sola línea, fuente menor y
+   ellipsis limpio con el correo completo en title; ya no se parte a
+   media palabra («gmail.co / m»). */
+.account-side p.side-email{font-size:12.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;word-break:normal;max-width:100%}
+/* 2) Panel Secciones: Guardar dentro de cada tarjeta (fila final de
+   sus propios campos), nunca flotando sobre la tarjeta siguiente.
+   La rejilla pasa a 2 columnas (imagen + campos) y las filas sin
+   imagen usan todo el ancho. */
+.editor-row{grid-template-columns:118px minmax(0,1fr);position:relative}
+.editor-row.noimg{grid-template-columns:minmax(0,1fr)}
+.editor-row .editor-save{grid-column:1/-1;margin-top:10px;position:static}
+.editor-row .editor-save .add{width:auto;min-width:180px;padding:10px 22px;position:static;float:none}
+@media(max-width:900px){.editor-row{grid-template-columns:1fr}.editor-row .editor-save .add{width:100%}}
+/* 3) Hero bare también para GTA VI: el arte ya trae el logo impreso;
+   sin título encima, precio y CTA sobre el velo oscuro legibles. */
+.hero-card.bare .hero-txt{justify-content:flex-end;padding-bottom:52px}

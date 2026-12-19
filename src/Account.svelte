@@ -55,7 +55,7 @@ const refLink=()=>profile?.referral_code?location.origin+location.pathname+'?ref
 </script>
 <div class="overlay account-overlay" role="dialog" aria-label="Mi cuenta"><div class="account">
 <button class="x" onclick={onclose} aria-label="Cerrar">×</button>
-<aside class="account-side"><img src="/vesselito.webp" alt="Vesselito"><h2>{profile?.name||'Mi cuenta'}</h2><p>{user?.email}</p>
+<aside class="account-side"><img src="/vesselito.webp" alt="Vesselito"><h2>{profile?.name||'Mi cuenta'}</h2><p class="side-email" title={user?.email}>{user?.email}</p>
 <nav>
  <button class:on={tab==='cuenta'} onclick={()=>tab='cuenta'}>Mi cuenta</button>
  <button class:on={tab==='pedidos'} onclick={()=>tab='pedidos'}>Mis pedidos {#if orders.length}<em>{orders.length}</em>{/if}</button>
