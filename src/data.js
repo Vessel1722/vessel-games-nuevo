@@ -120,7 +120,7 @@ export async function products(cat){
  }
  return cat==='software'?out:out.sort((a,b)=>(a.sort_order??99)-(b.sort_order??99)||a.id-b.id);
 }
-const slim=x=>({id:x.id,slug:x.slug||(/^(cod|cta)-/.test(x.id)?x.id.replace(/^(cod|cta)-/,''):''),title:x.title,price:+x.price||0,list:x.list||null,image:x.image||'',tag:x.tag||'',categoryLabel:x.categoryLabel||'',delivery:x.delivery||'',region:x.region||'',desc:x.desc||'',cuenta:!!x.cuenta,from:!!x.from,fit:x.fit||'',options:x.options||undefined});
+const slim=x=>({id:x.id,slug:x.slug||(/^(cod|cta)-/.test(x.id)?x.id.replace(/^(cod|cta)-/,''):''),title:x.title,price:+x.price||0,list:x.list||null,image:x.image||'',tag:x.tag||'',categoryLabel:x.categoryLabel||'',delivery:x.delivery||'',region:x.region||'',desc:x.desc||'',cuenta:!!x.cuenta,from:!!x.from,fit:x.fit||'',watermark:!!x.watermark,fallbackImage:x.fallbackImage||'',options:x.options||undefined});
 export let cart=JSON.parse(localStorage.getItem('vg_nuevo_cart')||'[]');
 export const saveCart=()=>{localStorage.setItem('vg_nuevo_cart',JSON.stringify(cart));dispatchEvent(new CustomEvent('cart'))};
 export function addCart(item){if(item.soldout)return;if(!cart.find(x=>x.id===item.id))cart.push(slim(item));saveCart()}

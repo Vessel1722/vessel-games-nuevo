@@ -15,15 +15,17 @@ let category=$derived(item.categoryLabel||String(item.tag||'').split('·')[0].tr
 let delivery=$derived(item.delivery||(/CUENTA NUEVA/i.test(item.tag||'')||item.cuenta?'Se entrega en cuenta nueva':/CÓDIGO/i.test(item.tag||'')?'Se entrega en código':item.options?.length?'Elige tu opción en la ficha':'Entrega digital'));
 let desc=$derived(item.desc||item.description||item.generos||'');
 let badge=$derived(item.badge||'');
+let service=$derived(!!item.watermark||/streaming|software|redes|actas|coins/i.test(category+' '+(item.tag||'')));
 let cta=$derived(item.cta||(item.options?.length?'Ver opciones':'Comprar'));
 let copied=$state(false);
 function copyLink(){const url=location.origin+location.pathname+'#'+(item.sec||location.hash.slice(1)||'inicio');
  (navigator.clipboard?.writeText(url)||Promise.reject()).then(()=>{copied=true;setTimeout(()=>copied=false,1800)}).catch(()=>prompt('Copia este enlace:',url))}</script>
-<article class="card" class:list class:compact class:soldout={item.soldout}>
+<article class="card" class:list class:compact class:service class:soldout={item.soldout}>
  <div class="coverwrap">
   <button class="cover" class:contain={item.fit==='contain'} onclick={()=>onopen?.({...item,title})} aria-label={title}>
-   {#if item.image}<img loading="lazy" decoding="async" width="320" height="200" src={img(item.image)} alt={title}>{:else}<span class="noimg">VESSEL<br>GAMES</span>{/if}
+   {#if item.image}<img class="cover-img" loading="lazy" decoding="async" width="640" height="400" src={img(item.image,640)} alt={title} onerror={e=>{e.currentTarget.src=item.fallbackImage||'/servicios/streaming.webp'}}>{:else}<span class="noimg">VESSEL<br>GAMES</span>{/if}
   </button>
+  {#if service}<img class="watermark" src="/vesselito.webp" alt="" aria-hidden="true">{/if}
   {#if badge}<span class="badge" class:ok={/disponible|refill/i.test(badge)}>{badge}</span>{:else if showDisc}<span class="disc">-{disc}%</span>{/if}
   {#if item.soldout}<span class="soldout-tag">AGOTADO</span>{/if}
   <button class="heart" class:on={fav} aria-label="Favorito" onclick={()=>fav=toggleFav(item)}>{fav?'♥':'♡'}</button>

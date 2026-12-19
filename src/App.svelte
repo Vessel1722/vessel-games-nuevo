@@ -50,6 +50,8 @@ const props={
 streaming:{cat:'streaming',sec:'streaming',pill:'STREAMING',icon:'🍿',title:'Streaming',sub:'Perfiles y cuentas completas de entretenimiento, en la misma ficha y con entrega rápida.',line:'Netflix · MAX · Disney+ · Prime Video · Spotify · Crunchyroll · Apple TV · YouTube Premium',benefits:['Entrega inmediata','Garantía del servicio'],color:'#ef4444',img:'/pose-streaming.webp'},
 software:{cat:'software',sec:'software',pill:'SOFTWARE',icon:'💻',title:'Software',sub:'Office, IA, VPN, edición y herramientas digitales.',line:'Office 365 · ChatGPT · Canva · Adobe · CCleaner',benefits:['Entrega inmediata','Activación guiada'],color:'#60a5fa',img:'/pose-software.webp'},
 redes:{cat:'redes',sec:'redes',pill:'REDES',icon:'📱',title:'Redes',sub:'Seguidores, likes, vistas y comentarios para hacer crecer tus cuentas.',line:'Instagram · TikTok · Facebook · YouTube · X · Spotify',benefits:['Entrega automática','Refill 10 días'],color:'#ec4899',img:'/pose-redes.webp'}};
+let overlayOpen=$derived(showAdmin||showAccount||showAuth||showCheckout||showCart||showFavs||!!detail);
+$effect(()=>{document.documentElement.classList.toggle('modal-open',overlayOpen);document.body.classList.toggle('modal-open',overlayOpen);return()=>{document.documentElement.classList.remove('modal-open');document.body.classList.remove('modal-open')}});
 let cuentaTotal=$derived(items.filter(x=>x.cuenta).reduce((a,x)=>a+x.price,0));
 let total=$derived(items.reduce((a,x)=>a+x.price,0));
 let modalTitle=$derived(detail?(selOpt?detail.title+' — '+selOpt.name:detail.title):'');
@@ -71,7 +73,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 </script>
 <header>
  <button class="logo" onclick={()=>load('inicio')} aria-label="Vessel Games inicio">
-  <img src="/vesselito.webp" alt="Vesselito">
+  <img class="logo-mark" src="/logo-vessel.webp" alt="Vesselito rompiendo el marco">
   <span class="logo-txt"><span class="name glitch" data-text="VESSEL GAMES">VESSEL <b>GAMES</b></span><small>TU PRÓXIMA PARTIDA EMPIEZA AQUÍ</small></span>
  </button>
  <div class="search"><svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.8-3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -119,7 +121,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 <footer>
  <div class="footer-main">
   <div class="footer-brand">
-   <button class="logo" onclick={()=>load('inicio')}><img src="/vesselito.webp" alt="Vesselito"><span class="logo-txt"><span class="name">VESSEL <b>GAMES</b></span><small>TU PRÓXIMA PARTIDA EMPIEZA AQUÍ</small></span></button>
+   <button class="logo" onclick={()=>load('inicio')}><img class="logo-mark" src="/logo-vessel.webp" alt="Vesselito rompiendo el marco"><span class="logo-txt"><span class="name">VESSEL <b>GAMES</b></span><small>TU PRÓXIMA PARTIDA EMPIEZA AQUÍ</small></span></button>
    <p>Atención por chat en el sitio · Entrega estimada de 20 minutos a 2 horas según flujo de pedidos.</p>
   </div>
   <div class="footer-pay"><b>Métodos de pago aceptados</b>
@@ -152,7 +154,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {:else}<p class="desc">Todavía no tienes favoritos. Toca el corazón de una tarjeta para guardarla aquí y en tu cuenta.</p>{/each}
 <button class="add buy" onclick={()=>showFavs=false}>Seguir viendo</button></aside></div>{/if}
 {#if detail}<div class="overlay" role="dialog"><div class="modal" class:modal-redes={detail.categoryLabel==='Redes'}><button class="x" onclick={()=>detail=null}>×</button>
-{#if detail.image}<img class="mimg" class:contain={detail.fit==='contain'} src={img(detail.image,640)} alt={modalTitle}>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
+{#if detail.image}<div class="mimg-wrap"><img class="mimg" class:contain={detail.fit==='contain'} src={img(detail.image,640)} alt={modalTitle}>{#if detail.watermark}<img class="watermark modal-watermark" src="/vesselito.webp" alt="" aria-hidden="true">{/if}</div>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
 <div class="mbody"><small>{detail.tag||''}</small><h2>{modalTitle}</h2>
 {#if modalDesc}<p class="desc">{modalDesc}</p>{/if}
 <div class="modal-meta">
