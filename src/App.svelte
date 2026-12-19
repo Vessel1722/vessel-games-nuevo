@@ -1,10 +1,11 @@
 <script>
 import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs} from './data.js';
+import Inicio from './sections/Inicio.svelte';
 const secs=[['inicio','TODOS','⌂'],['coins','COINS','🪙'],['fortnite','FORTNITE','🎯'],['xbox','XBOX ONE / SERIES','🎮'],['cuentas','XBOX CUENTAS','👤'],['streaming','STREAMING','🍿'],['software','SOFTWARE','💻'],['actas','ACTAS GOB','📄'],['redes','REDES','📱']];
 const valid=new Set(secs.map(x=>x[0]));
-let sec=$state(valid.has(location.hash.slice(1))?location.hash.slice(1):'inicio'),Comp=$state(null),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),loginNote=$state(false),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),searchEl;
+let sec=$state(valid.has(location.hash.slice(1))?location.hash.slice(1):'inicio'),Comp=$state(sec==='inicio'?Inicio:null),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),loginNote=$state(false),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),searchEl;
 async function load(s){if(!valid.has(s))s='inicio';sec=s;if(location.hash!=='#'+s)location.hash=s;detail=null;window.scrollTo({top:0});
- if(s==='inicio')Comp=(await import('./sections/Inicio.svelte')).default;
+ if(s==='inicio')Comp=Inicio;
  else if(s==='coins')Comp=(await import('./sections/Coins.svelte')).default;
  else if(s==='xbox')Comp=(await import('./sections/Xbox.svelte')).default;
  else if(s==='cuentas')Comp=(await import('./sections/Cuentas.svelte')).default;
@@ -23,6 +24,10 @@ software:{cat:'software',sec:'software',icon:'💻',title:'Software',sub:'Office
 redes:{cat:'redes',sec:'redes',icon:'📱',title:'Redes',sub:'Seguidores, likes, vistas y comentarios para hacer crecer tus cuentas.',line:'Instagram · TikTok · Facebook · YouTube · X · Spotify',benefits:['Entrega automática','Refill 10 días'],color:'#ec4899',img:'/pose-redes.webp'}};
 let cuentaTotal=$derived(items.filter(x=>x.cuenta).reduce((a,x)=>a+x.price,0));
 let total=$derived(items.reduce((a,x)=>a+x.price,0));
+let modalTitle=$derived(detail?(selOpt?detail.title+' — '+selOpt.name:detail.title):'');
+let modalDesc=$derived(detail?(selOpt?.description||detail.desc||''):'');
+let modalRefill=$derived(selOpt?.refill||detail?.refill||'');
+let modalPrice=$derived(selOpt?.price??detail?.price??0);
 function open(x){detail=x;selOpt=(x.options||[]).find(o=>o.price===x.price)||x.options?.[0]||null}
 let toastT;function confirmAdd(item){addCart(item);detail=null;toast='✓ Agregado al carrito: '+item.title;clearTimeout(toastT);toastT=setTimeout(()=>toast='',3200)}
 let q=$state(''),res=$state(null),t;
@@ -119,17 +124,18 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {:else}<p class="desc">Todavía no tienes favoritos. Toca el corazón de una tarjeta para guardarla aquí.</p>{/if}
 <button class="add buy" onclick={()=>showFavs=false}>Seguir viendo</button></aside></div>{/if}
 {#if detail}<div class="overlay" role="dialog"><div class="modal"><button class="x" onclick={()=>detail=null}>×</button>
-{#if detail.image}<img class="mimg" class:contain={detail.fit==='contain'} src={img(detail.image,640)} alt={detail.title}>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
-<div class="mbody"><small>{detail.tag||''}</small><h2>{detail.title}</h2>
-{#if detail.desc}<p class="desc">{detail.desc}</p>{/if}
+{#if detail.image}<img class="mimg" class:contain={detail.fit==='contain'} src={img(detail.image,640)} alt={modalTitle}>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
+<div class="mbody"><small>{detail.tag||''}</small><h2>{modalTitle}</h2>
+{#if modalDesc}<p class="desc">{modalDesc}</p>{/if}
 <div class="modal-meta">
  <span><b>Entrega</b>{detail.delivery||(detail.cuenta?'Se entrega en cuenta nueva':detail.options?.length?'Elige tu opción':'Entrega digital')}</span>
  <span><b>Región</b>{detail.region||detail.edition||'México / global según producto'}</span>
- <span><b>Precio</b>{money(selOpt?.price??detail.price)} final en MXN</span>
+ {#if modalRefill}<span><b>Refill</b>{modalRefill}</span>{/if}
+ <span><b>Precio final</b>{money(modalPrice)}</span>
 </div>
 {#if detail.soldout}<p class="note">Sin existencia por el momento.</p>{/if}
-{#if detail.options?.length}{#each detail.options as o}<button class="opt" class:on={selOpt===o} onclick={()=>selOpt=o}>{o.name} · <b>{money(o.price)}</b></button>{/each}
-<button class="add buy" disabled={detail.soldout||!selOpt} onclick={()=>confirmAdd({...detail,id:detail.id+'-'+selOpt.name,price:selOpt.price,title:detail.title+' — '+selOpt.name})}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>
+{#if detail.options?.length}{#each detail.options as o}<button class="opt" class:on={selOpt===o} onclick={()=>selOpt=o}>{o.name}{#if o.refill} · {o.refill}{/if} · <b>{money(o.price)}</b></button>{/each}
+<button class="add buy" disabled={detail.soldout||!selOpt} onclick={()=>confirmAdd({...detail,id:detail.id+'-'+selOpt.name,price:selOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill})}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>
 {:else}<p class="price"><span class="amt">{money(detail.price)}</span>{#if detail.list&&detail.list>detail.price}<s>{money(detail.list)}</s>{/if}</p>
 <button class="add buy" disabled={detail.soldout} onclick={()=>confirmAdd(detail)}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>{/if}
 {#if detail.cuenta}<p class="note">Compra mínima $200 MXN en juegos en cuenta nueva. Se entrega en cuenta nueva, solo para ti.</p>{/if}

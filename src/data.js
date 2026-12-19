@@ -4,8 +4,15 @@ export function setCurrency(c){localStorage.setItem('vg_currency',c);dispatchEve
 export const money=n=>currency()==='USD'?'$'+(Number(n||0)/17).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD':'$'+Number(n||0).toLocaleString('es-MX')+' MXN';
 export const mxn=money;
 export const img=(u,w=320)=>!u?'':u.includes('store-images')?u.split('?')[0]+`?w=${w}&h=${w}&format=jpg`:u;
-const cache=new Map();
-export async function getJSON(url,opts){if(cache.has(url))return cache.get(url);const r=await fetch(url,opts);if(!r.ok)throw new Error(r.status);const d=await r.json();cache.set(url,d);return d}
+const cache=new Map(),pending=new Map();
+export function getJSON(url,opts){
+ if(cache.has(url))return Promise.resolve(cache.get(url));
+ if(pending.has(url))return pending.get(url);
+ const job=(async()=>{const r=await fetch(url,opts);if(!r.ok)throw new Error(r.status);
+  const d=await r.json();cache.set(url,d);return d})();
+ pending.set(url,job);
+ return job.finally(()=>pending.delete(url));
+}
 export const supa=(t,q='')=>getJSON(`${SUPA}/rest/v1/${t}?${q}`,{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
 export const minPrice=p=>{const a=(p.options||[]).map(o=>+o.price).filter(x=>x>0);return a.length?Math.min(...a):0};
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -56,17 +63,41 @@ export async function products(cat){
      variantes de Instagram y Facebook Likes: 46 tarjetas. Nunca se
      expone la descripción interna (proveedor, rate, status, panel). */
   const platformOf=t=>/^ig\b/i.test(t)?'Instagram':t.split(' ')[0];
-  const refillOf=d=>{const m=String(d||'').match(/Refill:\s*([^·]+)/i);return m?m[1].trim():''};
-  const cleanDesc=p=>{const r=refillOf(p.description);
-   return [p.title.replace(/^\S+\s+/,'')+' para tu cuenta',r&&!/^no/i.test(r)?'Refill '+r.replace(/d$/,' días'):'']
-    .filter(Boolean).join(' · ')};
+  /* El refill que ve el cliente sale del título vendido
+     ("refill 10 días"), no del dato interno del proveedor
+     (365d/30d), para que tarjeta, descripción y modal coincidan. */
+  const refillOf=p=>{
+   if(/refill\s*10\s*d[ií]as/i.test(p.title))return 'Refill 10 días';
+   const m=String(p.description||'').match(/Refill:\s*([^·]+)/i);
+   const raw=m?m[1].trim():'';
+   if(/^lifetime$/i.test(raw))return 'Refill de por vida';
+   const days=raw.match(/^(\d+)d$/i);
+   if(days)return 'Refill '+days[1]+' días';
+   if(/^no$/i.test(raw))return 'Sin refill';
+   return 'Refill no indicado';
+  };
+  const serviceOf=p=>p.title.replace(/^\S+\s+/,'')
+   .replace(/\s+(refill\s*10\s*d[ií]as|barato|task)$/i,'').trim();
+  const cleanDesc=p=>serviceOf(p)+' para tu cuenta · '+refillOf(p);
+  const enrich=(p,variant='')=>{
+   const refill=p.refill||refillOf(p);
+   return (p.options||[]).filter(o=>o.price>0).map(o=>{
+    const base=o.name.replace(/\s+refill\s*10\s*d[ií]as$/i,'')
+     .replace(/\s+(barato|task)$/i,'');
+    return {...o,name:variant?variant+' · '+base:base,
+     variant:variant||serviceOf(p),refill,
+     description:base+' · '+refill};
+   });
+  };
   const imgByPlatform={};
   for(const p of db)if(p.image&&!imgByPlatform[platformOf(p.title)])imgByPlatform[platformOf(p.title)]=p.image;
   const current=db.filter(p=>p.active!==false&&Number(p.id)>=224)
-   .map(p=>({...p,description:cleanDesc(p),image:p.image||imgByPlatform[platformOf(p.title)]||'/pose-redes.webp',
-     badge:/refill 10/i.test(p.title)?'Refill 10 días':''}));
+   .map(p=>({...p,description:cleanDesc(p),refill:refillOf(p),
+     image:p.image||imgByPlatform[platformOf(p.title)]||'/pose-redes.webp',
+     options:enrich(p),
+     badge:/^Refill/.test(refillOf(p))?refillOf(p):''}));
   const groups=[
-   {title:'Instagram Seguidores',match:t=>/^instagram seguidores/i.test(t),variant:t=>/refill/i.test(t)?'Refill 10 días':/barato/i.test(t)?'Barato':'Estándar'},
+   {title:'Instagram Seguidores',match:t=>/^instagram seguidores/i.test(t),variant:t=>/refill/i.test(t)?'Refill 10 días':/barato/i.test(t)?'Económico':'Estándar'},
    {title:'Instagram Likes',match:t=>/^instagram (auto )?likes/i.test(t)&&!/comentario/i.test(t),variant:t=>/refill/i.test(t)?'Refill 10 días':/task/i.test(t)?'Task':/auto/i.test(t)?'Auto Likes':'Estándar'},
    {title:'Facebook Likes',match:t=>/^facebook likes/i.test(t),variant:()=>'Estándar'}];
   out=[];
@@ -74,12 +105,13 @@ export async function products(cat){
    const g=groups.find(x=>x.match(p.title));
    if(!g){out.push(p);continue}
    let card=out.find(x=>x.title===g.title);
-   if(!card){card={...p,title:g.title,options:[],description:'Variantes en la ficha · elige cantidad y tipo'};out.push(card)}
+   if(!card){card={...p,title:g.title,options:[],
+    description:'Elige cantidad y tipo · refill según la variante elegida',refill:''};out.push(card)}
    const variant=g.variant(p.title);
-   for(const o of p.options||[]){
-    const name=variant+' · '+o.name;
-    if(!card.options.some(x=>x.name===name&&x.price===o.price))card.options.push({...o,name});
+   for(const o of enrich(p,variant)){
+    if(!card.options.some(x=>x.name===o.name&&x.price===o.price))card.options.push(o);
    }
+   card.badge=card.options.some(o=>/^Refill/.test(o.refill))?'Refill disponible':'';
   }
   out.sort((a,b)=>(a.sort_order??99)-(b.sort_order??99)||a.id-b.id);
  }else{

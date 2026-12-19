@@ -418,3 +418,20 @@ footer{padding:24px 2.2vw 92px}
 .token-steps span{background:#ffffff12;border:1px solid #ffffff24;border-radius:99px;padding:7px 12px;font-weight:850;font-size:13px}
 .testi-title{font-size:22px;margin:24px 0 4px}
 @media(max-width:760px){.actas-notices{grid-template-columns:1fr}.modal-meta{grid-template-columns:1fr}.toast{bottom:92px}}
+
+/* Inicio sin huecos mientras llegan los datos (snapshot local) */
+.home-top:not(.has-ff):not(.has-reco){grid-template-columns:minmax(0,1fr)}
+.home-top.has-ff:not(.has-reco){grid-template-columns:290px minmax(0,1fr)}
+.home-top:not(.has-ff).has-reco{grid-template-columns:minmax(0,1fr) 340px}
+@media(max-width:1280px){
+ .home-top.has-ff:not(.has-reco){grid-template-columns:260px minmax(0,1fr)}
+ .home-top:not(.has-ff).has-reco{grid-template-columns:minmax(0,1fr) 300px}
+}
+@media(max-width:980px){
+ .home-top.has-ff:not(.has-reco),.home-top:not(.has-ff).has-reco{grid-template-columns:1fr 1fr}
+ .home-top:not(.has-ff):not(.has-reco){grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+ .home-top.has-ff:not(.has-reco),.home-top:not(.has-ff).has-reco,
+ .home-top:not(.has-ff):not(.has-reco){grid-template-columns:minmax(0,1fr)}
+}
