@@ -10,18 +10,23 @@ async function load(reset=true){if(reset)page=0;loading=true;
  if(min)f+=`&price=gte.${min}`;if(max)f+=`&price=lte.${max}`;if(preset)f+=`&price=lte.${preset}`;
  try{const d=await supaCount('vg_xbox_games',f);total=d.total;
   items=d.rows.map(x=>({id:'cod-'+x.slug,title:x.title,edition:x.edicion&&!/^standard/i.test(x.edicion)?x.edicion+' Edition':x.platform,image:x.image,price:x.price,list:x.precio_lista,
-    tag:'Xbox · Código',categoryLabel:'Xbox',delivery:'Se entrega en código',desc:x.generos||x.platform,sec:'xbox',copyLink:true,tags:[x.platform,'Código']}));
+    tag:'Xbox · Código',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.generos||x.platform,sec:'xbox',copyLink:true,tags:[x.platform,'Código']}));
  }catch(e){console.error(e)}finally{loading=false}}
 function goPage(n){page=n;load(false);gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
 let t;function later(){clearTimeout(t);t=setTimeout(()=>load(),300)}
 function limpiar(){q='';plat='';genre='';min='';max='';preset=0;sort='rec';load()}
 load();
-/* Game Pass en esta sección = Código MX, como la tienda actual. */
-products('gaming').then(d=>{const p=d.find(x=>x.title.toLowerCase().includes('game pass'));if(!p)return;
- const opts=(p.options||[]).filter(o=>o.price>0);
- gp=[{id:'gp-codigo',title:'Game Pass Ultimate',edition:'Código MX',image:p.image||'/gamepass.jpg',price:minPrice(p),options:opts,
-  tag:'Game Pass',categoryLabel:'Game Pass',delivery:'Se entrega en código',desc:'Xbox One / Series · código para tu cuenta',badge:p.badge||'Oferta',cta:'Ver opciones',tags:['Xbox One / Series','Código MX']}];
-}).catch(()=>{});
+/* Game Pass Trial/Personal en cuenta nueva, misma fuente del panel. */
+(async()=>{let d=null;
+ for(const url of ['/api/gamepass-precios','https://www.vesselgames.xyz/api/gamepass-precios']){
+  try{const r=await fetch(url);if(r.ok){d=await r.json();break}}catch{}}
+ const nom={trial:'Game Pass Ultimate · Trial (cuentas nuevas)',personal:'Game Pass Ultimate · Personal (no acumulable)'};
+ gp=(d?.productos||[]).filter(x=>x.estado==='activo'&&nom[x.tipo]).map(x=>({
+  id:'gp-'+x.tipo,title:nom[x.tipo],edition:'Cuenta nueva',image:'/gamepass.jpg',
+  price:x.precio_venta,list:x.xbox_precio,tag:'Game Pass',categoryLabel:'Game Pass',
+  delivery:'Se entrega en cuenta nueva',region:'Xbox One / Series',cuenta:true,
+  desc:'Xbox One / Series · cuenta nueva · compra mínima $200 MXN en cuenta nueva',
+  badge:'Oferta',tags:['Xbox One / Series','Cuenta nueva']}));})();
 supa('vg_xbox_games','select=image&status=eq.active&image=not.is.null&order=orden.asc,slug.asc&limit=3')
  .then(d=>bannerCovers=d.map(x=>x.image)).catch(()=>{});
 (async()=>{const base='status=eq.active';
@@ -34,7 +39,7 @@ supa('vg_xbox_games','select=image&status=eq.active&image=not.is.null&order=orde
  counts={tot,one,ser,both,p100,p300,p500,p1000};
  try{const rows=await supa('vg_xbox_games','select=generos&status=eq.active&limit=3000');
   const m=new Map();for(const r of rows)for(const g of String(r.generos||'').split('·').map(x=>x.trim()).filter(Boolean))m.set(g,(m.get(g)||0)+1);
-  genres=[...m.entries()].sort((a,b)=>b[1]-a[1]).map(([name,count])=>({name,count}));
+  genres=[...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([name,count])=>({name,count}));
  }catch{}})();
 </script>
 <div class="layout section-layout">
@@ -42,10 +47,11 @@ supa('vg_xbox_games','select=image&status=eq.active&image=not.is.null&order=orde
   <h3>Plataforma</h3>
   {#each [['','Todos',counts.tot],['Xbox One','Xbox One',counts.one],['Xbox Series','Xbox Series',counts.ser],['Xbox One / Series','Xbox One / Series',counts.both]] as [v,l,c]}
    <button class:on={plat===v} onclick={()=>{plat=v;load()}}><span>{l}</span>{#if c!=null}<em>{c.toLocaleString('es-MX')}</em>{/if}</button>{/each}
-  {#if genres.length}<h3>Género</h3>
+  {#if genres.length}<details class="side-details" open={!!genre}>
+   <summary>Género <span>{genre||'12 principales'}</span></summary>
    <button class:on={!genre} onclick={()=>{genre='';load()}}><span>Todos</span><em>{counts.tot?.toLocaleString('es-MX')||''}</em></button>
    {#each genres as g}<button class:on={genre===g.name} onclick={()=>{genre=g.name;load()}}><span>{g.name}</span><em>{g.count.toLocaleString('es-MX')}</em></button>{/each}
-  {/if}
+  </details>{/if}
   <h3>Precio</h3>
   {#each [[0,'Todos los precios',counts.tot],[100,'Hasta $100',counts.p100],[300,'Hasta $300',counts.p300],[500,'Hasta $500',counts.p500],[1000,'Hasta $1,000',counts.p1000]] as [v,l,c]}
    <button class:on={preset===v} onclick={()=>{preset=v;load()}}><span>{l}</span>{#if c!=null}<em>{c.toLocaleString('es-MX')}</em>{/if}</button>{/each}
@@ -61,7 +67,7 @@ supa('vg_xbox_games','select=image&status=eq.active&image=not.is.null&order=orde
  <div class="section-main">
   <Banner title="Xbox One / Series" icon="🎮" sub="Juegos digitales para Xbox One y Xbox Series. Se entregan por código: lo canjeas en tu cuenta y el juego queda a tu nombre para siempre." line="Xbox One · Xbox Series X|S" benefits={["Entrega inmediata","Código original"]} color="#22c55e" img="/pose-xbox.webp" sec="xbox" pill="XBOX ONE / SERIES" count={counts.tot?counts.tot.toLocaleString('es-MX')+' juegos':''} covers={bannerCovers.length?bannerCovers:items.slice(0,3).map(x=>x.image)}/>
   {#if gp.length}<section class="gp-block" aria-label="Game Pass Ultimate">
-   <div class="gp-head"><h2>Game Pass Ultimate</h2><span>se entrega en código</span></div>
+   <div class="gp-head"><h2>Game Pass Ultimate</h2><span>Trial $185 · Personal $280 · cuenta nueva</span></div>
    <div class="grid g4 gp-grid">{#each gp as item}<Card {item} {onopen}/>{/each}</div>
   </section>{/if}
   <div class="tools results-head" bind:this={gridEl}>

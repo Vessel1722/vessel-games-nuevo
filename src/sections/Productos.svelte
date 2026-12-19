@@ -2,7 +2,7 @@
 import {products} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
 let {cat,title,sub,line,benefits,color,img,onopen,sec='',icon='◆'}= $props();
 let q=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),serv=$state(''),list=$state(false),items=$state([]),err=$state(''),loaded=$state(false);
-const base=t=>t.replace(/^(Perfil|Cuenta)\s+/i,'').split(/[ ·—-]/)[0];
+const base=t=>{const x=t.replace(/^(Perfil|Cuenta)\s+/i,'').split(/[ ·—-]/)[0];return x==='IG'?'Instagram':x};
 const catLabel={streaming:'Streaming',software:'Software',redes:'Redes'}[cat]||title;
 $effect(()=>{loaded=false;items=[];serv='';q='';min='';max='';preset=0;sort='rec';err='';
  products(cat).then(d=>{
@@ -12,15 +12,21 @@ $effect(()=>{loaded=false;items=[];serv='';q='';min='';max='';preset=0;sort='rec
      no el mínimo entre variantes. */
   items=d.map((p,i)=>{const opts=(p.options||[]).filter(o=>o.price>0);
    const minOpt=opts.reduce((a,o)=>!a||o.price<a.price?o:a,null);
+   /* Streaming/Software: precio de la variante principal (primera),
+      como la actual (CCleaner $245). Redes: DESDE el paquete menor. */
+   const mainOpt=cat==='redes'?minOpt:opts[0];
+   const variants=[...new Set(opts.map(o=>o.name.split(/[·-]/)[0].trim()).filter(Boolean))].slice(0,3);
    return{id:cat+'-'+p.id,title:p.title,service:base(p.title),image:p.image,
-    price:minOpt?.price||0,list:minOpt?.old_price||null,from:opts.length>1,
+    price:mainOpt?.price||0,list:mainOpt?.old_price||null,from:opts.length>1,
     tag:catLabel,categoryLabel:catLabel,options:opts,desc:p.description,
-    badge:p.soldout?'':(p.badge||(cat==='software'||cat==='streaming'?'Disponible':'')),
+    delivery:cat==='redes'?'Entrega a tu usuario o enlace':cat==='streaming'?'Perfil o cuenta · ver variantes':'Entrega digital · ver variantes',
+    region:cat==='redes'?'Global':'México / global según variante',
+    tags:variants,badge:p.soldout?'Agotado':(p.badge||'Disponible'),
     fit:cat==='streaming'?'contain':undefined,soldout:p.soldout,order:i,cta:'Ver opciones'}});
   loaded=true}).catch(e=>{err='No se pudo cargar: '+e.message;loaded=true})});
 let servicios=$derived([...new Set(items.map(x=>x.service))]);
 let servCount=s=>items.filter(x=>x.service===s).length;
-let view=$derived(items.filter(x=>(!serv||x.service===serv)&&(!q||x.title.toLowerCase().includes(q.toLowerCase()))&&(!min||x.price>=+min)&&(!max||x.price<=+max)&&(!preset||x.price<=preset))
+let view=$derived(items.filter(x=>(!serv||x.service===serv)&&(!q||(x.title+' '+x.service+' '+(x.desc||'')).toLowerCase().includes(q.toLowerCase()))&&(!min||x.price>=+min)&&(!max||x.price<=+max)&&(!preset||x.price<=preset))
  .sort((a,b)=>sort==='menor'?a.price-b.price||a.order-b.order:sort==='mayor'?b.price-a.price||a.order-b.order:sort==='nombre'?a.title.localeCompare(b.title):a.order-b.order));
 function limpiar(){q='';min='';max='';preset=0;sort='rec';serv=''}
 let gridClass=$derived(cat==='streaming'||cat==='software'?'grid g7 compact-grid':'grid g5');

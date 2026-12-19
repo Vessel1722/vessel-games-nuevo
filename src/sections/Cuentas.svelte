@@ -1,7 +1,7 @@
 <script>
 import {supa,supaCount,countOnly} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
 let {onopen}= $props();
-let q=$state(''),plat=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),
+let q=$state(''),plat=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),allTotal=$state(null),
  items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),groups=$state([]),bannerCovers=$state([]);
 /* Sidebar abreviada como pidió Miguel. One y Series incluyen los
    One / Series al filtrar; el carrusel los agrupa aparte. */
@@ -16,7 +16,7 @@ const mapItem=x=>({id:'cta-'+x.slug,title:x.title,image:x.image,price:x.venta_mx
 let grouped=$derived(!plat&&!q&&!min&&!max&&!preset&&sort==='rec'&&page===0);
 async function loadGroups(){
  const defs=[['Clásico','Xbox Clásico'],['Xbox 360','Xbox 360'],['Xbox One','Xbox One'],['Xbox Series','Xbox Series'],['Xbox One / Series','Xbox One / Series']];
- const sel='select=slug,title,image,venta_mxn,mx,platform&status=eq.active&venta_mxn=gte.20&order=mx.desc,venta_mxn.asc,slug.asc&limit=40';
+ const sel='select=slug,title,image,venta_mxn,mx,platform&status=eq.active&venta_mxn=gte.20&venta_mxn=lte.120&order=venta_mxn.asc,mx.desc,slug.asc&limit=40';
  const rs=await Promise.allSettled(defs.map(([v])=>supa('vg_xbox_tr',sel+'&platform=eq.'+encodeURIComponent(v))));
  groups=defs.map(([v,label],i)=>({v,label,items:(rs[i].status==='fulfilled'?rs[i].value:[]).filter(noBundle).slice(0,12).map(mapItem)})).filter(g=>g.items.length);
  bannerCovers=groups.flatMap(g=>g.items.slice(0,1).map(x=>x.image)).slice(0,3);
@@ -28,13 +28,14 @@ async function load(reset=true){if(reset)page=0;loading=true;
   :sort==='menor'?'venta_mxn.asc,slug.asc':'mx.desc,venta_mxn.asc,slug.asc';
  let f=`select=slug,title,image,venta_mxn,mx,platform&status=eq.active&order=${ord}&limit=50&offset=`+(page*50);
  if(sort==='rec'&&!q)f+='&venta_mxn=gte.20&venta_mxn=lte.300';
+ if(sort==='rec')for(const w of ['bundle','paquete','collection','pack','trilogy'])f+=`&title=not.ilike.*${w}*`;
  if(q)f+=`&title=ilike.*${encodeURIComponent(q)}*`;
  if(plat)f+=`&`+platFilter(plat);
  if(min)f+=`&venta_mxn=gte.${min}`;if(max)f+=`&venta_mxn=lte.${max}`;if(preset)f+=`&venta_mxn=lte.${preset}`;
  try{
   if(grouped&&!groups.length)await loadGroups();
-  const d=await supaCount('vg_xbox_tr',f);total=d.total;
-  items=d.rows.filter(x=>sort!=='rec'||noBundle(x)).map(mapItem);
+  const d=await supaCount('vg_xbox_tr',f);total=d.total;loadCounts();
+  items=d.rows.map(mapItem); /* servidor ya excluye bundles: 50 exactos */
   if(!bannerCovers.length)bannerCovers=items.slice(0,3).map(x=>x.image);
  }catch(e){console.error(e)}finally{loading=false}}
 function verTodos(v){plat=v==='Xbox One / Series'?'Xbox One':v;sort='rec';load();gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
@@ -42,12 +43,24 @@ function goPage(n){page=n;load(false);gridEl?.scrollIntoView({behavior:'smooth',
 let t;function later(){clearTimeout(t);t=setTimeout(()=>load(),300)}
 function limpiar(){q='';plat='';min='';max='';preset=0;sort='rec';load()}
 load();
-(async()=>{const base='status=eq.active';const vals=await Promise.all([
- countOnly('vg_xbox_tr',base),
- ...plats.slice(1).map(([v])=>countOnly('vg_xbox_tr',base+'&'+platFilter(v))),
- countOnly('vg_xbox_tr',base+'&venta_mxn=lte.100'),countOnly('vg_xbox_tr',base+'&venta_mxn=lte.300'),
- countOnly('vg_xbox_tr',base+'&venta_mxn=lte.500'),countOnly('vg_xbox_tr',base+'&venta_mxn=lte.1000')]);
- counts={tot:vals[0],plats:vals.slice(1,5),p100:vals[5],p300:vals[6],p500:vals[7],p1000:vals[8]};})();
+async function loadCounts(){
+ const search=q?`&title=ilike.*${encodeURIComponent(q)}*`:'';
+ const price=(preset?`&venta_mxn=lte.${preset}`:'')+(min?`&venta_mxn=gte.${min}`:'')+(max?`&venta_mxn=lte.${max}`:'');
+ const platF=plat?'&'+platFilter(plat):'';
+ const base='status=eq.active'+search;
+ const vals=await Promise.all([
+  countOnly('vg_xbox_tr',base+price),
+  ...plats.slice(1).map(([v])=>countOnly('vg_xbox_tr',base+price+'&'+platFilter(v))),
+  countOnly('vg_xbox_tr',base+platF+'&venta_mxn=lte.100'),
+  countOnly('vg_xbox_tr',base+platF+'&venta_mxn=lte.300'),
+  countOnly('vg_xbox_tr',base+platF+'&venta_mxn=lte.500'),
+  countOnly('vg_xbox_tr',base+platF+'&venta_mxn=lte.1000'),
+  countOnly('vg_xbox_tr','status=eq.active')]);
+ counts={tot:vals[0],plats:vals.slice(1,5),p100:vals[5],p300:vals[6],p500:vals[7],p1000:vals[8]};
+ allTotal=vals[9];
+}
+loadCounts();
+function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector('.carousel-row')?.scrollBy({left:dir*640,behavior:'smooth'})}
 </script>
 <div class="layout section-layout">
  <aside class="side">
@@ -67,10 +80,10 @@ load();
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
  </aside>
  <div class="section-main">
-  <Banner title="Xbox Cuentas" icon="👤" sub="Juegos en cuenta nueva, solo para ti. Arma tu combo y ahorra." line="Xbox Clásico · Xbox 360 · Xbox One · Xbox Series" benefits={["Cuenta nueva","Entrega inmediata"]} color="#a855f7" img="/pose-cuentas.webp" sec="cuentas" pill="XBOX CUENTAS" note="COMPRA MÍNIMA $200 MXN|EN ESTA SECCIÓN" count={counts.tot?counts.tot.toLocaleString('es-MX')+' juegos':''} covers={bannerCovers}/>
+  <Banner title="Xbox Cuentas" icon="👤" sub="Juegos en cuenta nueva, solo para ti. Arma tu combo y ahorra." line="Xbox Clásico · Xbox 360 · Xbox One · Xbox Series" benefits={["Cuenta nueva","Entrega inmediata"]} color="#a855f7" img="/pose-cuentas.webp" sec="cuentas" pill="XBOX CUENTAS" note="COMPRA MÍNIMA $200 MXN|EN ESTA SECCIÓN" count={allTotal?allTotal.toLocaleString('es-MX')+' juegos':''} covers={bannerCovers}/>
   <p class="min-explain">La compra mínima es de <b>$200 MXN por cuenta</b>: suma varios juegos en cuenta nueva hasta llegar a $200. Los juegos en código y otros servicios no cuentan para ese mínimo.</p>
   <div class="tools results-head" bind:this={gridEl}>
-   <span class="count">{#if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos · 50 por página{:else}Juegos en cuenta nueva{/if}</span>
+   <span class="count">{#if grouped&&allTotal!=null}<b>{allTotal.toLocaleString('es-MX')}</b> juegos en total · agrupados por plataforma{:else if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos · mostrando {items.length} · 50 por página{:else}Juegos en cuenta nueva{/if}</span>
    <input placeholder="Buscar juego…" bind:value={q} oninput={later} aria-label="Buscar juego">
    <div class="view-toggle" role="group" aria-label="Vista">
     <button class:on={!list} onclick={()=>list=false} aria-label="Cuadrícula" title="Cuadrícula">▦</button>
@@ -80,7 +93,8 @@ load();
   {#if grouped&&groups.length}
    {#each groups as g}
     <section class="plat-group">
-     <h2 class="sec">{g.label} <small>desde $20 MXN · cuenta nueva</small>
+     <h2 class="sec">{g.label} <small>desde ${Math.min(...g.items.map(x=>x.price)).toLocaleString('es-MX')} MXN · cuenta nueva</small>
+      <span class="row-arrows"><button aria-label="Anterior" onclick={e=>scrollRow(e,-1)}>‹</button><button aria-label="Siguiente" onclick={e=>scrollRow(e,1)}>›</button></span>
       <button class="sec-link" onclick={()=>verTodos(g.v)}>Ver todos</button></h2>
      <div class="carousel-row">{#each g.items as item (item.id)}<Card {item} {onopen}/>{/each}</div>
     </section>

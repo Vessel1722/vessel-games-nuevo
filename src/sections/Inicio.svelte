@@ -9,10 +9,16 @@ const hero=[
  {id:'hero-gta-vi',title:'Grand Theft Auto VI',sub:'Xbox Series X|S · SE ENTREGA EN CÓDIGO',price:1350,list:1499,image:'/gta-vi-hero.jpg',tag:'SE ENTREGA EN CÓDIGO',categoryLabel:'Xbox',delivery:'Se entrega en código'},
  {id:'hero-office',title:'Office 365 · 12 meses',sub:'Precio especial solo en esta oferta',price:120,list:285,image:'/office-hero.jpg',tag:'OFERTA',categoryLabel:'Software',delivery:'Entrega digital'}];
 const iv=setInterval(()=>slide=(slide+1)%hero.length,6000);
-supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,generos&status=eq.active&price=lte.300&order=price.asc,slug.asc&limit=12')
- .then(d=>ofertas=d.map(x=>({id:'cod-'+x.slug,title:x.title,image:x.image,price:x.price,list:x.precio_lista,tag:'Xbox',categoryLabel:'Xbox',delivery:'Se entrega en código',desc:x.generos||x.platform}))).catch(()=>{});
+supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,generos&status=eq.active&price=lte.300&order=price.asc,slug.asc&limit=60')
+ .then(d=>{const map=x=>({id:'cod-'+x.slug,title:x.title,image:x.image,price:x.price,list:x.precio_lista,tag:'Xbox',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.generos||x.platform});
+  const pool=d.filter(x=>!/grand theft|office/i.test(x.title));
+  const required=['xcom-2-standard','yuoni-standard'].map(slug=>pool.find(x=>x.slug===slug)).filter(Boolean);
+  const rest=pool.filter(x=>!required.some(r=>r.slug===x.slug));
+  const dia=Math.floor(Date.now()/864e5),start=rest.length>10?(dia*10)%(rest.length-10):0;
+  let pick=[...rest.slice(start,start+10),...required];
+  ofertas=pick.slice(0,12).map(map)}).catch(()=>{});
 (async()=>{try{
- const sel='select=slug,title,image,venta_mxn,mx,platform&status=eq.active&venta_mxn=gte.20&venta_mxn=lte.120&order=mx.desc,venta_mxn.asc,slug.asc';
+ const sel='select=slug,title,image,venta_mxn,mx,platform&status=eq.active&venta_mxn=gte.20&venta_mxn=lte.55&order=mx.desc,venta_mxn.asc,slug.asc';
  const noBundle=x=>!/bundle|paquete|collection|colecci|pack|trilogy|trilog/i.test(x.title);
  const [clas,tre,one]=await Promise.all([
   supa('vg_xbox_tr',sel+'&platform=eq.'+encodeURIComponent('Clásico')+'&limit=30'),
@@ -24,8 +30,9 @@ supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,genero
  const {total}=await supaCount('vg_xbox_tr','select=slug&status=eq.active&limit=1');cuentasTotal=total;
 }catch{}})();
 /* Fila Streaming agrupada como la sección: 16 productos. */
-products('streaming').then(d=>{streaming=d.slice(0,12).map(p=>{const opts=(p.options||[]).filter(o=>o.price>0);
- return{id:'streaming-'+p.id,title:p.title,image:p.image,price:Math.min(...opts.map(o=>o.price)),from:true,tag:'Streaming',categoryLabel:'Streaming',options:opts,desc:p.description,badge:p.badge||'Disponible',fit:'contain',soldout:p.soldout,cta:'Ver opciones'}})}).catch(()=>{});
+products('streaming').then(d=>{const rank=p=>/viki/i.test(p.title)?0:/youtube/i.test(p.title)?1:/spotify/i.test(p.title)?2:3;
+ streaming=[...d].sort((a,b)=>rank(a)-rank(b)).slice(0,12).map(p=>{const opts=(p.options||[]).filter(o=>o.price>0);
+ return{id:'streaming-'+p.id,title:p.title,image:p.image,price:opts[0]?.price||0,from:opts.length>1,tag:'Streaming',categoryLabel:'Streaming',options:opts,desc:p.description,badge:p.soldout?'Agotado':(p.badge||'Disponible'),fit:'contain',soldout:p.soldout,cta:'Ver opciones',delivery:'Perfil o cuenta · ver variantes',tags:[opts[0]?.name].filter(Boolean)}})}).catch(()=>{});
 fetch('/api/gamepass-precios').then(r=>r.ok?r.json():null).then(d=>{
  const nom={trial:'Game Pass Ultimate · Trial (cuentas nuevas)',personal:'Game Pass Ultimate · Personal (no acumulable)'};
  gp=(d?.productos||[]).filter(p=>p.estado==='activo'&&nom[p.tipo])
@@ -37,7 +44,7 @@ products('gaming').then(d=>{
  const picks=[['codpoints','CODPoints Warzone'],['halo','Créditos Halo Infinite'],['robux','Robux para Roblox'],['mobile legends','Diamantes Mobile Legends']];
  reco=picks.map(([key,label])=>{const p=d.find(x=>x.title.toLowerCase().includes(key));if(!p)return null;
   const opts=(p.options||[]).filter(o=>o.price>0);
-  return{id:'coin-'+p.id,title:label,image:p.image,price:Math.min(...opts.map(o=>o.price)),from:true,tag:'COINS',categoryLabel:'COINS',options:opts,desc:p.description,badge:p.badge,cta:'Ver opciones'}}).filter(Boolean);
+  return{id:'coin-'+p.id,title:label,image:p.image,price:Math.min(...opts.map(o=>o.price)),from:true,tag:'COINS',categoryLabel:'COINS',options:opts,desc:key==='codpoints'?'2,400 CP desde $295 MXN · Solo Xbox':p.description,badge:p.badge,cta:'Ver opciones'}}).filter(Boolean);
 }).catch(()=>{});
 supa('vg_inicio_contenido','select=titulo,orden&tipo=eq.cinta&activo=eq.true&order=orden.asc')
  .then(d=>ticker=d.map(x=>x.titulo)).catch(()=>{});
@@ -56,7 +63,9 @@ let todoVessel=$derived([
  ['streaming','🍿','Streaming','16 productos'],['software','💻','Software',(counts.software||16)+' productos'],
  ['actas','📄','Actas Gob','127 trámites'],['redes','📱','Redes',counts.redes?counts.redes+' servicios':'Seguidores y likes'],
  ['xbox','🏆','Game Pass','Código y cuenta nueva'],['coins','💎','Diamantes Free Fire','Recarga por ID'],
- ['coins','🎖️','CODPoints','Warzone · Xbox'],['coins','⛏️','Pavos Fortnite','Regalo a tu cuenta']]);
+ ['coins','🎖️','CODPoints','Warzone · Xbox'],['coins','⛏️','Pavos Fortnite','Regalo a tu cuenta'],
+ ['actas','🎓','Certificados','Primaria · Secundaria · Preparatoria'],['actas','🏥','Seguro médico','Alta IMSS y vigencia'],
+ ['coins','🎮','Gaming','Monedas y recargas'],['cuentas','🕹️','Xbox Clásicos','Clásico y Xbox 360 en cuenta nueva']]);
 </script>
 <section class="home-top">
  <aside class="ff-card">
@@ -90,14 +99,14 @@ let todoVessel=$derived([
  <button class="sec-link" onclick={()=>go('xbox')}>Ver todos los códigos</button></h2>
 <div class="grid g6">{#each ofertas as item}<Card {item} {onopen}/>{/each}</div>
 
-<h2 class="sec">Xbox Cuentas <small>desde $20 MXN · selección actual · compra mínima $200 MXN</small>
+<h2 class="sec">Xbox Cuentas <small>juegos de $20 a $55 MXN · selección actual · compra mínima $200 MXN</small>
  <button class="sec-link" onclick={()=>go('cuentas')}>Ver Xbox Cuentas</button></h2>
 <div class="grid g6">{#each cuentas as item}<Card {item} {onopen}/>{/each}</div>
 
 {#if gp.length}<h2 class="sec">Game Pass Ultimate <small>cuenta nueva</small></h2>
 <div class="grid g6">{#each gp as item}<Card {item} {onopen}/>{/each}</div>{/if}
 
-<h2 class="sec">Streaming <small>16 productos · perfiles y cuentas completas</small>
+<h2 class="sec">Streaming <small>desde $50 MXN · YouTube Premium y Spotify · 16 productos</small>
  <button class="sec-link" onclick={()=>go('streaming')}>Ver Streaming</button></h2>
 <div class="grid g6">{#each streaming as item}<Card {item} {onopen}/>{/each}</div>
 
@@ -119,16 +128,17 @@ let todoVessel=$derived([
 </section>
 
 <section class="home-block">
- <h2 class="sec">Ofertas de la semana <small>precios verificados en la tienda</small></h2>
+ <h2 class="sec">Ofertas de la semana <small>Game Pass Trial $185 · Personal $280 · precios verificados</small></h2>
  <div class="grid g6">
-  {#each hero as h}<Card item={h} {onopen}/>{/each}
+  {#each gp as item}<Card {item} {onopen}/>{/each}
   {#each ofertas.slice(0,4) as item}<Card {item} {onopen}/>{/each}
  </div>
 </section>
 
 <section class="home-block tokens-block">
  <div><h2>Tokens Vessel</h2>
- <p>Los tokens son regalos que Miguel pone en tu cuenta. Tu saldo se ve en tu cuenta al entrar y puedes canjearlos por los productos marcados con tokens en la tienda; el canje se confirma en el chat de tu cuenta antes de entregarse. Los tokens no se cambian por dinero y cada regalo tiene su costo en tokens.</p></div>
+ <p>Los tokens son regalos que Miguel pone en tu cuenta. Al entrar ves tu saldo, eliges un producto marcado con tokens y pides el canje; se confirma en el chat de tu cuenta antes de entregarse. No se cambian por dinero, no bajan el precio de otros productos y cada regalo muestra su costo en tokens antes de canjear.</p>
+ <div class="token-steps"><span>1 · Entra a tu cuenta</span><span>2 · Revisa tu saldo</span><span>3 · Elige tu regalo</span><span>4 · Confirma en el chat</span></div></div>
  <button class="add buy" onclick={()=>go('coins')}>Ver productos</button>
 </section>
 
@@ -149,10 +159,11 @@ let todoVessel=$derived([
   <article><b>127</b><span>trámites de Actas Gob</span></article>
   <article><b>20 min – 2 h</b><span>entrega estimada</span></article>
  </div>
+ <h3 class="testi-title">Testimonios y referencias</h3>
  <div class="reviews-grid">
-  <article><span>★★★★★</span><b>Grupo VESSEL GAMES</b><p>Clientes del grupo ya han comprado y dejan referencias de sus entregas.</p></article>
+  <article><span>★★★★★</span><b>Grupo VESSEL GAMES</b><p>Clientes del grupo dejan referencias de sus entregas y pueden pedir trato con admin.</p></article>
   <article><span>★★★★★</span><b>México y el extranjero</b><p>Compran desde México, Colombia, USA y Canadá, con precios claros en MXN.</p></article>
-  <article><span>★★★★★</span><b>Seguimiento por chat</b><p>Cada pedido se confirma antes de procesarse para evitar errores.</p></article>
+  <article><span>★★★★★</span><b>Seguimiento por chat</b><p>Cada pedido se confirma antes de procesarse para evitar errores de producto, opción o precio.</p></article>
  </div>
 </section>
 
