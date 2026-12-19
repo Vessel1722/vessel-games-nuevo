@@ -1,2 +1,2 @@
 import {defineConfig} from 'vite';import {svelte} from '@sveltejs/vite-plugin-svelte';
-export default defineConfig({plugins:[svelte()],preview:{proxy:{'/api':'https://prueba1-chi-six.vercel.app'}},server:{proxy:{'/api':'https://prueba1-chi-six.vercel.app'}},build:{target:'es2020'}});
+export default defineConfig({plugins:[svelte()],preview:{proxy:{'/api':'https://prueba1-chi-six.vercel.app','/supa':{target:'https://qlczzaajxvvkyuqqdjmu.supabase.co',changeOrigin:true,rewrite:p=>p.replace(/^\/supa/,'')}}},server:{proxy:{'/api':'https://prueba1-chi-six.vercel.app','/supa':{target:'https://qlczzaajxvvkyuqqdjmu.supabase.co',changeOrigin:true,rewrite:p=>p.replace(/^\/supa/,'')}}},build:{target:'es2020'}});
