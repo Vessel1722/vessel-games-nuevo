@@ -10,7 +10,7 @@ function pintar(overrides={}){
   return{id:'acta-'+i,title:x.title,price:precio||0,tag:'Actas Gob',categoryLabel:x.grupo,
    delivery:'Entrega digital · 3 a 8 horas hábiles',region:'México',
    desc:precio?'Trámite oficial sin salir de casa. Revisa que tus datos estén exactos antes de pagar.':'Precio por confirmar en el chat de tu cuenta',
-   image:'/servicios/actas-'+x.grupoId+'.webp',fallbackImage:'/servicios/actas-actas.webp',watermark:true,fit:'cover',badge:precio?'Disponible':'Por confirmar',
+   image:'/servicios/actas-'+x.grupoId+'.webp',fallbackImage:'/servicios/actas-actas.webp',watermark:true,fit:'contain',badge:precio?'Disponible':'Por confirmar',
    tags:[x.grupo],soldout:!precio,cta:precio?'Comprar':'Precio por confirmar',grupoId:x.grupoId,order:i}});
 }
 pintar();
