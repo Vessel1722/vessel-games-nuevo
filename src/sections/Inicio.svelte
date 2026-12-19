@@ -1,7 +1,17 @@
 <script>
 import {supa,supaCount,countOnly,products,minPrice,money} from '../data.js';import Card from '../Card.svelte';
 let {onopen,go}= $props();
-let ofertas=$state([]),cuentas=$state([]),streaming=$state([]),gp=$state([]),slide=$state(0),ff=$state(null),reco=$state([]),ticker=$state([]),cur=$state(0),cuentasTotal=$state(0),counts=$state({});
+/* Snapshot local: Inicio pinta al instante con la última copia buena
+   (sin skeletons, sin contadores en — y sin Recomendado vacío) y los
+   datos reales refrescan encima en segundo plano. */
+const SNAP_KEY='vg_nuevo_inicio_v2';
+const SNAP=(()=>{try{const c=JSON.parse(localStorage.getItem(SNAP_KEY)||'null');
+ return c&&Date.now()-c.ts<864e5?c:{}}catch{return{}}})();
+let ofertas=$state(SNAP.ofertas||[]),cuentas=$state(SNAP.cuentas||[]),streaming=$state(SNAP.streaming||[]),
+ gp=$state(SNAP.gp||[]),slide=$state(0),ff=$state(SNAP.ff||null),reco=$state(SNAP.reco||[]),
+ ticker=$state(SNAP.ticker||[]),cur=$state(0),cuentasTotal=$state(SNAP.cuentasTotal||0),counts=$state(SNAP.counts||{});
+$effect(()=>{try{localStorage.setItem(SNAP_KEY,JSON.stringify({ts:Date.now(),
+ ofertas,cuentas,streaming,gp,ff,reco,ticker,cuentasTotal,counts}))}catch{}});
 addEventListener('currency',()=>cur++);
 /* Hero GTA VI + Office: precios de la oferta en producción. Office $120
    es solo esta oferta; en Software sigue su precio de catálogo. */
@@ -54,8 +64,9 @@ supa('vg_inicio_contenido','select=titulo,orden&tipo=eq.cinta&activo=eq.true&ord
  products('redes').then(d=>d.length),products('software').then(d=>d.length)]);
  counts={xbox:xbox.value||0,actas:actas.value||0,redes:redes.value||0,software:software.value||0};})();
 let cinta=$derived([...ticker.map(t=>t.replace(/1,583/g,cuentasTotal?cuentasTotal.toLocaleString('es-MX'):'miles')),
- 'Xbox Cuentas: '+(cuentasTotal?cuentasTotal.toLocaleString('es-MX'):'')+' juegos en cuenta nueva',
- 'Entrega estimada de 20 minutos a 2 horas','Precios en MXN · Pago por transferencia, OXXO o Binance Pay']);
+ ...(cuentasTotal?['Xbox Cuentas: '+cuentasTotal.toLocaleString('es-MX')+' juegos en cuenta nueva']:[]),
+ 'Entrega estimada de 20 minutos a 2 horas','Precios en MXN · Pago por transferencia, OXXO o Binance Pay']
+ .filter(t=>t&&t.trim()));
 let todoVessel=$derived([
  ['coins','🪙','Coins','7 monedas'],['fortnite','🎯','Fortnite','Tienda del día'],
  ['xbox','🎮','Xbox One / Series',counts.xbox?counts.xbox.toLocaleString('es-MX')+' juegos':'Juegos en código'],
@@ -67,14 +78,12 @@ let todoVessel=$derived([
  ['actas','🎓','Certificados','Primaria · Secundaria · Preparatoria'],['actas','🏥','Seguro médico','Alta IMSS y vigencia'],
  ['coins','🎮','Gaming','Monedas y recargas'],['cuentas','🕹️','Xbox Clásicos','Clásico y Xbox 360 en cuenta nueva']]);
 </script>
-<section class="home-top">
- <aside class="ff-card">
-  {#if ff}<button class="ff-media" onclick={()=>onopen(ff)}><img src={ff.image} alt="Diamantes Free Fire"><span>OFERTA ESPECIAL</span></button>
+<section class="home-top" class:has-ff={!!ff} class:has-reco={reco.length>0}>
+ {#if ff}<aside class="ff-card"><button class="ff-media" onclick={()=>onopen(ff)}><img src={ff.image} alt="Diamantes Free Fire"><span>OFERTA ESPECIAL</span></button>
   <div class="ff-body"><small>COINS</small><h2>Diamantes Free Fire</h2><p>Recarga diamantes al mejor precio, con entrega rápida.</p>
   {#key cur}<div class="price"><span class="from">DESDE</span><span class="amt">{money(ff.price)}</span></div>{/key}
   <button class="add buy" onclick={()=>go('coins')}>Ver diamantes</button></div>
-  {:else}<div class="ff-body" aria-busy="true"><span class="sk-line"></span><span class="sk-line short"></span></div>{/if}
- </aside>
+ </aside>{/if}
  <div class="carousel">
   {#each hero as h,i}{#if i===slide}
    <button class="hero-card" onclick={()=>onopen(h)}>
@@ -87,28 +96,28 @@ let todoVessel=$derived([
   <button class="arrow next" aria-label="Siguiente" onclick={()=>slide=(slide+1)%hero.length}>›</button>
   <div class="dots">{#each hero as _,i}<button class:on={i===slide} aria-label="Oferta {i+1}" onclick={()=>slide=i}></button>{/each}</div>
  </div>
- <aside class="reco"><h3>Recomendado para ti</h3>
+ {#if reco.length}<aside class="reco"><h3>Recomendado para ti</h3>
   <div class="reco-grid">{#each reco as item (item.id)}<Card {item} {onopen} compact/>{/each}</div>
- </aside>
+ </aside>{/if}
 </section>
 <div class="ticker" aria-hidden="true"><div class="ticker-track">
  {#each [...cinta,...cinta] as t}<span>{t}</span>{/each}
 </div></div>
 
-<h2 class="sec">Ofertas destacadas <small>juegos en código baratos · hasta $300 · 12 nuevos cada día</small>
+{#if ofertas.length}<h2 class="sec">Ofertas destacadas <small>juegos en código baratos · hasta $300 · 12 nuevos cada día</small>
  <button class="sec-link" onclick={()=>go('xbox')}>Ver todos los códigos</button></h2>
-<div class="grid g6">{#each ofertas as item}<Card {item} {onopen}/>{/each}</div>
+<div class="grid g6">{#each ofertas as item}<Card {item} {onopen}/>{/each}</div>{/if}
 
-<h2 class="sec">Xbox Cuentas <small>juegos de $20 a $55 MXN · selección actual · compra mínima $200 MXN</small>
+{#if cuentas.length}<h2 class="sec">Xbox Cuentas <small>juegos de $20 a $55 MXN · selección actual · compra mínima $200 MXN</small>
  <button class="sec-link" onclick={()=>go('cuentas')}>Ver Xbox Cuentas</button></h2>
-<div class="grid g6">{#each cuentas as item}<Card {item} {onopen}/>{/each}</div>
+<div class="grid g6">{#each cuentas as item}<Card {item} {onopen}/>{/each}</div>{/if}
 
 {#if gp.length}<h2 class="sec">Game Pass Ultimate <small>cuenta nueva</small></h2>
 <div class="grid g6">{#each gp as item}<Card {item} {onopen}/>{/each}</div>{/if}
 
-<h2 class="sec">Streaming <small>desde $50 MXN · YouTube Premium y Spotify · 16 productos</small>
+{#if streaming.length}<h2 class="sec">Streaming <small>desde $50 MXN · YouTube Premium y Spotify · 16 productos</small>
  <button class="sec-link" onclick={()=>go('streaming')}>Ver Streaming</button></h2>
-<div class="grid g6">{#each streaming as item}<Card {item} {onopen}/>{/each}</div>
+<div class="grid g6">{#each streaming as item}<Card {item} {onopen}/>{/each}</div>{/if}
 
 
 <section class="home-block">
@@ -127,13 +136,13 @@ let todoVessel=$derived([
  <article><span>💬</span><b>Atención por chat</b><p>Tu pedido se confirma en el chat de tu cuenta antes de procesarse.</p></article>
 </section>
 
-<section class="home-block">
+{#if gp.length||ofertas.length}<section class="home-block">
  <h2 class="sec">Ofertas de la semana <small>Game Pass Trial $185 · Personal $280 · precios verificados</small></h2>
  <div class="grid g6">
   {#each gp as item}<Card {item} {onopen}/>{/each}
   {#each ofertas.slice(0,4) as item}<Card {item} {onopen}/>{/each}
  </div>
-</section>
+</section>{/if}
 
 <section class="home-block tokens-block">
  <div><h2>Tokens Vessel</h2>
@@ -154,8 +163,8 @@ let todoVessel=$derived([
 <section class="home-block">
  <h2 class="sec">Vessel Games en números <small>catálogo vivo, sin cifras inventadas</small></h2>
  <div class="stats-grid">
-  <article><b>{cuentasTotal?cuentasTotal.toLocaleString('es-MX'):'—'}</b><span>juegos en cuenta nueva</span></article>
-  <article><b>{counts.xbox?counts.xbox.toLocaleString('es-MX'):'—'}</b><span>juegos Xbox en código</span></article>
+  {#if cuentasTotal}<article><b>{cuentasTotal.toLocaleString('es-MX')}</b><span>juegos en cuenta nueva</span></article>{/if}
+  {#if counts.xbox}<article><b>{counts.xbox.toLocaleString('es-MX')}</b><span>juegos Xbox en código</span></article>{/if}
   <article><b>127</b><span>trámites de Actas Gob</span></article>
   <article><b>20 min – 2 h</b><span>entrega estimada</span></article>
  </div>

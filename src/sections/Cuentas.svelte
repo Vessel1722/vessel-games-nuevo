@@ -14,6 +14,22 @@ const mapItem=x=>({id:'cta-'+x.slug,title:x.title,image:x.image,price:x.venta_mx
  list:x.mx&&x.mx>x.venta_mxn?x.mx:null,from:true,tag:'Xbox Cuentas',categoryLabel:'Xbox Cuentas',
  delivery:'Se entrega en cuenta nueva',desc:x.platform,cuenta:true,sec:'cuentas',copyLink:true,tags:[x.platform,'Cuenta nueva']});
 let grouped=$derived(!plat&&!q&&!min&&!max&&!preset&&sort==='rec'&&page===0);
+let filtered=$derived(!!plat||!!q||!!min||!!max||!!preset||sort!=='rec');
+/* Un solo predicado para rejilla, encabezado y sidebar: antes el
+   encabezado siempre enseñaba el total general y los conteos del
+   sidebar ignoraban el recorte de Recomendado ($20-$300 sin bundles),
+   así que filtrar daba tres cifras distintas. */
+function predicate({platform=plat,pricePreset=preset}={}){
+ let f='status=eq.active';
+ if(sort==='rec'&&!q)f+='&venta_mxn=gte.20&venta_mxn=lte.300';
+ if(sort==='rec')for(const w of ['bundle','paquete','collection','pack','trilogy'])f+=`&title=not.ilike.*${w}*`;
+ if(q)f+=`&title=ilike.*${encodeURIComponent(q)}*`;
+ if(platform)f+='&'+platFilter(platform);
+ if(min)f+=`&venta_mxn=gte.${min}`;
+ if(max)f+=`&venta_mxn=lte.${max}`;
+ if(pricePreset)f+=`&venta_mxn=lte.${pricePreset}`;
+ return f;
+}
 async function loadGroups(){
  const defs=[['Clásico','Xbox Clásico'],['Xbox 360','Xbox 360'],['Xbox One','Xbox One'],['Xbox Series','Xbox Series'],['Xbox One / Series','Xbox One / Series']];
  const sel='select=slug,title,image,venta_mxn,mx,platform&status=eq.active&venta_mxn=gte.20&venta_mxn=lte.120&order=venta_mxn.asc,mx.desc,slug.asc&limit=40';
@@ -26,12 +42,7 @@ async function load(reset=true){if(reset)page=0;loading=true;
     bundles caros; en rejilla, mayor valor en México con precio bajo. */
  const ord=sort==='mayor'?'venta_mxn.desc,slug.asc':sort==='nombre'?'title.asc,slug.asc'
   :sort==='menor'?'venta_mxn.asc,slug.asc':'mx.desc,venta_mxn.asc,slug.asc';
- let f=`select=slug,title,image,venta_mxn,mx,platform&status=eq.active&order=${ord}&limit=50&offset=`+(page*50);
- if(sort==='rec'&&!q)f+='&venta_mxn=gte.20&venta_mxn=lte.300';
- if(sort==='rec')for(const w of ['bundle','paquete','collection','pack','trilogy'])f+=`&title=not.ilike.*${w}*`;
- if(q)f+=`&title=ilike.*${encodeURIComponent(q)}*`;
- if(plat)f+=`&`+platFilter(plat);
- if(min)f+=`&venta_mxn=gte.${min}`;if(max)f+=`&venta_mxn=lte.${max}`;if(preset)f+=`&venta_mxn=lte.${preset}`;
+ const f=`select=slug,title,image,venta_mxn,mx,platform&${predicate()}&order=${ord}&limit=50&offset=`+(page*50);
  try{
   if(grouped&&!groups.length)await loadGroups();
   const d=await supaCount('vg_xbox_tr',f);total=d.total;loadCounts();
@@ -43,21 +54,21 @@ function goPage(n){page=n;load(false);gridEl?.scrollIntoView({behavior:'smooth',
 let t;function later(){clearTimeout(t);t=setTimeout(()=>load(),300)}
 function limpiar(){q='';plat='';min='';max='';preset=0;sort='rec';load()}
 load();
+let countsSeq=0;
 async function loadCounts(){
- const search=q?`&title=ilike.*${encodeURIComponent(q)}*`:'';
- const price=(preset?`&venta_mxn=lte.${preset}`:'')+(min?`&venta_mxn=gte.${min}`:'')+(max?`&venta_mxn=lte.${max}`:'');
- const platF=plat?'&'+platFilter(plat):'';
- const base='status=eq.active'+search;
+ const seq=++countsSeq;
  const vals=await Promise.all([
-  countOnly('vg_xbox_tr',base+price),
-  ...plats.slice(1).map(([v])=>countOnly('vg_xbox_tr',base+price+'&'+platFilter(v))),
-  countOnly('vg_xbox_tr',base+platF+'&venta_mxn=lte.100'),
-  countOnly('vg_xbox_tr',base+platF+'&venta_mxn=lte.300'),
-  countOnly('vg_xbox_tr',base+platF+'&venta_mxn=lte.500'),
-  countOnly('vg_xbox_tr',base+platF+'&venta_mxn=lte.1000'),
+  countOnly('vg_xbox_tr',predicate({platform:''})),
+  ...plats.slice(1).map(([v])=>countOnly('vg_xbox_tr',predicate({platform:v}))),
+  countOnly('vg_xbox_tr',predicate({pricePreset:0})),
+  countOnly('vg_xbox_tr',predicate({pricePreset:100})),
+  countOnly('vg_xbox_tr',predicate({pricePreset:300})),
+  countOnly('vg_xbox_tr',predicate({pricePreset:500})),
+  countOnly('vg_xbox_tr',predicate({pricePreset:1000})),
   countOnly('vg_xbox_tr','status=eq.active')]);
- counts={tot:vals[0],plats:vals.slice(1,5),p100:vals[5],p300:vals[6],p500:vals[7],p1000:vals[8]};
- allTotal=vals[9];
+ if(seq!==countsSeq)return;
+ counts={tot:vals[0],plats:vals.slice(1,5),pAll:vals[5],p100:vals[6],p300:vals[7],p500:vals[8],p1000:vals[9]};
+ allTotal=vals[10];
 }
 loadCounts();
 function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector('.carousel-row')?.scrollBy({left:dir*640,behavior:'smooth'})}
@@ -68,7 +79,7 @@ function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector(
   {#each plats as [v,l],i}
    <button class:on={plat===v} onclick={()=>{plat=v;load()}}><span>{l}</span>{#if counts.tot!=null}<em>{(i===0?counts.tot:counts.plats[i-1]).toLocaleString('es-MX')}</em>{/if}</button>{/each}
   <h3>Precio</h3>
-  {#each [[0,'Todos',counts.tot],[100,'Hasta $100',counts.p100],[300,'Hasta $300',counts.p300],[500,'Hasta $500',counts.p500],[1000,'Hasta $1,000',counts.p1000]] as [v,l,c]}
+  {#each [[0,'Todos',counts.pAll],[100,'Hasta $100',counts.p100],[300,'Hasta $300',counts.p300],[500,'Hasta $500',counts.p500],[1000,'Hasta $1,000',counts.p1000]] as [v,l,c]}
    <button class:on={preset===v} onclick={()=>{preset=v;load()}}><span>{l}</span>{#if c!=null}<em>{c.toLocaleString('es-MX')}</em>{/if}</button>{/each}
   <details class="range-details"><summary>Rango de precio</summary>
    <div class="range"><label>Desde $<input type="number" min="0" placeholder="0" bind:value={min} onchange={()=>load()}></label>
@@ -80,10 +91,10 @@ function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector(
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
  </aside>
  <div class="section-main">
-  <Banner title="Xbox Cuentas" icon="👤" sub="Juegos en cuenta nueva, solo para ti. Arma tu combo y ahorra." line="Xbox Clásico · Xbox 360 · Xbox One · Xbox Series" benefits={["Cuenta nueva","Entrega inmediata"]} color="#a855f7" img="/pose-cuentas.webp" sec="cuentas" pill="XBOX CUENTAS" note="COMPRA MÍNIMA $200 MXN|EN ESTA SECCIÓN" count={allTotal?allTotal.toLocaleString('es-MX')+' juegos':''} covers={bannerCovers}/>
+  <Banner title="Xbox Cuentas" icon="👤" sub="Juegos en cuenta nueva, solo para ti. Arma tu combo y ahorra." line="Xbox Clásico · Xbox 360 · Xbox One · Xbox Series" benefits={["Cuenta nueva","Entrega inmediata"]} color="#a855f7" img="/pose-cuentas.webp" sec="cuentas" pill="XBOX CUENTAS" note="COMPRA MÍNIMA $200 MXN|EN ESTA SECCIÓN" count={(grouped?allTotal:total)!=null?(grouped?allTotal:total).toLocaleString('es-MX')+' juegos':''} covers={bannerCovers}/>
   <p class="min-explain">La compra mínima es de <b>$200 MXN por cuenta</b>: suma varios juegos en cuenta nueva hasta llegar a $200. Los juegos en código y otros servicios no cuentan para ese mínimo.</p>
   <div class="tools results-head" bind:this={gridEl}>
-   <span class="count">{#if grouped&&allTotal!=null}<b>{allTotal.toLocaleString('es-MX')}</b> juegos en total · agrupados por plataforma{:else if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos · mostrando {items.length} · 50 por página{:else}Juegos en cuenta nueva{/if}</span>
+   <span class="count">{#if grouped&&allTotal!=null}<b>{allTotal.toLocaleString('es-MX')}</b> juegos en total · agrupados por plataforma{:else if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos{filtered?' con esos filtros':sort==='rec'?' recomendados':''} · mostrando {items.length} · 50 por página{:else}Juegos en cuenta nueva{/if}</span>
    <input placeholder="Buscar juego…" bind:value={q} oninput={later} aria-label="Buscar juego">
    <div class="view-toggle" role="group" aria-label="Vista">
     <button class:on={!list} onclick={()=>list=false} aria-label="Cuadrícula" title="Cuadrícula">▦</button>

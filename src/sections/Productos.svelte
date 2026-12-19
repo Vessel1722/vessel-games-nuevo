@@ -19,9 +19,9 @@ $effect(()=>{loaded=false;items=[];serv='';q='';min='';max='';preset=0;sort='rec
    return{id:cat+'-'+p.id,title:p.title,service:base(p.title),image:p.image,
     price:mainOpt?.price||0,list:mainOpt?.old_price||null,from:opts.length>1,
     tag:catLabel,categoryLabel:catLabel,options:opts,desc:p.description,
-    delivery:cat==='redes'?'Entrega a tu usuario o enlace':cat==='streaming'?'Perfil o cuenta · ver variantes':'Entrega digital · ver variantes',
+    refill:p.refill||'',delivery:cat==='redes'?'Entrega a tu usuario o enlace':cat==='streaming'?'Perfil o cuenta · ver variantes':'Entrega digital · ver variantes',
     region:cat==='redes'?'Global':'México / global según variante',
-    tags:variants,badge:p.soldout?'Agotado':(p.badge||'Disponible'),
+    tags:cat==='redes'?[]:variants,badge:p.soldout?'Agotado':(p.badge||'Disponible'),
     fit:cat==='streaming'?'contain':undefined,soldout:p.soldout,order:i,cta:'Ver opciones'}});
   loaded=true}).catch(e=>{err='No se pudo cargar: '+e.message;loaded=true})});
 let servicios=$derived([...new Set(items.map(x=>x.service))]);
