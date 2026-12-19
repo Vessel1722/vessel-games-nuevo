@@ -4,8 +4,9 @@ import {track} from './analytics.js';
 import Inicio from './sections/Inicio.svelte';
 const secs=[['inicio','TODOS','⌂'],['coins','COINS','🪙'],['fortnite','FORTNITE','🎯'],['xbox','XBOX ONE / SERIES','🎮'],['cuentas','XBOX CUENTAS','👤'],['streaming','STREAMING','🍿'],['software','SOFTWARE','💻'],['actas','ACTAS GOB','📄'],['redes','REDES','📱']];
 const valid=new Set([...secs.map(x=>x[0]),'cuenta','panel']);
-let sec=$state(valid.has(location.hash.slice(1))?location.hash.slice(1):'inicio'),Comp=$state(sec==='inicio'?Inicio:null),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),showAuth=$state(false),showAccount=$state(false),showCheckout=$state(false),showAdmin=$state(false),auth=$state({user:null,profile:null,admin:false,ready:false}),AuthModal=$state(null),Account=$state(null),Checkout=$state(null),Admin=$state(null),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),searchEl;
-async function load(s){if(!valid.has(s))s='inicio';if(s==='cuenta'){await openAccount();s='inicio'}if(s==='panel'){await openAdmin();s='inicio'}sec=s;if(location.hash!=='#'+s)location.hash=s;detail=null;window.scrollTo({top:0});track('page_view',{section:s});
+let sec=$state(valid.has(location.hash.slice(1))?location.hash.slice(1):'inicio'),Comp=$state(Inicio),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),showAuth=$state(false),showAccount=$state(false),showCheckout=$state(false),showAdmin=$state(false),auth=$state({user:null,profile:null,admin:false,ready:false}),AuthModal=$state(null),Account=$state(null),Checkout=$state(null),Admin=$state(null),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),appError=$state(''),searchEl,authPromise=null;
+function showError(e,fallback){console.error(e);appError=fallback+(e?.message?' ('+e.message+')':'');setTimeout(()=>appError='',9000)}
+async function load(s){if(!valid.has(s))s='inicio';const route=s;if(route==='cuenta'||route==='panel'){sec='inicio';Comp=Inicio;detail=null;try{if(route==='cuenta')await openAccount();else await openAdmin()}catch(e){showError(e,route==='cuenta'?'No se pudo abrir tu cuenta. Intenta de nuevo.':'No se pudo abrir el panel. Intenta de nuevo.')}s='inicio'}sec=s;if(location.hash!=='#'+s)location.hash=s;detail=null;window.scrollTo({top:0});track('page_view',{section:s});
  if(s==='inicio')Comp=Inicio;
  else if(s==='coins')Comp=(await import('./sections/Coins.svelte')).default;
  else if(s==='xbox')Comp=(await import('./sections/Xbox.svelte')).default;
@@ -14,12 +15,12 @@ async function load(s){if(!valid.has(s))s='inicio';if(s==='cuenta'){await openAc
  else if(s==='fortnite')Comp=(await import('./sections/Fortnite.svelte')).default;
  else Comp=(await import('./sections/Productos.svelte')).default;}
 load(sec);
-async function ensureAuth(){const m=await import('./auth.js');if(!authPromise){authPromise=(async()=>{m.onAuth(async st=>{auth=st;if(st.user){const meta=st.user.user_metadata||{};if(meta.vg_cart?.length)setCart([...cart,...meta.vg_cart]);if(meta.vg_favorites?.length)setFavs([...favs,...meta.vg_favorites]);m.syncUserData(cart,favs)}});await m.initAuth()})()}await authPromise;return m}
-if('requestIdleCallback'in window)requestIdleCallback(()=>ensureAuth(),{timeout:3500});else setTimeout(ensureAuth,1800);
-async function openAuth(){AuthModal=(await import('./AuthModal.svelte')).default;showAuth=true}
-async function openAccount(){await ensureAuth();if(!auth.user){await openAuth();return}Account=(await import('./Account.svelte')).default;showAccount=true}
-async function openCheckout(){await ensureAuth();Checkout=(await import('./Checkout.svelte')).default;showCart=false;showCheckout=true;track('checkout_open',{section:sec})}
-async function openAdmin(){await ensureAuth();if(!auth.user){await openAuth();return}if(!auth.admin){toast='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>toast='',3200);return}Admin=(await import('./Admin.svelte')).default;showAccount=false;showAdmin=true}
+async function ensureAuth(){const m=await import('./auth.js');if(!authPromise){authPromise=(async()=>{m.onAuth(async st=>{auth=st;if(st.user){const meta=st.user.user_metadata||{};if(meta.vg_cart?.length)setCart([...cart,...meta.vg_cart]);if(meta.vg_favorites?.length)setFavs([...favs,...meta.vg_favorites]);m.syncUserData(cart,favs)}});await m.initAuth()})().catch(e=>{authPromise=null;throw e})}await authPromise;return m}
+if('requestIdleCallback'in window)requestIdleCallback(()=>ensureAuth().catch(e=>console.error('Auth init',e)),{timeout:3500});else setTimeout(()=>ensureAuth().catch(e=>console.error('Auth init',e)),1800);
+async function openAuth(){try{AuthModal=(await import('./AuthModal.svelte')).default;showAuth=true}catch(e){showError(e,'No se pudo abrir el acceso. Recarga la página e intenta de nuevo.');throw e}}
+async function openAccount(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}try{Account=(await import('./Account.svelte')).default;showAccount=true}catch(e){showError(e,'No se pudo abrir tu cuenta. Intenta de nuevo.');throw e}}
+async function openCheckout(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión. Puedes entrar desde el checkout.')}try{Checkout=(await import('./Checkout.svelte')).default;showCart=false;showCheckout=true;track('checkout_open',{section:sec})}catch(e){showError(e,'No se pudo abrir el pago. Tu carrito sigue guardado; intenta de nuevo.');throw e}}
+async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>appError='',6000);return}try{Admin=(await import('./Admin.svelte')).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
 addEventListener('cart',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs)}});
 addEventListener('favs',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs)}});
 addEventListener('hashchange',()=>{const s=location.hash.slice(1);if(valid.has(s)&&s!==sec)load(s)});
@@ -81,6 +82,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
  </div>
 </header>
 <nav class="chips nav-pill" aria-label="Secciones">{#each secs as [id,label,icon]}<button class:on={sec===id} onclick={()=>load(id)}><span aria-hidden="true">{icon}</span>{label}</button>{/each}</nav>
+{#if appError}<div class="app-error" role="alert"><span>{appError}</span><button onclick={()=>appError=''} aria-label="Cerrar aviso">×</button></div>{/if}
 <main>{#if Comp}{#key sec}<Comp {...(props[sec]||{})} onopen={open} go={load}/>{/key}{:else}<div class="grid g6" aria-busy="true">{#each Array(6) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>{/if}</main>
 <details class="conditions" id="condiciones-servicio">
  <summary class="conditions-head"><span><span class="conditions-title">Condiciones del servicio</span>
