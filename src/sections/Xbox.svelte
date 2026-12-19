@@ -1,7 +1,7 @@
 <script>
 import {supaCount} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
 let {onopen}= $props();let q=$state(''),plat=$state(''),max=$state(0),page=$state(0),items=$state([]),total=$state(0),loading=$state(false),gridEl;
-async function load(reset=true){if(reset)page=0;loading=true;let f='select=slug,title,edicion,platform,price,precio_lista,image&status=eq.active&order=price.asc&limit=50&offset='+(page*50);
+async function load(reset=true){if(reset)page=0;loading=true;let f='select=slug,title,edicion,platform,price,precio_lista,image&status=eq.active&order=price.asc,slug.asc&limit=50&offset='+(page*50);
 if(q)f+=`&title=ilike.*${encodeURIComponent(q)}*`;if(max)f+=`&price=lte.${max}`;if(plat)f+=`&platform=ilike.*${plat}*`;
 try{const d=await supaCount('vg_xbox_games',f);total=d.total;const m=d.rows.map(x=>({id:'cod-'+x.slug,title:x.title+(x.edicion&&x.edicion!=='Standard'?' — '+x.edicion:''),image:x.image,price:x.price,list:x.precio_lista,tag:x.platform+' · CÓDIGO'}));items=m}catch(e){console.error(e)}finally{loading=false}}
 function goPage(n){page=n;load(false);gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}

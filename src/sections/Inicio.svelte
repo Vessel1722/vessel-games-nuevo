@@ -9,7 +9,7 @@ const hero=[
  {id:'hero-gta-vi',title:'Grand Theft Auto VI',sub:'Xbox Series X|S · SE ENTREGA EN CÓDIGO',price:1350,list:1499,image:'/gta-vi-hero.jpg',tag:'SE ENTREGA EN CÓDIGO'},
  {id:'hero-office',title:'Office 365 · 12 meses',sub:'Precio especial solo en esta oferta',price:120,list:285,image:'/office-hero.jpg',tag:'OFERTA'}];
 setInterval(()=>slide=(slide+1)%hero.length,6000);
-supa('vg_xbox_games','select=slug,title,image,price,precio_lista&status=eq.active&price=lte.300&order=price.asc&limit=12').then(d=>ofertas=d.map(x=>({id:'cod-'+x.slug,title:x.title,image:x.image,price:x.price,list:x.precio_lista,tag:'SE ENTREGA EN CÓDIGO'}))).catch(()=>{});
+supa('vg_xbox_games','select=slug,title,image,price,precio_lista&status=eq.active&price=lte.300&order=price.asc,slug.asc&limit=12').then(d=>ofertas=d.map(x=>({id:'cod-'+x.slug,title:x.title,image:x.image,price:x.price,list:x.precio_lista,tag:'SE ENTREGA EN CÓDIGO'}))).catch(()=>{});
 /* Xbox Cuentas: 12 por día rotando (no siempre los mismos). */
 (async()=>{try{
  const q='select=slug,title,image,venta_mxn,platform&status=eq.active&order=venta_mxn.asc';
@@ -34,7 +34,7 @@ fetch('/api/gamepass-precios').then(r=>r.ok?r.json():null).then(d=>{
  <button class="hero-card" onclick={()=>onopen(h)}>
   <img src={h.image} alt={h.title}>
   <span class="hero-txt"><small>{h.sub}</small><strong>{h.title}</strong>
-  <span class="price">{mxn(h.price)} <s>{mxn(h.list)}</s></span>
+  <span class="price"><span class="amt">{mxn(h.price)}</span><s>{mxn(h.list)}</s></span>
   <span class="add">Ver oferta</span></span>
  </button>{/if}{/each}
  <div class="dots">{#each hero as _,i}<button class:on={i===slide} aria-label="Oferta {i+1}" onclick={()=>slide=i}></button>{/each}</div>

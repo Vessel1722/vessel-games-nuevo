@@ -3,7 +3,7 @@ import {supaCount} from '../data.js';import Card from '../Card.svelte';import Ba
 let {onopen}= $props();let q=$state(''),plat=$state(''),max=$state(0),sort=$state('rec'),page=$state(0),items=$state([]),total=$state(0),loading=$state(false),gridEl;
 const plats=[['','Todos'],['Clásico','Xbox Clásico'],['Xbox 360','Xbox 360'],['Xbox One','Xbox One'],['Xbox Series','Xbox Series']];
 async function load(reset=true){if(reset)page=0;loading=true;let f='select=slug,title,image,venta_mxn,platform&status=eq.active&limit=50&offset='+(page*50);
-f+='&order='+(sort==='menor'?'venta_mxn.asc':sort==='mayor'?'venta_mxn.desc':'title.asc');
+f+='&order='+(sort==='menor'?'venta_mxn.asc,slug.asc':sort==='mayor'?'venta_mxn.desc,slug.asc':'title.asc,slug.asc');
 if(q)f+=`&title=ilike.*${encodeURIComponent(q)}*`;if(max)f+=`&venta_mxn=lte.${max}`;
 if(plat==='Xbox One'||plat==='Xbox Series')f+=`&platform=ilike.*${plat.split(' ')[1]}*`;else if(plat)f+=`&platform=eq.${encodeURIComponent(plat)}`;
 try{const d=await supaCount('vg_xbox_tr',f);total=d.total;const m=d.rows.map(x=>({id:'cta-'+x.slug,title:x.title,image:x.image,price:x.venta_mxn,tag:x.platform+' · CUENTA NUEVA',cuenta:true}));items=m}catch(e){console.error(e)}finally{loading=false}}
