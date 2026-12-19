@@ -52,7 +52,7 @@ let gridClass=$derived(cat==='streaming'||cat==='software'?'grid g7 compact-grid
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
  </aside>
  <div class="section-main">
-  <Banner {title} {sub} {line} {benefits} {color} {img} {sec} {icon} count={loaded?items.length+' productos':''} covers={items.slice(0,3).map(x=>x.image)}/>
+  <Banner {title} {sub} {line} {benefits} {color} {img} {sec} {icon} wide count={loaded?items.length+' productos':''} covers={items.slice(0,3).map(x=>x.image)}/>
   <div class="tools results-head">
    <span class="count">{#if loaded}<b>{view.length}</b> de {items.length} productos{:else}{title}{/if}</span>
    <input placeholder="Buscar…" bind:value={q} aria-label="Buscar en la sección">
