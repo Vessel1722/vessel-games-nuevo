@@ -25,7 +25,7 @@ function predicate({platform=plat,pricePreset=preset,manual=true}={}){
     Hasta $500/$1,000 amplía el tope en vez de quedar anulado por $300. */
  const cap=Math.max(300,pricePreset||0,manual&&max?+max:0,manual&&min?+min:0);
  if(sort==='rec'&&!q)f+=`&venta_mxn=gte.20&venta_mxn=lte.${cap}`;
- if(sort==='rec')for(const w of ['bundle','paquete','collection','pack','trilogy'])f+=`&title=not.ilike.*${w}*`;
+ if(sort==='rec'&&!q)for(const w of ['bundle','paquete','collection','pack','trilogy'])f+=`&title=not.ilike.*${w}*`;
  if(q)f+=`&title=ilike.*${encodeURIComponent(q)}*`;
  if(platform)f+='&'+platFilter(platform);
  if(manual&&min)f+=`&venta_mxn=gte.${min}`;
