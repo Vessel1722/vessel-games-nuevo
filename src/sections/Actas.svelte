@@ -18,7 +18,10 @@ supa('vg_actas_precios','select=tramite,precio&limit=300').then(d=>{
  const o={};for(const r of d)if(r.precio>0)o[String(r.tramite).toUpperCase()]=r.precio;
  pintar(o);
 }).catch(()=>{});
-let view=$derived(items.filter(x=>(!grupo||x.grupoId===grupo)&&(!q||x.title.toLowerCase().includes(q.toLowerCase()))&&(!preset||(x.price>0&&x.price<=preset)))
+/* Al escribir en el buscador se busca en TODOS los trámites (127):
+   antes el grupo elegido (Actas = 4) limitaba la búsqueda y «CURP»
+   daba 0 resultados aunque sí existe el trámite. */
+let view=$derived(items.filter(x=>((q||!grupo||x.grupoId===grupo))&&(!q||x.title.toLowerCase().includes(q.toLowerCase()))&&(!preset||(x.price>0&&x.price<=preset)))
  .sort((a,b)=>sort==='menor'?(a.price||1e9)-(b.price||1e9):sort==='mayor'?b.price-a.price:sort==='nombre'?a.title.localeCompare(b.title):a.order-b.order));
 function limpiar(){q='';grupo='actas';preset=0;sort='rec'}
 </script>

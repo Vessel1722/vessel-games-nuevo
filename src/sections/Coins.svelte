@@ -46,7 +46,7 @@ function recargar(it,i){if(i!=null)sel[it.id]=i;const o=it.options[sel[it.id]??0
   <div class="trust-badges"><span>⚡ Entrega rápida</span><span>🛡️ Precio final en MXN</span><span>💬 Seguimiento por chat</span><span>🎮 Recarga por ID o código</span></div>
  </aside>
  <div class="section-main">
-<Banner title="Coins" icon="🪙" sub="Diamantes, CODPoints, pavos, créditos y Robux. Recargas para tus juegos favoritos." line="Free Fire · Warzone · Fortnite · Halo · Roblox · Mobile Legends · FC 27" benefits={["Recarga por ID","Entrega inmediata"]} color="#facc15" img="/pose-coins.webp" sec="coins" count={items.length?view.length+' de '+items.length+' monedas':''} covers={items.slice(0,3).map(x=>x.image)}/>
+<Banner title="Coins" icon="🪙" sub="Diamantes, CODPoints, pavos, créditos y Robux. Recargas para tus juegos favoritos." line="Free Fire · Warzone · Fortnite · Halo · Roblox · Mobile Legends · FC 27" benefits={["Recarga por ID","Entrega inmediata"]} color="#facc15" img="/pose-coins.webp" sec="coins" wide count={items.length?view.length+' de '+items.length+' monedas':''} covers={items.slice(0,3).map(x=>x.image)}/>
 {#if err}<p class="err">{err}</p>{:else if !items.length}<div class="coins" aria-busy="true">{#each Array(3) as _}<div class="coin-banner skeleton"><div class="coin-main"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>{/if}
 <div class="coins">
 {#each view as it (it.id)}
@@ -60,7 +60,7 @@ function recargar(it,i){if(i!=null)sel[it.id]=i;const o=it.options[sel[it.id]??0
    </div>
    <div class="coin-packs">
     {#each it.options as o,i}
-     <button class="pack" class:on={sel[it.id]===i} class:rec={i===it.rec} onclick={()=>recargar(it,i)}>
+     <button class="pack" class:on={sel[it.id]===i} class:rec={i===it.rec} onclick={()=>sel[it.id]=i}>
       {#if i===it.rec}<span class="rec-tag">★ RECOMENDADO</span>{/if}
       <span>{o.name}</span>{#key cur}<b>{money(o.price)}</b>{/key}
       <span class="pack-cta">{added===it.id&&sel[it.id]===i?'✓ AGREGADO':it.cta}</span>

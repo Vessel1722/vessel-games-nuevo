@@ -16,8 +16,8 @@ addEventListener('currency',()=>cur++);
 /* Hero GTA VI + Office: precios de la oferta en producción. Office $120
    es solo esta oferta; en Software sigue su precio de catálogo. */
 const hero=[
- {id:'hero-gta-vi',title:'Grand Theft Auto VI',sub:'Xbox Series X|S · SE ENTREGA EN CÓDIGO',price:1350,list:1499,image:'/gta-vi-hero.jpg',tag:'SE ENTREGA EN CÓDIGO',categoryLabel:'Xbox',delivery:'Se entrega en código'},
- {id:'hero-office',title:'Office 365 · 12 meses',sub:'Precio especial solo en esta oferta',price:120,list:285,image:'/office-hero.webp',tag:'OFERTA',categoryLabel:'Software',delivery:'Entrega digital'}];
+ {id:'hero-gta-vi',title:'Grand Theft Auto VI',sub:'Xbox Series X|S · SE ENTREGA EN CÓDIGO',price:1350,list:1499,image:'/gta-vi-hero.jpg',tag:'SE ENTREGA EN CÓDIGO',categoryLabel:'Xbox',delivery:'Se entrega en código',watermark:true},
+ {id:'hero-office',title:'Office 365 · 12 meses',sub:'Precio especial solo en esta oferta',price:120,list:285,image:'/office-hero.webp',tag:'OFERTA',categoryLabel:'Software',delivery:'Entrega digital',watermark:true,bare:true}];
 const iv=setInterval(()=>slide=(slide+1)%hero.length,6000);
 supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,generos&status=eq.active&price=lte.300&order=price.asc,slug.asc&limit=60')
  .then(d=>{const map=x=>({id:'cod-'+x.slug,title:x.title,image:x.image,price:x.price,list:x.precio_lista,tag:'Xbox',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.generos||x.platform});
@@ -46,7 +46,7 @@ products('streaming').then(d=>{const rank=p=>/viki/i.test(p.title)?0:/youtube/i.
 fetch('/api/gamepass-precios').then(r=>r.ok?r.json():null).then(d=>{
  const nom={trial:'Game Pass Ultimate · Trial (cuentas nuevas)',personal:'Game Pass Ultimate · Personal (no acumulable)'};
  gp=(d?.productos||[]).filter(p=>p.estado==='activo'&&nom[p.tipo])
-  .map(p=>({id:'gp-'+p.tipo,title:nom[p.tipo],price:p.precio_venta,list:p.xbox_precio,tag:'Game Pass',categoryLabel:'Game Pass',delivery:'Se entrega en cuenta nueva',cuenta:true,image:'/gamepass.webp',desc:'Xbox One / Series · cuenta nueva'}));
+  .map(p=>({id:'gp-'+p.tipo,title:nom[p.tipo],price:p.precio_venta,list:p.xbox_precio,tag:'Game Pass',categoryLabel:'Game Pass',delivery:'Se entrega en cuenta nueva',cuenta:true,image:'/gamepass.webp',watermark:true,desc:'Xbox One / Series · cuenta nueva'}));
 }).catch(()=>{});
 products('gaming').then(d=>{const p=d.find(x=>x.title.toLowerCase().includes('free fire'));
  if(p)ff={id:'coin-'+p.id,title:'Diamantes Free Fire',image:serviceImage('gaming',p.title),fallbackImage:'/servicios/coins-free-fire.webp',watermark:true,price:minPrice(p),from:true,tag:'Coins',categoryLabel:'Coins',options:p.options,desc:'Recarga diamantes al mejor precio, con entrega rápida.'}}).catch(()=>{});
@@ -86,9 +86,9 @@ let todoVessel=$derived([
  </aside>{/if}
  <div class="carousel">
   {#each hero as h,i}{#if i===slide}
-   <button class="hero-card" onclick={()=>onopen(h)}>
+   <button class="hero-card" class:bare={h.bare} onclick={()=>onopen(h)}>
     <img src={h.image} alt={h.title}>
-    <span class="hero-txt"><span class="promo-pill">PROMOCIÓN</span><small>{h.sub}</small><strong>{h.title}</strong>
+    <span class="hero-txt"><span class="promo-pill">PROMOCIÓN</span>{#if !h.bare}<small>{h.sub}</small><strong>{h.title}</strong>{/if}
     {#key cur}<span class="price"><span class="amt">{money(h.price)}</span><s>{money(h.list)}</s></span>{/key}
     <span class="add buy">Ver promoción</span></span>
    </button>{/if}{/each}
