@@ -2,11 +2,12 @@
 import {money,img,favs,toggleFav,addCart} from './data.js';
 import {sb,rpc,saveProfile,signOut,updatePassword} from './auth.js';
 import Chat from './Chat.svelte';
+import {onMount} from 'svelte';
 let {user,profile,admin,onclose,onopen,onadmin,onlogin,recovery=false}=$props();
 let tab=$state(recovery?'datos':'cuenta'),orders=$state([]),wallet=$state(null),rewards=$state(null),config=$state([]),busy=$state(true),err=$state(''),ok=$state(''),selected=$state(null),favList=$state([...favs]);
 let name=$state(profile?.name||''),phone=$state(profile?.phone||''),newPass=$state(''),newPass2=$state('');
 let supportTitle=$state(''),supportDetail=$state('');
-addEventListener('favs',()=>favList=[...favs]);
+onMount(()=>{const f=()=>favList=[...favs];addEventListener('favs',f);return()=>removeEventListener('favs',f)});
 const first=v=>Array.isArray(v)?v[0]:v;
 async function load(){
  busy=true;err='';

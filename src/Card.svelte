@@ -1,6 +1,10 @@
-<script>import {money,img,isFav,toggleFav} from './data.js';let {item,onopen,list=false,compact=false}= $props();
+<script>import {money,img,isFav,toggleFav} from './data.js';import {onMount} from 'svelte';let {item,onopen,list=false,compact=false}= $props();
 let fav=$state(isFav(item.id)),cur=$state(0);
-addEventListener('currency',()=>cur++);addEventListener('favs',()=>fav=isFav(item.id));
+/* Listeners con limpieza: antes cada tarjeta (50 por página) dejaba 2
+   listeners globales vivos para siempre al cambiar de página/sección. */
+onMount(()=>{const c=()=>cur++,f=()=>fav=isFav(item.id);
+ addEventListener('currency',c);addEventListener('favs',f);
+ return()=>{removeEventListener('currency',c);removeEventListener('favs',f)}});
 /* Título sin edición repetida: "DOOM — Deluxe Edition" si el título ya
    trae la edición, y fuera el sufijo Standard. */
 function cleanTitle(t){let x=String(t||'').replace(/\s*[—-]\s*Standard( Edition)?$/i,'').trim();

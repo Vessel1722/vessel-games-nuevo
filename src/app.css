@@ -634,3 +634,56 @@ footer .logo .logo-mark{width:82px;height:66px}
 /* 3) Hero bare también para GTA VI: el arte ya trae el logo impreso;
    sin título encima, precio y CTA sobre el velo oscuro legibles. */
 .hero-card.bare .hero-txt{justify-content:flex-end;padding-bottom:52px}
+
+/* ===== COINS diseño G (aprobado por Miguel) ===== */
+.coins-g{max-width:1460px;margin:0 auto;padding:26px 22px 34px}
+.coins-g-head{display:flex;align-items:flex-end;gap:18px;margin:2px 0 18px}
+.coins-g-head h1{margin:0;font-size:clamp(34px,4vw,52px);letter-spacing:.01em;line-height:1}
+.coins-g-head p{margin:6px 0 0;color:#aeb8d8;font-size:16px;font-weight:700}
+.coins-g-pill{margin-left:auto;border:1.5px solid #f5b94288;color:#f5b942;border-radius:99px;padding:10px 22px;font-weight:900;white-space:nowrap;background:#f5b9420d}
+.coin-chips{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin:0 0 20px}
+.coin-chip{display:flex;gap:10px;align-items:center;text-align:left;background:#10121c;border:1.5px solid #ffffff22;border-radius:14px;padding:9px 11px;cursor:pointer;color:#eef1ff;min-width:0}
+.coin-chip img{width:44px;height:44px;object-fit:cover;border-radius:9px;flex:none;background:#0b0d16}
+.coin-chip .chip-txt{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.coin-chip .chip-txt b{font-size:14px;white-space:nowrap}
+.coin-chip .chip-txt small{color:#98a3c7;font-weight:700;white-space:nowrap}
+.coin-chip .chip-desde b{color:#f5b942;font-size:14px}
+.coin-chip.on{border-color:#f5b942;background:linear-gradient(180deg,#f5b9421f,#f5b94208);box-shadow:0 0 0 1px #f5b94266,0 6px 18px #00000055}
+.g-banner{position:relative;border:2px solid #d4a017;border-radius:18px;overflow:hidden;background:#0a0a10;box-shadow:0 0 0 1px #f5b94233,0 0 38px #d4a01726}
+.g-art{position:absolute;inset:0}
+.g-art img{position:absolute;right:0;top:0;width:62%;height:100%;object-fit:cover;object-position:center 30%}
+.g-veil{position:absolute;inset:0;background:linear-gradient(90deg,#0a0a10 30%,#0a0a10e6 46%,#0a0a1080 68%,#0a0a1040 100%)}
+.g-main{position:relative;padding:26px 28px 20px}
+.g-top{display:flex;align-items:center;gap:14px}
+.g-kicker{color:#fb923c;font-weight:950;letter-spacing:.06em;font-size:clamp(13px,1.5vw,19px);text-transform:uppercase}
+.g-fast{margin-left:auto;background:#0d0d14;border:1.5px solid #f5b942;color:#f5b942;border-radius:10px;padding:8px 14px;font-weight:950;font-size:13px;white-space:nowrap}
+.g-main h2{margin:14px 0 8px;font-size:clamp(28px,3.6vw,50px);line-height:1.08;max-width:640px;text-wrap:balance}
+.g-sub{margin:0 0 20px;color:#dfe5f8;font-weight:700;max-width:620px}
+.g-packs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-width:1180px}
+.g-pack{position:relative;display:flex;align-items:center;gap:12px;background:#101018f2;border:1.5px solid #f5b94244;border-radius:14px;padding:12px 12px 12px 16px;cursor:pointer;color:#fff;text-align:left}
+.g-pack:hover{border-color:#f5b942aa}
+.g-pack:disabled{opacity:.55;cursor:not-allowed}
+.g-pack .rec-tag{position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:#f5b942;color:#191204;font-size:10.5px;font-weight:950;letter-spacing:.08em;padding:3px 12px;border-radius:99px}
+.g-pack.rec{border-color:#f5b942;background:linear-gradient(180deg,#f5b94226,#151310f5);box-shadow:0 0 0 1px #f5b94255}
+.g-pack-ico{font-size:30px;line-height:1;flex:none}
+.g-pack-txt{font-weight:800;font-size:15px;line-height:1.3}
+.g-pack-txt b{color:#fff;white-space:nowrap}
+.g-pack.rec .g-pack-txt b{color:#f5b942}
+.g-pack-btn{margin-left:auto;background:#dc2626;color:#fff;font-weight:950;letter-spacing:.04em;border-radius:10px;padding:12px 16px;font-size:14px;white-space:nowrap;flex:none}
+.g-pack-btn.gold{background:#f5b942;color:#191204}
+.g-note{margin:16px 0 2px;color:#98a3c7;font-weight:700;font-size:13px}
+@media(max-width:900px){.coin-chips{grid-template-columns:repeat(4,1fr)}.g-packs{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){
+ .coins-g{padding:18px 12px 26px}
+ .coins-g-pill{display:none}
+ .coin-chips{display:flex;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+ .coin-chip{flex:0 0 auto;scroll-snap-align:start}
+ .g-art img{width:100%;height:250px;object-position:center 25%}
+ .g-veil{background:linear-gradient(180deg,#0a0a1066 0,#0a0a10 250px)}
+ .g-main{padding:18px 16px 16px}
+ .g-top{flex-wrap:wrap}
+ .g-fast{margin-left:0;order:-1}
+ .g-main h2{margin-top:120px}
+ .g-packs{grid-template-columns:1fr}
+ .g-pack-txt{font-size:14.5px}
+}

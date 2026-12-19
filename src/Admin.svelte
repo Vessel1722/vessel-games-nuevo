@@ -51,16 +51,20 @@ const editors={
  xbox:{label:'Xbox One / Series código',table:'vg_xbox_games',select:'slug,title,image,price,precio_lista,platform,status',search:'title',fields:['title','image','price','precio_lista','platform','status'],key:'slug'},
  cuentas:{label:'Xbox Cuentas',table:'vg_xbox_tr',select:'slug,title,image,venta_mxn,platform,status',search:'title',fields:['title','image','venta_mxn','platform','status'],key:'slug'},
  actas:{label:'Actas Gob',table:'vg_actas_precios',select:'tramite,precio',search:'tramite',fields:['tramite','precio'],key:'tramite'},
- inicio:{label:'Inicio',table:'vg_inicio_contenido',select:'id,tipo,titulo,subtitulo,imagen,enlace,precio,precio_mx,orden,activo,badge,boton',search:'titulo',fields:['tipo','titulo','subtitulo','imagen','enlace','precio','precio_mx','orden','badge','boton'],active:'activo'},
+ inicio:{label:'Inicio · cinta (ticker)',table:'vg_inicio_contenido',select:'id,tipo,titulo,orden,activo',search:'titulo',fields:['titulo','orden'],active:'activo',where:['tipo','cinta']},
  pagos:{label:'Métodos de pago',table:'vg_datos_pago',select:'clave,etiqueta,banco,numero,titular,nota,activo,orden',search:'etiqueta',fields:['clave','etiqueta','banco','numero','titular','nota','orden'],key:'clave',active:'activo'},
  gamepass:{label:'Game Pass',table:'vg_gamepass_precios',select:'*',search:'tipo',fields:['tipo','precio_venta','xbox_precio','estado'],key:'tipo'},
- temporadas:{label:'COINS temporadas',table:'vg_coins_temporadas',select:'*',search:'juego',fields:['juego','etiqueta','imagen','inicio','fin'],active:'activo'}
+ temporadas:{label:'COINS temporadas',table:'vg_coins_temporadas',select:'*',search:'juego',fields:['juego','etiqueta','imagen','inicio','fin'],active:'activo',hint:'La imagen es el arte del banner de COINS (diseño G): al guardar, la sección lee la temporada vigente de esta misma tabla. Juegos sin fila vigente (hoy mlbb y fc) usan su imagen de servicio.'}
 };
 async function loadSection(){
  busy=true;err='';rows=[];const e=editors[section];
  try{const c=await sb();let query=c.from(e.table).select(e.select).limit(80);
+  if(e.where)query=query.eq(e.where[0],e.where[1]);
   if(editQ)query=query.ilike(e.search,'%'+editQ+'%');
   const {data,error}=await query;if(error)throw error;rows=(data||[]).map(r=>({...r,_orig:JSON.stringify(r)}));
+  /* Game Pass: si RLS regresa 0 filas sin error, igual se cae al
+     respaldo de solo lectura de la API en vez de fingir editor vacío. */
+  if(section==='gamepass'&&!rows.length)throw new Error('vg_gamepass_precios no devolvió filas con esta sesión.');
  }catch(ex){
   if(section==='gamepass'){try{const d=await fetch('/api/gamepass-precios').then(r=>r.json());rows=(d.productos||[]).map(r=>({...r,_readonly:true}));err='Game Pass se lee de la misma fuente del panel; para editarlo aquí falta permiso de escritura en vg_gamepass_precios.'}catch{err=ex.message}}
   else err=ex.message;
@@ -75,7 +79,10 @@ async function saveRow(r){
   if(e.key)res=await c.from(e.table).update(payload).eq(e.key,JSON.parse(r._orig)[e.key]).select();
   else res=await c.from(e.table).update(payload).eq('id',r.id).select();
   if(res.error)throw res.error;
-  if(section==='productos'){try{await c.from('products_admin').upsert({product_id:String(r.id),title:r.title,category:r.category,image:r.image,badge:r.badge,stock:r.stock,options:r.options||[]},{onConflict:'product_id'})}catch{}}
+  /* PostgREST no marca error cuando RLS filtra la fila: regresa 0 filas
+     y antes el panel decía «Guardado» sin haber guardado nada. */
+  if(!res.data?.length)throw new Error('Supabase no actualizó ninguna fila (permiso RLS o registro no encontrado). No se guardó nada; revisa el permiso de escritura de '+e.table+'.');
+  if(section==='productos'){const m=await c.from('products_admin').upsert({product_id:String(r.id),title:r.title,category:r.category,image:r.image,badge:r.badge,stock:r.stock,options:r.options||[]},{onConflict:'product_id'});if(m.error)throw new Error('Se guardó en products pero falló el espejo products_admin: '+m.error.message)}
   ok='Guardado en la misma fuente que lee la tienda.';await loadSection();
  }catch(ex){err=ex.message}
  busy=false;
@@ -140,6 +147,7 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  <h3>Secciones</h3><p class="desc">Edita la misma fuente que lee la tienda. Guarda fila por fila.</p>
  <div class="tools"><select bind:value={section} onchange={loadSection}>{#each Object.entries(editors) as [id,e]}<option value={id}>{e.label}</option>{/each}</select>
  <input bind:value={editQ} placeholder="Buscar para editar" onkeydown={e=>e.key==='Enter'&&loadSection()}><button class="viewbtn" onclick={loadSection}>Buscar</button></div>
+ {#if editors[section].hint}<p class="desc">{editors[section].hint}</p>{/if}
  {#each rows as r}<article class="editor-row" class:noimg={!r.image&&!r.imagen}>
   {#if r.image||r.imagen}<img src={img(r.image||r.imagen,160)} alt="">{/if}
   <div class="editor-fields">{#each editors[section].fields as f}<label class="field">{f}<input bind:value={r[f]} disabled={r._readonly}></label>{/each}

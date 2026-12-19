@@ -19,8 +19,10 @@ async function revalidate(){
  for(const x of items){
   try{
    if(x.id.startsWith('cod-')){const slug=x.id.slice(4);const [r]=await supa('vg_xbox_games',`select=price,status&slug=eq.${encodeURIComponent(slug)}&limit=1`);if(!r||r.status!=='active')throw new Error(x.title+' ya no está disponible.');if(+r.price!==+x.price)throw new Error('El precio de '+x.title+' cambió a '+money(r.price)+'. Vuelve a agregarlo para pagar el precio vigente.')}
-   if(x.id.startsWith('cta-')){const [r]=await supa('vg_xbox_tr',`select=venta_mxn,status&slug=eq.${encodeURIComponent(x.slug||x.id.slice(4))}&limit=1`);if(r&&+r.venta_mxn!==+x.price&&x.from!==true)throw new Error('El precio de '+x.title+' cambió a '+money(r.venta_mxn)+'.')}
-  }catch(e){if(/precio|disponible/.test(e.message))throw e}
+   if(x.id.startsWith('cta-')){const [r]=await supa('vg_xbox_tr',`select=venta_mxn,status&slug=eq.${encodeURIComponent(x.slug||x.id.slice(4))}&limit=1`);if(!r||r.status!=='active')throw new Error(x.title+' ya no está disponible.');if(+r.venta_mxn!==+x.price&&x.from!==true)throw new Error('El precio de '+x.title+' cambió a '+money(r.venta_mxn)+'.')}
+  }catch(e){/* Falla cerrada: si no se pudo revalidar (red, fuente caída),
+     no se cobra a ciegas; antes el catch tragaba el error y seguía. */
+   throw new Error(e?.message&&/precio|disponible/.test(e.message)?e.message:'No se pudo revalidar el precio de '+x.title+'. Revisa tu conexión e intenta de nuevo.')}
  }
 }
 async function submit(){
@@ -37,6 +39,10 @@ async function submit(){
   const args={p_customer_name:name.trim(),p_customer_phone:cleanPhone(phone),p_customer_email:user.email||'',p_items:orderItems,p_total:total,p_delivery_data:deliveryData,p_proof_data_url:proofUrl,p_proof_file_name:proof.name||'comprobante.jpg',p_proof_mime:proof.type||'image/jpeg',p_source:'vessel-games-nuevo'};
   let created;
   try{created=await rpc('vg_create_order_v10fixed',args)}catch(e){
+   /* El respaldo por inserción directa solo aplica si la función no
+      existe; si el RPC rechazó el pedido (validación/permiso), ya no
+      se salta esa validación insertando por la tabla. */
+   if(!/could not find|PGRST202|404/i.test(e?.message||''))throw e;
    const c=await sb();const payload={status:'pendiente',source:'vessel-games-nuevo',total,currency:'MXN',items:orderItems,customer_name:name.trim(),customer_phone:cleanPhone(phone),client_name:name.trim(),client_phone:cleanPhone(phone),customer_email:user.email||'',delivery_data:deliveryData,product_title:orderItems[0].title,product_option:orderItems[0].option,proof_data_url:proofUrl,proof_file_name:proof.name,proof_mime:proof.type,unread_admin:true,unread_client:false};
    const {data,error}=await c.from('orders').insert(payload).select().single();if(error)throw error;created=data;
   }
