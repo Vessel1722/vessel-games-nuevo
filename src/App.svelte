@@ -93,8 +93,25 @@ let modalTitle=$derived(detail?(selOpt?detail.title+' — '+selOpt.name:detail.t
 let modalDesc=$derived(detail?String(selOpt?.description||detail.desc||'').replace(/\s*·\s*/g,' · '):'');
 let modalRefill=$derived(selOpt?.refill||detail?.refill||'');
 let modalPrice=$derived(selOpt?.price??detail?.price??0);
+/* Diseño B: precio de lista tachado junto al precio final de la
+   izquierda (old_price de la variante elegida o list del producto). */
+let modalList=$derived(detail?.options?.length?((selOpt?.old_price??0)>(selOpt?.price??0)?selOpt.old_price:null):((detail?.list??0)>(detail?.price??0)?detail.list:null));
+let varLabel=$derived(detail?.categoryLabel==='Redes'?'Elige la cantidad':'Elige tu opción');
 function open(x){detail=x;selOpt=(x.options||[]).find(o=>o.price===x.price)||x.options?.[0]||null}
 let toastT;function confirmAdd(item){addCart(item);detail=null;toast='✓ Agregado al carrito: '+item.title;clearTimeout(toastT);toastT=setTimeout(()=>toast='',3200)}
+/* Diseño B: el botón fijo de la izquierda (y la barra móvil) agrega la
+   variante ELEGIDA; el + de cada tarjeta de variante agrega ESA
+   variante directo, con el mismo armado de item que ya usaba el modal. */
+function addSelected(){
+ if(!detail||detail.soldout)return;
+ if(detail.options?.length){if(!selOpt)return;confirmAdd({...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+selOpt.name,price:selOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill})}
+ else confirmAdd(detail);
+}
+function addOption(o){
+ if(!detail||detail.soldout)return;
+ selOpt=o;
+ confirmAdd({...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+o.name,price:o.price,title:detail.title+' — '+o.name,desc:String(o.description||detail.desc||'').replace(/\s*·\s*/g,' · '),refill:o.refill||detail.refill||''});
+}
 let q=$state(''),res=$state(null),t;
 function buscar(){clearTimeout(t);if(q.trim().length<2){res=null;return}
  t=setTimeout(async()=>{const s=encodeURIComponent(q.trim());
@@ -188,23 +205,32 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#each favs as f}<div class="row fav-row">{#if f.image}<img src={img(f.image,120)} alt="">{/if}<span>{f.title}<br>{#if f.price}<b>{money(f.price)}</b>{/if}</span><span><button onclick={()=>{showFavs=false;open(f)}}>Ver</button><button onclick={()=>toggleFav(f)}>Quitar</button></span></div>
 {:else}<p class="desc">Todavía no tienes favoritos. Toca el corazón de una tarjeta para guardarla aquí y en tu cuenta.</p>{/each}
 <button class="add buy" onclick={()=>showFavs=false}>Seguir viendo</button></aside></div>{/if}
-{#if detail}<div class="overlay" role="dialog"><div class="modal" class:modal-redes={detail.categoryLabel==='Redes'}><button class="x" onclick={()=>detail=null}>×</button>
-{#if detail.image}<div class="mimg-wrap" class:service-img={detail.watermark} class:game-img={!detail.watermark}><img class="mimg" class:contain={detail.fit==='contain'||detail.watermark} src={img(detail.image,640)} alt={modalTitle}></div>{:else}<div class="mimg noimg">VESSEL<br>GAMES</div>{/if}
-<div class="mbody"><small>{detail.tag||''}</small><h2>{modalTitle}</h2>
+{#if detail}<div class="overlay" role="dialog" aria-label={modalTitle}><div class="pmodal" class:modal-redes={detail.categoryLabel==='Redes'}><button class="x" onclick={()=>detail=null} aria-label="Cerrar">×</button>
+<aside class="pm-left">
+{#if detail.image}<div class="pm-img" class:service={detail.watermark} class:game={!detail.watermark}><img src={img(detail.image,640)} alt={modalTitle}></div>{:else}<div class="pm-img noimg">VESSEL<br>GAMES</div>{/if}
+<div class="pm-pricebox"><span class="pm-pk">Precio final</span><span class="pm-price">{money(modalPrice)}</span>{#if modalList}<s class="pm-list">{money(modalList)}</s>{/if}</div>
+<button class="add buy pm-add" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>
+{#if detail.soldout}<p class="note">Sin existencia por el momento.</p>{/if}
+<p class="pm-pay"><b>Pago seguro</b> · BBVA · Spin by OXXO · Binance Pay<br>Precio final en MXN, sin cargos escondidos.</p>
+</aside>
+<div class="pm-right"><small>{detail.tag||''}</small><h2>{modalTitle}</h2>
 {#if modalDesc}<p class="desc">{modalDesc}</p>{/if}
 <div class="modal-meta">
  <span><b>Entrega</b>{detail.delivery||(detail.cuenta?'Se entrega en cuenta nueva':detail.options?.length?'Elige tu opción':'Entrega digital')}</span>
  <span><b>Región</b>{detail.region||detail.edition||'México / global según producto'}</span>
  {#if modalRefill}<span><b>Refill</b>{modalRefill}</span>{/if}
- <span><b>Precio final</b>{money(modalPrice)}</span>
 </div>
-{#if detail.soldout}<p class="note">Sin existencia por el momento.</p>{/if}
-{#if detail.options?.length}{#each detail.options as o}<button class="opt" class:on={selOpt===o} onclick={()=>selOpt=o}>{o.name}{#if o.refill} · {o.refill}{/if} · <b>{money(o.price)}</b></button>{/each}
-<button class="add buy" disabled={detail.soldout||!selOpt} onclick={()=>confirmAdd({...detail,slug:detail.slug||detail.id.replace(/^(cod|cta)-/,''),id:detail.id+'-'+selOpt.name,price:selOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill})}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>
-{:else}<p class="price"><span class="amt">{money(detail.price)}</span>{#if detail.list&&detail.list>detail.price}<s>{money(detail.list)}</s>{/if}</p>
-<button class="add buy" disabled={detail.soldout} onclick={()=>confirmAdd(detail)}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>{/if}
+{#if detail.options?.length}<p class="pm-vlabel">{varLabel}</p>
+<div class="pm-vars">{#each detail.options as o}<div class="pm-var" class:on={selOpt===o} role="button" tabindex="0" aria-pressed={selOpt===o} onclick={()=>selOpt=o} onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selOpt=o}}}>
+ <span class="pm-var-txt"><span class="pm-var-name">{o.name}</span>{#if o.refill}<span class="pm-var-sub">{o.refill}</span>{/if}</span>
+ <span class="pm-var-price">{money(o.price)}</span>
+ <span class="pm-plus" role="button" aria-label="Agregar {o.name} al carrito" onclick={e=>{e.stopPropagation();addOption(o)}}>{selOpt===o?'✓':'+'}</span>
+</div>{/each}</div>{/if}
 {#if detail.cuenta}<p class="note">Compra mínima $200 MXN en juegos en cuenta nueva. Se entrega en cuenta nueva, solo para ti.</p>{/if}
-</div></div></div>{/if}
+<div class="pm-trust"><span><b>✓</b> Compra protegida</span><span><b>✓</b> Precio final en MXN</span><span><b>✓</b> Soporte por chat</span></div>
+</div>
+<div class="pm-bar"><div class="pm-bar-price"><span>Precio final</span><b>{money(modalPrice)}</b></div><button class="add buy" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button></div>
+</div></div>{/if}
 {#if toast}<button class="toast" onclick={()=>{toast='';showCart=true}}>{toast} · Ver carrito</button>{/if}
 {#if showCart}<div class="overlay" style="place-items:stretch"><aside class="drawer"><button class="x" onclick={()=>showCart=false}>×</button><h2>Tu carrito</h2>
 {#each items as x}<div class="row"><span>{x.title}<br><b>{money(x.price)}</b></span><button onclick={()=>removeCart(x.id)}>Quitar</button></div>{:else}<p>Tu carrito está vacío.</p>{/each}

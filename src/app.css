@@ -742,3 +742,119 @@ footer .logo .logo-mark{width:82px;height:66px}
  .editor-row .editor-save .add{min-width:0;flex:1}
  .editor-row .editor-save .danger-btn{flex:1}
 }
+
+/* ===== Modal de producto · Diseño B «tipo Kinguin» (elegido por Miguel,
+   2026-12-20; mockup en modal-disenos/modal-b.png) =====
+   Columna izquierda FIJA: imagen completa (16:10 servicios con cover
+   exacto, 1:1 contain en juegos), precio final grande que sigue a la
+   variante elegida, botón de compra siempre visible y nota de pago.
+   La derecha scrollea sola: título, datos y variantes como tarjetas
+   horizontales con precio y botón + propio (la elegida va en menta).
+   Se acabó el hueco oscuro que quedaba bajo la imagen en el diseño
+   anterior (la imagen ya no estira una columna 1fr a todo el alto). */
+.pmodal{background:#0c0f1d;border:1px solid var(--line);border-radius:18px;width:min(1060px,96vw);max-height:92vh;position:relative;display:flex;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.7)}
+.pm-left{width:330px;flex:none;background:#0a0d19;border-right:1px solid var(--line);padding:22px;display:flex;flex-direction:column;gap:15px;overflow-y:auto;overscroll-behavior:contain}
+.pm-img{border-radius:14px;overflow:hidden;flex:none;background:radial-gradient(circle at 50% 35%,#23263f,#0d0f18 74%)}
+.pm-img img{width:100%;height:100%;display:block}
+.pm-img.service{aspect-ratio:16/10}
+.pm-img.service img{object-fit:cover;object-position:center}
+.pm-img.game{aspect-ratio:1/1}
+.pm-img.game img{object-fit:contain;object-position:center;padding:10px}
+.pm-img.noimg{aspect-ratio:16/10;display:grid;place-items:center;text-align:center;font-weight:950;letter-spacing:.12em;color:var(--mut)}
+.pm-pricebox{display:flex;flex-direction:column;gap:2px}
+.pm-pk{color:var(--mint);font-size:11px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase}
+.pm-price{font-size:36px;font-weight:900;line-height:1.05}
+.pm-list{color:var(--mut);font-size:16px;font-weight:700}
+.pm-add{font-size:16px;padding:15px 16px}
+.pm-pay{border:1px solid var(--line);background:#11162a;border-radius:12px;padding:12px 14px;font-size:12.5px;color:var(--mut);line-height:1.55;margin:0}
+.pm-pay b{color:#dfe3ff}
+.pm-right{flex:1;min-width:0;padding:26px 28px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.pm-right>small{color:#c084fc;font-weight:950;text-transform:uppercase;letter-spacing:.06em}
+.pm-right h2{margin:0;font-size:27px;line-height:1.18;padding-right:44px}
+.pm-right .desc{color:var(--mut);line-height:1.55;margin:0}
+.pmodal .modal-meta{margin:2px 0}
+.pm-vlabel{font-size:12px;font-weight:800;letter-spacing:1.8px;color:var(--mut);text-transform:uppercase;margin:4px 0 0}
+.pm-vars{display:flex;flex-direction:column;gap:10px}
+.pm-var{display:flex;align-items:center;gap:14px;background:var(--panel2);border:1.5px solid var(--line);border-radius:13px;padding:14px 16px;cursor:pointer}
+.pm-var:hover{border-color:#3a4166}
+.pm-var:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.pm-var.on{background:#0b2f2b;border-color:var(--mint)}
+.pm-var-txt{display:flex;flex-direction:column;min-width:0}
+.pm-var-name{font-size:16px;font-weight:700;line-height:1.3}
+.pm-var-sub{color:var(--mut);font-size:13px;margin-top:2px}
+.pm-var-price{margin-left:auto;color:var(--mint);font-size:17px;font-weight:800;white-space:nowrap}
+.pm-plus{width:42px;height:42px;flex:none;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#8b5cf6);color:#fff;font-size:22px;font-weight:800;display:grid;place-items:center;box-shadow:0 6px 16px rgba(124,58,237,.4);cursor:pointer}
+.pm-var.on .pm-plus{background:var(--mint);color:#06302a;font-size:19px;box-shadow:none}
+.pm-trust{margin-top:auto;border-top:1px solid var(--line);padding-top:13px;color:var(--mut);font-size:13px;display:flex;gap:18px;flex-wrap:wrap}
+.pm-trust b{color:var(--mint);font-weight:800}
+.pm-bar{display:none}
+@media(max-width:760px){
+ .pmodal{flex-direction:column;max-height:94vh}
+ .pm-left{width:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px;overflow:visible}
+ .pm-img{width:126px}
+ .pm-pricebox{flex:1;min-width:118px}
+ .pm-price{font-size:27px}
+ .pm-left .pm-add,.pm-left .pm-pay{display:none}
+ .pm-right{padding:18px;flex:1;min-height:0}
+ .pm-right h2{font-size:22px;padding-right:40px}
+ .pm-bar{display:flex;align-items:center;gap:12px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#0a0d19;flex:none}
+ .pm-bar-price{display:flex;flex-direction:column;gap:1px}
+ .pm-bar-price span{color:var(--mut);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+ .pm-bar-price b{font-size:19px;white-space:nowrap}
+ .pm-bar .add{flex:1;width:auto}
+}
+
+/* ===== Panel Secciones v11 (2026-12-20): selector visible de
+   secciones y formularios proporcionados. Antes las etiquetas eran
+   el nombre crudo de la columna en inglés con la tipografía gorda
+   global (.field font-weight:800, inputs font:inherit de 16px con
+   padding 12px) y todo se veía desproporcionado. Aquí todo es
+   explícito: etiquetas 11px en español, inputs de 14px. Solo aplica
+   dentro de .sec-edit; Bandeja y el resto del panel no se tocan. */
+.sec-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:9px;margin:0 0 16px}
+.sec-picker button{display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;background:var(--panel);color:#fff;border:1px solid var(--line);border-radius:13px;padding:11px 13px;cursor:pointer}
+.sec-picker button b{font-size:14.5px;font-weight:850;line-height:1.25}
+.sec-picker button small{color:var(--mut);font-size:12px;line-height:1.35;font-weight:600}
+.sec-picker button:hover{border-color:var(--pur)}
+.sec-picker button.on{border-color:var(--pur);background:#1d1836;box-shadow:0 0 0 1px var(--pur)}
+.sec-tools{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.sec-tools input{flex:1;min-width:200px;background:#10121c;color:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px}
+.sec-count{color:var(--mut);font-size:12.5px;font-weight:750;white-space:nowrap}
+.sec-hint{color:var(--mut);font-size:13px;line-height:1.5;margin:0 0 12px;background:#10121c;border:1px dashed var(--line);border-radius:11px;padding:10px 13px}
+.sec-info{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:18px}
+.sec-info h4{margin:0 0 8px;font-size:16px}
+.sec-info p{color:var(--mut);line-height:1.55;margin:0;font-size:14px}
+.sec-card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px 15px;margin:11px 0}
+.sec-card-head{display:flex;gap:12px;align-items:center;margin-bottom:11px}
+.sec-card-head>img{width:88px;height:55px;object-fit:contain;background:#0b0d16;border-radius:9px;padding:3px;flex:none}
+.sec-card-title{min-width:0;flex:1}
+.sec-card-title b{display:block;font-size:15.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+.sec-card-title small{display:block;color:var(--mut);font-size:12px;margin-top:2px;font-weight:650}
+.sec-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:10px 12px}
+.sec-field{display:block;margin:0}
+.sec-field.wide{grid-column:1/-1}
+.sec-field>span{display:block;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin-bottom:5px}
+.sec-field input,.sec-field select,.sec-field textarea{width:100%;background:#10121c;color:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:14px;font-family:inherit;font-weight:600}
+.sec-field textarea{resize:vertical;line-height:1.45}
+.sec-field input:disabled,.sec-field select:disabled,.sec-field textarea:disabled{opacity:.55}
+.sec-check{display:inline-flex;gap:8px;align-items:center;font-weight:800;font-size:13.5px;margin-top:11px;cursor:pointer}
+.sec-check input{width:17px;height:17px;accent-color:var(--pur)}
+.sec-check-head{margin-top:0;flex:none}
+.sec-opts{margin-top:13px;border-top:1px solid var(--line);padding-top:11px}
+.sec-opts-title{display:block;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
+.sec-opts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px}
+.sec-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 8px 7px 11px}
+.sec-opt-name{font-size:13px;font-weight:700;line-height:1.3;min-width:0}
+.sec-opt-price{display:flex;align-items:center;gap:5px;color:var(--mut);font-size:12px;font-weight:800;flex:none}
+.sec-opt-price input{width:86px;background:#10121c;color:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:13.5px;font-weight:750;text-align:right;font-family:inherit}
+.sec-save{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:13px}
+.sec-save .add{width:auto;min-width:170px;padding:10px 22px}
+@media(max-width:560px){
+ .sec-picker{grid-template-columns:1fr 1fr}
+ .sec-picker button small{display:none}
+ .sec-fields{grid-template-columns:1fr}
+ .sec-opts-grid{grid-template-columns:1fr}
+ .sec-tools input{min-width:0;flex:1 1 100%}
+ .sec-save .add{flex:1;min-width:0}
+ .sec-card-head>img{width:70px;height:44px}
+}

@@ -5,7 +5,7 @@ import Chat from './Chat.svelte';
 import AnalyticsMap from './AnalyticsMap.svelte';
 let {user,profile,onclose}=$props();
 let tab=$state('mando'),orders=$state([]),messages=$state([]),busy=$state(true),err=$state(''),ok=$state(''),filter=$state('todos'),q=$state(''),selected=$state(null),proof=$state(''),deliverText=$state(''),deliveryMethod=$state('manual');
-let section=$state('productos'),rows=$state([]),editQ=$state(''),analytics=$state([]);
+let section=$state('inicio'),rows=$state([]),editQ=$state(''),analytics=$state([]);
 const when=v=>v?new Date(v).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):'';
 const today=v=>v&&new Date(v).toDateString()===new Date().toDateString();
 /* Historial de cambios del panel (v10): registra guardados y borrados en
@@ -86,22 +86,48 @@ async function deliver(){
  }
  busy=false;
 }
+/* ===== Secciones v11 (2026-12-20) =====
+   Antes los editores vivían en un <select> poco visible y «productos»
+   era UN editor genérico que mezclaba las 4 categorías de products en
+   80 filas sin orden, con las etiquetas = nombre crudo de la columna
+   en inglés (title, category, sort_order…) y campos gigantes. Miguel
+   no encontraba sus editores de Xbox Cuentas / códigos «ni ninguna
+   sección». Ahora: selector visible de botones con nombre y
+   descripción en español, un editor por sección real de la tienda,
+   cada uno contra la MISMA tabla que su sección lee, etiquetas en
+   español y campos de tamaño normal (CSS .sec-* en app.css).
+   Fortnite NO tiene editor: su tienda se alimenta sola de la API
+   pública diaria (fortnite-api.com) y no vive en la base; la pestaña
+   lo explica en vez de inventar una fuente. */
+const F=(k,label,type='text',extra={})=>({k,label,type,...extra});
+const ESTADO_SEL={type:'select',options:[['active','Activo'],['inactive','Inactivo']]};
+const prodEditor=(label,cat,desc,hint)=>({label,desc,hint,table:'products',select:'id,title,category,image,options,badge,description,stock,active,sort_order',search:'title',where:['category',cat],orderBy:'sort_order',active:'active',optionsEditor:true,sub:r=>'products · '+r.category+' · fila #'+r.id,fields:[F('title','Título'),F('image','Imagen (URL)'),F('badge','Etiqueta'),F('stock','Existencia'),F('sort_order','Orden','number')]});
 const editors={
- productos:{label:'Streaming / Software / Redes / COINS',table:'products',select:'id,title,category,image,options,badge,description,stock,active,sort_order',search:'title',fields:['title','category','image','badge','stock','sort_order'],active:'active'},
- xbox:{label:'Xbox One / Series código',table:'vg_xbox_games',select:'slug,title,image,price,precio_lista,platform,status',search:'title',fields:['title','image','price','precio_lista','platform','status'],key:'slug'},
- cuentas:{label:'Xbox Cuentas',table:'vg_xbox_tr',select:'slug,title,image,venta_mxn,platform,status',search:'title',fields:['title','image','venta_mxn','platform','status'],key:'slug'},
- actas:{label:'Actas Gob',table:'vg_actas_precios',select:'tramite,precio',search:'tramite',fields:['tramite','precio'],key:'tramite'},
- inicio:{label:'Inicio · cinta (ticker)',table:'vg_inicio_contenido',select:'id,tipo,titulo,orden,activo',search:'titulo',fields:['titulo','orden'],active:'activo',where:['tipo','cinta']},
- pagos:{label:'Métodos de pago',table:'vg_datos_pago',select:'clave,etiqueta,banco,numero,titular,nota,activo,orden',search:'etiqueta',fields:['clave','etiqueta','banco','numero','titular','nota','orden'],key:'clave',active:'activo'},
- gamepass:{label:'Game Pass',table:'vg_gamepass_precios',select:'*',search:'tipo',fields:['tipo','precio_venta','xbox_precio','estado'],key:'tipo'},
- temporadas:{label:'COINS temporadas',table:'vg_coins_temporadas',select:'*',search:'juego',fields:['juego','temporada','etiqueta','imagen','inicio','fin'],active:'activo',hint:'La imagen es el arte del banner de COINS (diseño G): al guardar, la sección lee la temporada vigente de esta misma tabla. Un juego sin fila vigente usa su imagen de servicio.'}
+ inicio:{label:'Inicio · Cinta',desc:'Los textos que corren en la cinta del Inicio.',table:'vg_inicio_contenido',select:'id,tipo,titulo,orden,activo',search:'titulo',where:['tipo','cinta'],orderBy:'orden',active:'activo',activeLabel:'Visible',sub:r=>'Posición '+(r.orden??''),fields:[F('titulo','Texto de la cinta','text',{wide:1}),F('orden','Orden','number')]},
+ xbox:{label:'Xbox · Códigos',desc:'Juegos en código One / Series que vende la sección Xbox.',table:'vg_xbox_games',select:'slug,title,image,price,precio_lista,platform,status,generos,orden',search:'title',key:'slug',orderBy:'orden',sub:r=>(r.platform||'')+' · '+(r.slug||''),fields:[F('title','Título'),F('image','Imagen (URL)'),F('price','Precio (MXN)','number'),F('precio_lista','Precio de lista (MXN)','number'),F('platform','Plataforma'),F('status','Estado','select',{options:ESTADO_SEL.options}),F('generos','Géneros'),F('orden','Orden','number')]},
+ cuentas:{label:'Xbox Cuentas',desc:'Juegos en cuenta nueva (México vs Turquía).',table:'vg_xbox_tr',select:'slug,title,image,venta_mxn,platform,status',search:'title',key:'slug',sub:r=>(r.platform||'')+' · '+(r.slug||''),fields:[F('title','Título'),F('image','Imagen (URL)'),F('venta_mxn','Precio de venta (MXN)','number'),F('platform','Plataforma'),F('status','Estado','select',{options:ESTADO_SEL.options})]},
+ streaming:prodEditor('Streaming','streaming','Series, películas y música (products, categoría streaming).'),
+ software:prodEditor('Software','software','Programas y suscripciones (products, categoría software).'),
+ redes:prodEditor('Redes sociales','redes','Seguidores, likes y vistas (products, categoría redes).','La descripción interna del proveedor NO se edita aquí: la tienda nunca la muestra al cliente. Solo se editan título, imagen, etiqueta, existencia, orden y precios de variantes.'),
+ coins:prodEditor('COINS · Paquetes','gaming','Paquetes de diamantes y monedas (products, categoría gaming).','Ojo: Mobile Legends y FC Points tienen paquetes de respaldo escritos en el código de la tienda; ese respaldo SOLO se usa si aquí no existe una fila con ese título. Si la fila existe aquí, manda esta.'),
+ temporadas:{label:'COINS · Temporadas',desc:'El banner y la temporada vigente de cada moneda.',table:'vg_coins_temporadas',select:'*',search:'juego',active:'activo',sub:r=>(r.juego||'')+(r.etiqueta?' · '+r.etiqueta:''),fields:[F('juego','Juego'),F('temporada','Temporada'),F('etiqueta','Etiqueta'),F('imagen','Imagen del banner (URL)'),F('inicio','Inicio','date'),F('fin','Fin','date')],hint:'La imagen es el arte del banner de COINS (diseño G): al guardar, la sección lee la temporada vigente de esta misma tabla. Un juego sin fila vigente usa su imagen de servicio.'},
+ actas:{label:'Actas Gob · Precios',desc:'Precio por trámite; esta tabla manda sobre la lista fija.',table:'vg_actas_precios',select:'tramite,precio',search:'tramite',key:'tramite',orderBy:'tramite',sub:()=>'',fields:[F('tramite','Trámite','text',{wide:1}),F('precio','Precio (MXN)','number')],hint:'La lista de 127 trámites es fija en la tienda; los precios guardados en esta tabla son los que el cliente ve y paga.'},
+ gamepass:{label:'Game Pass',desc:'Precios de Trial y Personal (en código).',table:'vg_gamepass_precios',select:'*',search:'tipo',key:'tipo',sub:r=>'Tipo: '+(r.tipo||''),fields:[F('tipo','Tipo'),F('precio_venta','Precio de venta (MXN)','number'),F('xbox_precio','Precio en Xbox (MXN)','number'),F('estado','Estado','select',{options:[['activo','Activo'],['inactivo','Inactivo']]})]},
+ pagos:{label:'Datos de pago',desc:'Cuentas que ve el cliente al pagar (BBVA, OXXO, Binance).',table:'vg_datos_pago',select:'clave,etiqueta,banco,numero,titular,nota,activo,orden',search:'etiqueta',key:'clave',active:'activo',orderBy:'orden',sub:r=>r.banco||'',fields:[F('clave','Clave'),F('etiqueta','Etiqueta visible'),F('banco','Banco'),F('numero','Número / CLABE / correo'),F('titular','Titular'),F('nota','Nota','textarea',{wide:1}),F('orden','Orden','number')]}
 };
+const cardTitle=r=>r.title||r.titulo||r.tramite||r.etiqueta||r.tipo||r.juego||'Fila';
+function pickSection(id){section=id;editQ='';loadSection()}
 async function loadSection(){
  busy=true;err='';rows=[];const e=editors[section];
  try{const c=await sb();let query=c.from(e.table).select(e.select).limit(80);
   if(e.where)query=query.eq(e.where[0],e.where[1]);
   if(editQ)query=query.ilike(e.search,'%'+editQ+'%');
-  const {data,error}=await query;if(error)throw error;rows=(data||[]).map(r=>({...r,_orig:JSON.stringify(r)}));
+  if(e.orderBy)query=query.order(e.orderBy,{ascending:true});
+  const {data,error}=await query;if(error)throw error;rows=(data||[]).map(r=>{const x={...r};
+   /* Los inputs type=date necesitan YYYY-MM-DD pelón: la base puede
+      traer la fecha con hora y el campo se vería vacío. */
+   for(const f of e.fields)if(f.type==='date'&&x[f.k])x[f.k]=String(x[f.k]).slice(0,10);
+   return {...x,_orig:JSON.stringify(x)}});
   /* Game Pass: si RLS regresa 0 filas sin error, igual se cae al
      respaldo de solo lectura de la API en vez de fingir editor vacío. */
   if(section==='gamepass'&&!rows.length)throw new Error('vg_gamepass_precios no devolvió filas con esta sesión.');
@@ -113,8 +139,9 @@ async function loadSection(){
 }
 async function saveRow(r){
  const e=editors[section];busy=true;err='';ok='';
- const payload={};for(const f of e.fields)payload[f]=r[f];if(e.active)payload[e.active]=!!r[e.active];
- if(section==='productos'&&r.options)payload.options=r.options;
+ const payload={};for(const f of e.fields){let v=r[f.k];if(f.type==='number')v=(v===''||v==null)?null:Number(v);payload[f.k]=v}
+ if(e.active)payload[e.active]=!!r[e.active];
+ if(e.optionsEditor&&r.options)payload.options=r.options;
  try{const c=await sb();let res;
   if(e.key)res=await c.from(e.table).update(payload).eq(e.key,JSON.parse(r._orig)[e.key]).select();
   else res=await c.from(e.table).update(payload).eq('id',r.id).select();
@@ -122,7 +149,7 @@ async function saveRow(r){
   /* PostgREST no marca error cuando RLS filtra la fila: regresa 0 filas
      y antes el panel decía «Guardado» sin haber guardado nada. */
   if(!res.data?.length)throw new Error('Supabase no actualizó ninguna fila (permiso RLS o registro no encontrado). No se guardó nada; revisa el permiso de escritura de '+e.table+'.');
-  if(section==='productos'){const m=await c.from('products_admin').upsert({product_id:String(r.id),title:r.title,category:r.category,image:r.image,badge:r.badge,stock:r.stock,options:r.options||[]},{onConflict:'product_id'});if(m.error)throw new Error('Se guardó en products pero falló el espejo products_admin: '+m.error.message)}
+  if(e.table==='products'){const m=await c.from('products_admin').upsert({product_id:String(r.id),title:r.title,category:r.category,image:r.image,badge:r.badge,stock:r.stock,options:r.options||[]},{onConflict:'product_id'});if(m.error)throw new Error('Se guardó en products pero falló el espejo products_admin: '+m.error.message)}
   ok='Guardado en la misma fuente que lee la tienda.';
   logAdmin('guardar',e.table,e.key?JSON.parse(r._orig)[e.key]:r.id);
   await loadSection();
@@ -236,33 +263,52 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  {:else}{#each visibleOrders as o}<button class="order-card" onclick={()=>openOrder(o)}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)} · {o.status} · entrega {methodLabel[methodOf(o)]}{#if o.unread_admin} · sin leer{/if}</small></span><b>{money(o.total)}</b></button>
  {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}{/if}
 {:else if tab==='secciones'}
- <h3>Secciones</h3><p class="desc">Edita la misma fuente que lee la tienda. Guarda fila por fila.</p>
- <div class="tools"><select bind:value={section} onchange={loadSection}>{#each Object.entries(editors) as [id,e]}<option value={id}>{e.label}</option>{/each}</select>
- <input bind:value={editQ} placeholder="Buscar para editar" onkeydown={e=>e.key==='Enter'&&loadSection()}><button class="viewbtn" onclick={loadSection}>Buscar</button></div>
- {#if editors[section].hint}<p class="desc">{editors[section].hint}</p>{/if}
- {#if section==='temporadas'}<article class="editor-row"><div class="editor-fields">
-  <h4>Agregar temporada</h4>
-  <label class="field">juego<select bind:value={newTemp.juego}>{#each coinGames as [id,name]}<option value={id}>{name} ({id})</option>{/each}</select></label>
-  <label class="field">temporada<input bind:value={newTemp.temporada} placeholder="Ej. Temporada 43 · Whimsical Tour"></label>
-  <label class="field">etiqueta<input bind:value={newTemp.etiqueta} placeholder="Ej. Temporada 1 · Nombre"></label>
-  <label class="field">inicio<input type="date" bind:value={newTemp.inicio}></label>
-  <label class="field">fin<input type="date" bind:value={newTemp.fin}></label>
-  <label class="field">imagen<input bind:value={newTemp.imagen} placeholder="URL del arte del banner"></label>
-  <label class="check"><input type="checkbox" bind:checked={newTemp.activo}> Activa</label>
-  <div class="editor-save"><button class="add" disabled={busy} onclick={addTemporada}>Agregar temporada</button></div>
- </div></article>{/if}
- {#each rows as r}<article class="editor-row" class:noimg={!r.image&&!r.imagen}>
-  {#if r.image||r.imagen}<img src={img(r.image||r.imagen,160)} alt="">{/if}
-  <div class="editor-fields">{#each editors[section].fields as f}<label class="field">{f}<input bind:value={r[f]} disabled={r._readonly}></label>{/each}
-  {#if editors[section].active}<label class="check"><input type="checkbox" bind:checked={r[editors[section].active]}> Activo</label>{/if}
-  {#if section==='productos'&&r.options?.length}<div class="option-editor">{#each r.options as o}<label class="field">{o.name}<input type="number" bind:value={o.price}></label>{/each}</div>{/if}
-  <!-- v4: Guardar DENTRO de la tarjeta, al final de sus campos; antes
-       iba en una tercera columna y al hacer scroll se montaba sobre
-       los campos de la tarjeta siguiente. -->
-  <div class="editor-save"><button class="add" disabled={busy||r._readonly} onclick={()=>saveRow(r)}>Guardar</button>
+ <div class="sec-edit">
+ <h3>Secciones</h3><p class="tab-sub">Elige la sección: cada editor guarda en la misma fuente que la tienda lee. Si un guardado no se aplica, verás el error aquí en vez de un «Guardado» falso.</p>
+ <div class="sec-picker">
+  {#each Object.entries(editors) as [id,e]}<button class:on={section===id} onclick={()=>pickSection(id)}><b>{e.label}</b><small>{e.desc}</small></button>{/each}
+  <button class:on={section==='fortnite'} onclick={()=>{section='fortnite'}}><b>Fortnite · Tienda diaria</b><small>Sin editor: se alimenta sola de la API diaria.</small></button>
+ </div>
+ {#if section==='fortnite'}
+  <article class="sec-info"><h4>Fortnite no se edita desde el panel</h4><p>La tienda de Fortnite se actualiza sola cada día desde la API pública de Fortnite (fortnite-api.com): los artículos y precios del día no viven en la base de datos de Vessel Games, así que no hay filas que editar aquí. No existe un editor posible sin inventar una fuente nueva; si un día se guarda una copia propia de la tienda, este espacio se convierte en su editor.</p></article>
+ {:else}
+ <div class="sec-tools"><input bind:value={editQ} placeholder="Buscar en {editors[section].label}…" onkeydown={e=>e.key==='Enter'&&loadSection()}><button class="viewbtn" onclick={loadSection}>Buscar</button><span class="sec-count">{rows.length} filas</span></div>
+ {#if editors[section].hint}<p class="sec-hint">{editors[section].hint}</p>{/if}
+ {#if section==='temporadas'}<article class="sec-card">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Agregar temporada</b><small>Se guarda en vg_coins_temporadas, la misma tabla que lee COINS.</small></div></header>
+  <div class="sec-fields">
+  <label class="sec-field"><span>Juego</span><select bind:value={newTemp.juego}>{#each coinGames as [id,name]}<option value={id}>{name} ({id})</option>{/each}</select></label>
+  <label class="sec-field"><span>Temporada</span><input bind:value={newTemp.temporada} placeholder="Ej. Temporada 43 · Whimsical Tour"></label>
+  <label class="sec-field"><span>Etiqueta</span><input bind:value={newTemp.etiqueta} placeholder="Ej. Temporada 1 · Nombre"></label>
+  <label class="sec-field"><span>Inicio</span><input type="date" bind:value={newTemp.inicio}></label>
+  <label class="sec-field"><span>Fin</span><input type="date" bind:value={newTemp.fin}></label>
+  <label class="sec-field"><span>Imagen del banner (URL)</span><input bind:value={newTemp.imagen} placeholder="URL del arte del banner"></label>
+  </div>
+  <label class="sec-check"><input type="checkbox" bind:checked={newTemp.activo}> Activa</label>
+  <div class="sec-save"><button class="add" disabled={busy} onclick={addTemporada}>Agregar temporada</button></div>
+ </article>{/if}
+ {#each rows as r}<article class="sec-card">
+  <header class="sec-card-head">
+   {#if r.image||r.imagen}<img src={img(r.image||r.imagen,160)} alt="">{/if}
+   <div class="sec-card-title"><b>{cardTitle(r)}</b>{#if editors[section].sub?.(r)}<small>{editors[section].sub(r)}</small>{/if}</div>
+   {#if editors[section].active}<label class="sec-check sec-check-head"><input type="checkbox" bind:checked={r[editors[section].active]} disabled={r._readonly}> {editors[section].activeLabel||'Activo'}</label>{/if}
+  </header>
+  <div class="sec-fields">{#each editors[section].fields as f}<label class="sec-field" class:wide={f.wide}><span>{f.label}</span>
+   {#if f.type==='select'}<select bind:value={r[f.k]} disabled={r._readonly}>{#if !(f.options||[]).some(([v])=>v===String(r[f.k]))}<option value={r[f.k]}>{r[f.k]}</option>{/if}{#each f.options||[] as [v,l]}<option value={v}>{l}</option>{/each}</select>
+   {:else if f.type==='textarea'}<textarea rows="2" bind:value={r[f.k]} disabled={r._readonly}></textarea>
+   {:else if f.type==='date'}<input type="date" bind:value={r[f.k]} disabled={r._readonly}>
+   {:else if f.type==='number'}<input type="number" bind:value={r[f.k]} disabled={r._readonly}>
+   {:else}<input bind:value={r[f.k]} disabled={r._readonly}>{/if}</label>{/each}
+  </div>
+  {#if editors[section].optionsEditor&&r.options?.length}<div class="sec-opts"><span class="sec-opts-title">Variantes y precios</span>
+   <div class="sec-opts-grid">{#each r.options as o}<div class="sec-opt"><span class="sec-opt-name">{o.name}</span><span class="sec-opt-price">$<input type="number" bind:value={o.price} disabled={r._readonly} aria-label="Precio de {o.name}"> MXN</span></div>{/each}</div></div>{/if}
+  <!-- Guardar DENTRO de la tarjeta, al final de sus campos (patrón v4). -->
+  <div class="sec-save"><button class="add" disabled={busy||r._readonly} onclick={()=>saveRow(r)}>Guardar</button>
   {#if section==='temporadas'}<button class="viewbtn danger-btn" disabled={busy||r._readonly} onclick={()=>deleteRow(r)}>Eliminar</button>{/if}</div>
-  </div></article>
+ </article>
  {:else}<p class="desc">{busy?'Cargando...':'Sin filas. Busca un producto para editarlo.'}</p>{/each}
+ {/if}
+ </div>
 {:else if tab==='mensajes'}
  <h3>Mensajes recientes</h3>
  {#each messages.slice(0,60) as m}<div class="row"><span><b>{m.sender_name||m.sender_role}</b> · {m.thread_type} {m.thread_ref}<br>{m.message}<br><small>{when(m.created_at)}</small></span>{#if m.sender_role==='client'&&!m.read_by_admin}<em class="unread">sin leer</em>{/if}</div>
