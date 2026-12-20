@@ -10,9 +10,9 @@
    module». Las imágenes/fuentes sí quedan cache-first (no cambian
    de nombre ni rompen navegación). Al activar, se borran TODAS las
    cachés de versiones anteriores. */
-const VERSION = 'vg-shell-v2';
+const VERSION = 'vg-shell-v3';
 const SHELL = [
- '/', '/index.html', '/manifest.webmanifest',
+ '/', '/index.html', '/offline.html', '/manifest.webmanifest',
  '/favicon.png', '/apple-touch-icon.png',
  '/icon-192.png', '/icon-512.png',
  '/logo-vessel.webp', '/vesselito.webp'
@@ -40,7 +40,8 @@ self.addEventListener('fetch', e => {
  if (url.origin !== self.location.origin) return; /* Supabase/APIs externas: fuera */
  if (url.pathname.startsWith('/api') || url.pathname.startsWith('/supa')) return;
  if (req.mode === 'navigate') {
-  /* HTML: network-first; si no hay red, el shell cacheado */
+  /* HTML: network-first; si no hay red, el shell cacheado y, en el
+     peor caso, la página offline simple (v10). */
   e.respondWith(
    fetch(req)
     .then(r => {
@@ -48,7 +49,7 @@ self.addEventListener('fetch', e => {
      caches.open(VERSION).then(c => c.put('/index.html', copy)).catch(() => {});
      return r;
     })
-    .catch(() => caches.match('/index.html'))
+    .catch(async () => (await caches.match('/index.html')) || caches.match('/offline.html'))
   );
   return;
  }
