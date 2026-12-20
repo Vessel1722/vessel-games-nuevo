@@ -88,7 +88,7 @@ supa('vg_xbox_games','select=image&status=eq.active&image=not.is.null&order=orde
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
  </aside>
  <div class="section-main">
-  <Banner title="Xbox One / Series" icon="🎮" sub="Juegos digitales para Xbox One y Xbox Series. Se entregan por código: lo canjeas en tu cuenta y el juego queda a tu nombre para siempre." line="Xbox One · Xbox Series X|S" benefits={["Entrega inmediata","Código original"]} color="#22c55e" img="/pose-xbox.webp" sec="xbox" pill="XBOX ONE / SERIES" count={counts.tot?counts.tot.toLocaleString('es-MX')+' juegos':''} covers={bannerCovers.length?bannerCovers:items.slice(0,3).map(x=>x.image)}/>
+  <Banner title="Xbox One / Series" icon="🎮" sub="Juegos digitales para Xbox One y Xbox Series. Se entregan por código: lo canjeas en tu cuenta y el juego queda a tu nombre para siempre." line="Xbox One · Xbox Series X|S" benefits={["Entrega inmediata","Código original"]} color="#22c55e" img="/pose-xbox.webp" sec="xbox" pill="XBOX ONE / SERIES" nocopy covers={bannerCovers.length?bannerCovers:items.slice(0,3).map(x=>x.image)}/>
   {#if gp.length}<section class="gp-block" aria-label="Game Pass Ultimate">
    <div class="gp-head"><h2>Game Pass Ultimate</h2><span>Trial $185 · Personal $280 · cuenta nueva</span></div>
    <div class="grid g4 gp-grid">{#each gp as item}<Card {item} {onopen}/>{/each}</div>

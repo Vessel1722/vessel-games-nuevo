@@ -1,37 +1,68 @@
+<script module>
+import {countOnly} from '../data.js';
+/* Caché de módulo (auditoría v9): conteos y grupos viven fuera de la
+   instancia. Antes cada montaje arrancaba en vacío y las cifras del
+   sidebar/banner tardaban segundos en llegar (11 consultas), así que
+   en el video de Miguel los conteos «desaparecían» y volvían por
+   partes, con pinta de duplicados/encimados. Ahora se piden UNA vez
+   por sesión y al re-entrar se pintan al instante. */
+let countsCache=null;
+export function cuentasCounts(){
+ if(!countsCache){
+  const base='status=eq.active';
+  const plats=['Clásico','Xbox 360','Xbox One','Xbox Series','Xbox One / Series'];
+  countsCache=Promise.all([
+   countOnly('vg_xbox_tr',base),
+   ...plats.map(v=>countOnly('vg_xbox_tr',base+'&platform=eq.'+encodeURIComponent(v))),
+   countOnly('vg_xbox_tr',base+'&venta_mxn=lte.100'),
+   countOnly('vg_xbox_tr',base+'&venta_mxn=lte.300'),
+   countOnly('vg_xbox_tr',base+'&venta_mxn=lte.500'),
+   countOnly('vg_xbox_tr',base+'&venta_mxn=lte.1000')])
+  .then(vals=>({tot:vals[0],plats:vals.slice(1,6),pAll:vals[0],p100:vals[6],p300:vals[7],p500:vals[8],p1000:vals[9]}))
+  .catch(()=>null);
+ }
+ return countsCache;
+}
+let groupsCache=null;
+export function getGroupsCache(){return groupsCache}
+export function setGroupsCache(g){groupsCache=g}
+</script>
 <script>
-import {supa,supaCount,countOnly} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
+import {supa,supaCount} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
 import {hashParts,writeHash,shareUrl,copyText} from '../urlstate.js';import {onMount} from 'svelte';
 let {onopen}= $props();
 let q=$state(''),plat=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),allTotal=$state(null),
- items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),groups=$state([]),bannerCovers=$state([]),copied=$state(false);
-/* Sidebar abreviada como pidió Miguel. One y Series incluyen los
-   One / Series al filtrar; el carrusel los agrupa aparte. */
-const plats=[['','Todos'],['Clásico','Xbox Clásico'],['Xbox 360','Xbox 360'],['Xbox One','Xbox One'],['Xbox Series','Xbox Series']];
-const platFilter=v=>v==='Xbox One'?'platform=in.('+encodeURIComponent('"Xbox One","Xbox One / Series"')+')'
- :v==='Xbox Series'?'platform=in.('+encodeURIComponent('"Xbox Series","Xbox One / Series"')+')'
- :v?`platform=eq.${encodeURIComponent(v)}`:'';
+ items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),groups=$state(getGroupsCache()||[]),bannerCovers=$state((getGroupsCache()||[]).flatMap(g=>g.items.slice(0,1).map(x=>x.image)).slice(0,3)),copied=$state(false);
+/* Sidebar abreviada como pidió Miguel + «Xbox One / Series» como
+   balde propio, igual que la vista agrupada y que Xbox código: cada
+   juego cuenta UNA vez, en su plataforma exacta, y la suma de
+   plataformas da el total (antes One y Series incluían también los
+   One / Series y la suma pasaba del total: 12,979 contra 9,511). */
+const plats=[['','Todos'],['Clásico','Xbox Clásico'],['Xbox 360','Xbox 360'],['Xbox One','Xbox One'],['Xbox Series','Xbox Series'],['Xbox One / Series','Xbox One / Series']];
+const platFilter=v=>v?`platform=eq.${encodeURIComponent(v)}`:'';
 const noBundle=x=>!/bundle|paquete|collection|colecci|pack|trilogy|trilog/i.test(x.title);
 const mapItem=x=>({id:'cta-'+x.slug,title:x.title,image:x.image,price:x.venta_mxn,
  list:x.mx&&x.mx>x.venta_mxn?x.mx:null,from:true,tag:'Xbox Cuentas',categoryLabel:'Xbox Cuentas',
  delivery:'Se entrega en cuenta nueva',desc:x.platform,cuenta:true,sec:'cuentas',copyLink:true,tags:[x.platform,'Cuenta nueva']});
 let grouped=$derived(!plat&&!q&&!min&&!max&&!preset&&sort==='rec'&&page===0);
 let filtered=$derived(!!plat||!!q||!!min||!!max||!!preset||sort!=='rec');
-/* Un solo predicado para rejilla, encabezado y sidebar: antes el
-   encabezado siempre enseñaba el total general y los conteos del
-   sidebar ignoraban el recorte de Recomendado ($20-$300 sin bundles),
-   así que filtrar daba tres cifras distintas. */
-function predicate({platform=plat,pricePreset=preset,manual=true}={}){
+/* UN SOLO criterio para rejilla, encabezado y sidebar (auditoría
+   v9, mismo criterio que Xbox código): catálogo activo completo y
+   los filtros que el cliente eligió, sin recortes ocultos. El viejo
+   «Recomendado» escondía de la rejilla plana 2,128 juegos ACTIVOS
+   (los de más de $300 y cualquier título con bundle/pack/collection/
+   trilogy en el nombre) y hacía que el sidebar mezclara tres
+   totales distintos (9,511 / 7,383 / suma de plataformas 12,979):
+   esos son parte de los «servicios que no salen» que reportó
+   Miguel. «Recomendado» queda solo como ORDEN (mayor valor en
+   México primero), ya no como filtro escondido. */
+function predicate(){
  let f='status=eq.active';
- /* Recomendado recorta a $20-$300, pero un preset/rango mayor manda:
-    Hasta $500/$1,000 amplía el tope en vez de quedar anulado por $300. */
- const cap=Math.max(300,pricePreset||0,manual&&max?+max:0,manual&&min?+min:0);
- if(sort==='rec'&&!q)f+=`&venta_mxn=gte.20&venta_mxn=lte.${cap}`;
- if(sort==='rec'&&!q)for(const w of ['bundle','paquete','collection','pack','trilogy'])f+=`&title=not.ilike.*${w}*`;
  if(q)f+=`&title=ilike.*${encodeURIComponent(q)}*`;
- if(platform)f+='&'+platFilter(platform);
- if(manual&&min)f+=`&venta_mxn=gte.${min}`;
- if(manual&&max)f+=`&venta_mxn=lte.${max}`;
- if(pricePreset)f+=`&venta_mxn=lte.${pricePreset}`;
+ if(plat)f+='&'+platFilter(plat);
+ if(min)f+=`&venta_mxn=gte.${min}`;
+ if(max)f+=`&venta_mxn=lte.${max}`;
+ if(preset)f+=`&venta_mxn=lte.${preset}`;
  return f;
 }
 async function loadGroups(){
@@ -39,6 +70,7 @@ async function loadGroups(){
  const sel='select=slug,title,image,venta_mxn,mx,platform&status=eq.active&venta_mxn=gte.20&venta_mxn=lte.120&order=venta_mxn.asc,mx.desc,slug.asc&limit=40';
  const rs=await Promise.allSettled(defs.map(([v])=>supa('vg_xbox_tr',sel+'&platform=eq.'+encodeURIComponent(v))));
  groups=defs.map(([v,label],i)=>({v,label,items:(rs[i].status==='fulfilled'?rs[i].value:[]).filter(noBundle).slice(0,12).map(mapItem)})).filter(g=>g.items.length);
+ setGroupsCache(groups);
  bannerCovers=groups.flatMap(g=>g.items.slice(0,1).map(x=>x.image)).slice(0,3);
 }
 /* Filtros compartibles: el estado vive también en la URL
@@ -72,42 +104,26 @@ async function load(reset=true){if(reset)page=0;loading=true;syncUrl();
  const f=`select=slug,title,image,venta_mxn,mx,platform&${predicate()}&order=${ord}&limit=50&offset=`+(page*50);
  try{
   if(grouped&&!groups.length)await loadGroups();
-  const d=await supaCount('vg_xbox_tr',f);total=d.total;loadCounts();
-  items=d.rows.map(mapItem); /* servidor ya excluye bundles: 50 exactos */
+  const d=await supaCount('vg_xbox_tr',f);total=d.total;
+  items=d.rows.map(mapItem);
   if(!bannerCovers.length)bannerCovers=items.slice(0,3).map(x=>x.image);
  }catch(e){console.error(e)}finally{loading=false}}
-function verTodos(v){plat=v==='Xbox One / Series'?'Xbox One':v;sort='rec';load();gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
+function verTodos(v){plat=v;sort='rec';load();gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
 function goPage(n){page=n;load(false);gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
 let t;function later(){clearTimeout(t);t=setTimeout(()=>load(),150)}
 function limpiar(){q='';plat='';min='';max='';preset=0;sort='rec';load()}
 applyParams();load(false);
-let countsSeq=0;
-async function loadCounts(){
- const seq=++countsSeq;
- const vals=await Promise.all([
-  countOnly('vg_xbox_tr',predicate({platform:''})),
-  ...plats.slice(1).map(([v])=>countOnly('vg_xbox_tr',predicate({platform:v}))),
-  countOnly('vg_xbox_tr',predicate({pricePreset:0,manual:false})),
-  countOnly('vg_xbox_tr',predicate({pricePreset:100,manual:false})),
-  countOnly('vg_xbox_tr',predicate({pricePreset:300,manual:false})),
-  countOnly('vg_xbox_tr',predicate({pricePreset:500,manual:false})),
-  countOnly('vg_xbox_tr',predicate({pricePreset:1000,manual:false})),
-  countOnly('vg_xbox_tr','status=eq.active')]);
- if(seq!==countsSeq)return;
- /* v4: «Todos» del sidebar usa LA MISMA cifra que el encabezado y el
-    banner (allTotal = filas activas de vg_xbox_tr, sin recorte de
-    recomendado). Antes el sidebar enseñaba el conteo recomendado
-    (7,385) mientras el encabezado enseñaba el total (9,517). */
- counts={tot:vals[10],plats:vals.slice(1,5),pAll:vals[5],p100:vals[6],p300:vals[7],p500:vals[8],p1000:vals[9]};
- allTotal=vals[10];
-}
-loadCounts();
+/* Conteos del catálogo desde la caché de módulo (una sola vez por
+   sesión): «Todos», plataformas exactas y precios salen de la misma
+   base (status=eq.active) que usa Xbox código, así que la suma de
+   plataformas da el total y ningún número contradice a otro. */
+cuentasCounts().then(c=>{if(c){counts=c;allTotal=c.tot}});
 function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector('.carousel-row')?.scrollBy({left:dir*640,behavior:'smooth'})}
 </script>
 <div class="layout section-layout">
  <aside class="side">
   <h3>Plataforma</h3>
-  <p class="side-note">{sort==='rec'?'«Todos» es el total general del catálogo activo, igual que en el encabezado. Plataformas y precios cuentan los recomendados: desde $20 hasta $'+(preset>300?preset.toLocaleString('es-MX'):'300')+', sin paquetes.':'Conteos según los filtros actuales.'}</p>
+  <p class="side-note">Conteos del catálogo activo completo: cada juego cuenta una sola vez, en su plataforma. Los de «Xbox One / Series» funcionan en ambas consolas.</p>
   {#each plats as [v,l],i}
    <button class:on={plat===v} onclick={()=>{plat=v;load()}}><span>{l}</span>{#if counts.tot!=null}<em>{(i===0?counts.tot:counts.plats[i-1]).toLocaleString('es-MX')}</em>{/if}</button>{/each}
   <h3>Precio</h3>
@@ -123,10 +139,9 @@ function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector(
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
  </aside>
  <div class="section-main">
-  <Banner title="Xbox Cuentas" icon="👤" sub="Juegos en cuenta nueva, solo para ti. Arma tu combo y ahorra." line="Xbox Clásico · Xbox 360 · Xbox One · Xbox Series" benefits={["Cuenta nueva","Entrega inmediata"]} color="#a855f7" img="/pose-cuentas.webp" sec="cuentas" pill="XBOX CUENTAS" note="COMPRA MÍNIMA $200 MXN|EN ESTA SECCIÓN" count={allTotal!=null?allTotal.toLocaleString('es-MX')+' juegos en total':''} covers={bannerCovers}/>
-  <p class="min-explain">La compra mínima es de <b>$200 MXN por cuenta</b>: suma varios juegos en cuenta nueva hasta llegar a $200. Los juegos en código y otros servicios no cuentan para ese mínimo.</p>
+  <Banner title="Xbox Cuentas" icon="👤" sub="Juegos en cuenta nueva, solo para ti. Arma tu combo y ahorra." line="Xbox Clásico · Xbox 360 · Xbox One · Xbox Series" benefits={["Cuenta nueva","Entrega inmediata"]} color="#a855f7" img="/pose-cuentas.webp" sec="cuentas" pill="XBOX CUENTAS" note="COMPRA MÍNIMA $200 MXN|POR CUENTA · SOLO EN ESTA SECCIÓN" nocopy covers={bannerCovers}/>
   <div class="tools results-head" bind:this={gridEl}>
-   <span class="count">{#if grouped&&allTotal!=null}<b>{allTotal.toLocaleString('es-MX')}</b> juegos en total · agrupados por plataforma{:else if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos{preset?' hasta $'+preset.toLocaleString('es-MX'):filtered?' con esos filtros':sort==='rec'?' recomendados':''} · mostrando {items.length} · 50 por página{:else}Juegos en cuenta nueva{/if}</span>
+   <span class="count">{#if grouped&&allTotal!=null}<b>{allTotal.toLocaleString('es-MX')}</b> juegos en total · agrupados por plataforma{:else if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos{preset?' hasta $'+preset.toLocaleString('es-MX'):filtered?' con esos filtros':''} · mostrando {items.length} · 50 por página{:else}Juegos en cuenta nueva{/if}</span>
    <input placeholder="Buscar juego…" bind:value={q} oninput={later} aria-label="Buscar juego">
    <button class="copy-link" onclick={copiar} aria-label="Copiar link con estos filtros" title="Copiar link con estos filtros">{copied?'✓ ¡Copiado!':'🔗 Copiar link'}</button>
    <div class="view-toggle" role="group" aria-label="Vista">
@@ -134,7 +149,9 @@ function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector(
     <button class:on={list} onclick={()=>list=true} aria-label="Lista" title="Lista">☰</button>
    </div>
   </div>
-  {#if grouped&&groups.length}
+  {#if grouped&&!groups.length&&loading}
+   <div aria-busy="true" aria-label="Cargando juegos por plataforma">{#each Array(3) as _}<section class="plat-group"><div class="sk-line" style="width:230px;height:24px;margin:6px 0 12px"></div><div class="carousel-row">{#each Array(5) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div></section>{/each}</div>
+  {:else if grouped&&groups.length}
    {#each groups as g}
     <section class="plat-group">
      <h2 class="sec">{g.label} <small>desde ${Math.min(...g.items.map(x=>x.price)).toLocaleString('es-MX')} MXN · cuenta nueva</small>

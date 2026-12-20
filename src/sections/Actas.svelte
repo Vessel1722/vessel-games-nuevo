@@ -40,7 +40,7 @@ function limpiar(){q='';grupo='actas';preset=0;sort='rec'}
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
  </aside>
  <div class="section-main">
-  <Banner title="Actas Gob" icon="📄" sub="Actas, CURP, RFC y trámites oficiales sin salir de casa." line="Nacimiento · Matrimonio · Defunción · CURP" benefits={["Entrega 3 a 8 horas hábiles"]} color="#f59e0b" img="/pose-actas.webp" sec="actas" pill="ACTAS GOB" count={ACTAS_TOTAL+" trámites"}/>
+  <Banner title="Actas Gob" icon="📄" sub="Actas, CURP, RFC y trámites oficiales sin salir de casa." line="Nacimiento · Matrimonio · Defunción · CURP" benefits={["Entrega 3 a 8 horas hábiles"]} color="#f59e0b" img="/pose-actas.webp" sec="actas" pill="ACTAS GOB"/>
   <div class="actas-notices">
    <p><b>Entra en Actas:</b> nacimiento, matrimonio, divorcio y defunción. Usa “Todos” para ver los {ACTAS_TOTAL} trámites.</p>
    <p><b>Datos exactos:</b> revisa nombre, CURP y datos del trámite antes de pagar; un dato mal escrito puede retrasar la entrega.</p>
