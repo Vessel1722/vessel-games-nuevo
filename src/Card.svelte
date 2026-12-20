@@ -12,10 +12,15 @@ let fav=$state(isFav(item.id)),cur=$state(0),added=$state(false);let addedT;
    precio mostrado (en servicios, la opción principal; en Redes, la
    menor), igual que la selección inicial del modal. Comprar/Agregar
    de la tarjeta actúan sobre ESA variante, con el mismo armado de
-   item que hace el modal al elegirla. */
+   item que hace el modal al elegirla. El item resuelto se entrega
+   SIN el arreglo options: el buyNow de App solo acepta artículos ya
+   resueltos (como los que arma la ficha), y con options el «Comprar»
+   de la tarjeta no tenía efecto en productos con variantes. Es la
+   misma corrección que Redes F aplicó en su wrapper buyCard; aquí
+   queda en el camino compartido para todas las secciones. */
 let mainOpt=$derived(item.options?.length?(item.options.find(o=>o.price===item.price)||item.options[0]):null);
 function selItem(){if(!mainOpt)return {...item,title};
- return {...item,id:item.id+'-'+mainOpt.name,price:mainOpt.price,title:title+' — '+mainOpt.name,
+ return {...item,options:undefined,id:item.id+'-'+mainOpt.name,price:mainOpt.price,title:title+' — '+mainOpt.name,
   desc:String(mainOpt.description||item.desc||'').replace(/\s*·\s*/g,' · '),refill:mainOpt.refill||item.refill||''}}
 function addToCart(){addCart(selItem());added=true;clearTimeout(addedT);addedT=setTimeout(()=>added=false,1800)}
 function buySel(){if(!item.soldout)onbuy?.(selItem())}
