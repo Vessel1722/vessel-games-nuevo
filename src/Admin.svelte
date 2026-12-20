@@ -376,7 +376,7 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
   <div class="order-detail"><h4>Pedido #{selected.id} · {money(selected.total)}</h4>
   <p class="desc">{selected.customer_name||selected.client_name} · {selected.customer_phone||selected.client_phone||'sin teléfono'} · {selected.customer_email||''}<br>{when(selected.created_at)} · Estado: <b>{selected.status}</b></p>
   {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
-  {#if selected.delivery_data}<p class="desc"><b>Datos:</b> {selected.delivery_data}</p>{/if}
+  {#if selected.delivery_data}<p class="desc" style="white-space:pre-line"><b>Datos:</b> {selected.delivery_data}</p>{/if}
   {#if proof}<h4>Comprobante</h4><img class="proof-img" src={proof} alt="Comprobante de pago">{/if}
   <h4>Entrega</h4><div class="pay-methods">
    <button class="pay-method" class:on={deliveryMethod==='manual'} onclick={()=>deliveryMethod='manual'}><b>Manual</b><span>Lo entrego yo</span></button>

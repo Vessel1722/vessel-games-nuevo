@@ -28,6 +28,7 @@ async function revalidate(){
 async function submit(){
  err='';if(!user){onlogin();return}
  if(cuenta>0&&cuenta<200){err='La compra mínima en cuenta nueva es $200 MXN.';return}
+ if(!commentsOk){err=commentsMsg();step=1;return}
  if(!name.trim()){err='Escribe tu nombre.';return}
  if(!method){err='Elige un método de pago.';return}
  if(!proof){err='Sube la captura de tu comprobante para confirmar el pedido.';return}
@@ -35,7 +36,8 @@ async function submit(){
  try{
   await revalidate();
   const orderItems=items.map(x=>({id:x.id,title:x.title,option:x.desc||x.tag||'',price:+x.price,image:x.image||'',cuenta:!!x.cuenta}));
-  const deliveryData=[method?`Método: ${method.etiqueta}`:'',delivery.trim()].filter(Boolean).join('\n');
+  const commentsBlock=commentItems.map(x=>`Comentarios personalizados — ${x.title}:\n`+linesOf(x).map((l,i)=>`${i+1}. ${l}`).join('\n')).join('\n');
+  const deliveryData=[method?`Método: ${method.etiqueta}`:'',delivery.trim(),commentsBlock].filter(Boolean).join('\n');
   const args={p_customer_name:name.trim(),p_customer_phone:cleanPhone(phone),p_customer_email:user.email||'',p_items:orderItems,p_total:total,p_delivery_data:deliveryData,p_proof_data_url:proofUrl,p_proof_file_name:proof.name||'comprobante.jpg',p_proof_mime:proof.type||'image/jpeg',p_source:'vessel-games-nuevo'};
   let created;
   try{created=await rpc('vg_create_order_v10fixed',args)}catch(e){
@@ -57,6 +59,43 @@ async function submit(){
  busy=false;
 }
 const needsData=()=>items.some(x=>/free fire|mobile legends|redes|actas|coins|diamantes|pavos|robux/i.test(x.title+' '+(x.categoryLabel||'')));
+/* Servicios de «Comentarios personalizados» (Redes, cualquier
+   plataforma): el servicio publica los textos del cliente, así que
+   sin esos comentarios NO se puede entregar. El checkout no los
+   pedía: solo existía el campo genérico de «Datos de entrega» y el
+   pedido podía completarse sin un solo comentario. Aquí se detectan
+   por el título del servicio (la parte antes del « — » de la
+   variante) y la cantidad sale del nombre de la variante elegida
+   («… — 10» = paquete de 10 comentarios). Los textos viajan en el
+   MISMO delivery_data donde hoy va el enlace/usuario de entrega,
+   así la Bandeja del panel los muestra junto al pedido. */
+let comments=$state({});
+const isCommentsItem=x=>{
+ const base=String(x.title||'').split(' — ')[0];
+ const isRedes=String(x.id||'').startsWith('redes-')||x.categoryLabel==='Redes'||x.tag==='Redes';
+ return isRedes&&/comentarios\s+personalizados/i.test(base)};
+let commentItems=$derived(items.filter(isCommentsItem));
+function qtyOf(x){
+ const parts=String(x.title||'').split(' — ');
+ const seg=parts.length>1?parts[parts.length-1]:(String(x.desc||'').split('·')[0]||'');
+ const m=seg.match(/\d[\d.,]*/);
+ if(!m)return null;
+ const raw=m[0];
+ if(/^\d{1,3}([.,]\d{3})+$/.test(raw))return parseInt(raw.replace(/[.,]/g,''),10);
+ const n=parseInt(raw.split(/[.,]/)[0],10);
+ return Number.isFinite(n)&&n>0?n:null}
+const linesOf=x=>String(comments[x.id]||'').split('\n').map(s=>s.trim()).filter(Boolean);
+const needOf=x=>qtyOf(x);
+const itemCommentsOk=x=>{const n=needOf(x),c=linesOf(x).length;return n?c>=n:c>=1};
+let commentsOk=$derived(commentItems.every(itemCommentsOk));
+function commentsMsg(){
+ const x=commentItems.find(i=>!itemCommentsOk(i));if(!x)return'';
+ const n=needOf(x),got=linesOf(x).length;
+ return n?`Faltan comentarios en «${x.title}»: escribiste ${got} de ${n}. Escribe uno por línea.`:`Escribe al menos 1 comentario en «${x.title}», uno por línea.`}
+function toStep2(){
+ if(!name.trim()){err='Escribe tu nombre.';return}
+ if(!commentsOk){err=commentsMsg();return}
+ err='';step=2}
 </script>
 <div class="overlay checkout-overlay" role="dialog" aria-label="Finalizar compra"><div class="checkout">
 <button class="x" onclick={onclose} aria-label="Cerrar">×</button>
@@ -68,7 +107,17 @@ const needsData=()=>items.some(x=>/free fire|mobile legends|redes|actas|coins|di
  {:else}<label class="field">Nombre<input bind:value={name} autocomplete="name"></label>
  <label class="field">WhatsApp <small>(opcional, para avisos)</small><input bind:value={phone} inputmode="tel" autocomplete="tel" placeholder="10 dígitos"></label>
  {#if needsData()}<label class="field">Datos de entrega<textarea rows="4" bind:value={delivery} placeholder="ID del juego, usuario de la red social o datos del trámite, según tu compra"></textarea></label>{/if}
- <button class="add buy" disabled={!name.trim()} onclick={()=>step=2}>Continuar al pago</button>{/if}
+ {#each commentItems as x}
+  {@const need=needOf(x)}
+  {@const got=linesOf(x).length}
+  <div class="comments-box">
+   <label class="field">Comentarios de «{x.title}»
+   <small>Este servicio publica <b>tus textos</b>: escribe los comentarios que quieres, <b>uno por línea</b>. Sin ellos no se puede entregar tu pedido.</small>
+   <textarea rows="6" bind:value={comments[x.id]} placeholder={'Comentario 1\nComentario 2\nComentario 3…'} aria-label="Comentarios para {x.title}"></textarea></label>
+   <p class="comments-count" class:ok={itemCommentsOk(x)}>{#if need}Llevas <b>{got}</b> de <b>{need}</b> comentarios.{#if got<need} Te faltan {need-got}.{:else} ✓ Completos.{/if}{:else}Llevas <b>{got}</b> comentario{got===1?'':'s'}.{#if got<1} Escribe al menos 1.{:else} ✓{/if}{/if}</p>
+  </div>
+ {/each}
+ <button class="add buy" disabled={!name.trim()} onclick={toStep2}>Continuar al pago</button>{/if}
 {:else if step===2}
  <h3>Elige cómo pagar</h3><div class="pay-methods">
  {#each methods as m}<button class="pay-method" class:on={method===m} onclick={()=>method=m}><b>{m.etiqueta}</b><span>{m.banco||brands[m.clave]?.[1]||''}</span></button>{/each}</div>
@@ -96,3 +145,14 @@ const needsData=()=>items.some(x=>/free fire|mobile legends|redes|actas|coins|di
 <p>Tu pedido <b>#{order?.id}</b> quedó pendiente de verificación de pago. Te avisamos en el chat de entrega de Mi cuenta.</p>
 <button class="add buy" onclick={onclose}>Ver mi cuenta</button></div>{/if}
 </div></div>
+<style>
+/* Bandeja de comentarios personalizados (paso 1): se distingue del
+   campo genérico de entrega porque sin estos textos el servicio no
+   se puede entregar; el contador marca cuántos faltan. */
+.comments-box{border:1px solid rgba(236,72,153,.45);background:rgba(236,72,153,.06);border-radius:14px;padding:12px 14px;margin:12px 0}
+.comments-box .field{margin:0}
+.comments-box .field small{display:block;margin:4px 0 8px;color:var(--mut,#a8b3cf);font-weight:600}
+.comments-box textarea{width:100%;box-sizing:border-box}
+.comments-count{margin:8px 0 0;font-size:13.5px;color:#ff9ecf;font-weight:700}
+.comments-count.ok{color:var(--mint,#34d399)}
+</style>
