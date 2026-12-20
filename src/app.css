@@ -1096,3 +1096,37 @@ aside.side .side-done{display:none}
 @media(max-width:560px){
  .account{width:100%;max-height:100dvh;border-radius:0}
 }
+
+/* ===== Móvil v17: encabezado lleno y tokens del cliente ===== */
+@media(max-width:760px){
+ .logo small{display:block;font-size:7.5px;letter-spacing:.02em;margin-top:1px}
+ .logo img{width:40px;height:40px}
+ .logo .name{font-size:18px}
+ header{gap:8px;padding:8px 3.5vw}
+ .head-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
+ .social-circles{margin-left:0;gap:6px}
+ .social-circles a{width:32px;height:32px}
+ .head-link.fav-link{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid #ffffff2a;background:#10121c;padding:0;font-size:0;position:relative;color:#fff}
+ .head-link.fav-link .hico{margin:0;width:16px;height:16px}
+ .head-link.fav-link em{position:absolute;top:-5px;right:-5px;margin:0;font-size:10px}
+}
+@media(max-width:380px){
+ .head-link.fav-link{display:none}
+}
+.token-balance{padding:18px 20px}
+.token-balance small{text-transform:uppercase;letter-spacing:.1em;font-size:11px;color:var(--mut);font-weight:900}
+.earn-list{display:flex;flex-direction:column;gap:9px}
+.earn-row{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.earn-row b{display:block;font-size:14.5px}
+.earn-row small{color:var(--mut);font-size:12.5px;line-height:1.4;display:block;margin-top:1px}
+.earn-ico{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#7c3aed33,#0d948833);border:1px solid #8b5cf655;color:var(--mint)}
+.earn-ico svg{width:20px;height:20px}
+.earn-note{color:var(--mut);font-size:13px;margin:12px 0 2px}
+
+/* ===== Actas v18: riel de grupos visible ===== */
+.group-rail{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.group-rail::-webkit-scrollbar{display:none}
+.group-rail button{flex:none;display:flex;gap:7px;align-items:center;background:#10121c;border:1px solid var(--line);color:#fff;border-radius:99px;padding:8px 13px;font-weight:850;font-size:13px;white-space:nowrap;cursor:pointer}
+.group-rail button em{font-style:normal;background:#23263f;border-radius:99px;padding:1px 8px;font-size:11.5px}
+.group-rail button.on{background:linear-gradient(90deg,#7c3aed,#0d9488);border-color:transparent}
+.group-rail button.on em{background:#ffffff30}

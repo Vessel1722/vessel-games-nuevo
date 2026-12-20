@@ -4,7 +4,7 @@ import {sb,rpc,saveProfile,signOut,updatePassword} from './auth.js';
 import Chat from './Chat.svelte';
 import {onMount} from 'svelte';
 let {user,profile,admin,onclose,onopen,onadmin,onlogin,recovery=false}=$props();
-let tab=$state(recovery?'datos':'cuenta'),orders=$state([]),wallet=$state(null),rewards=$state(null),config=$state([]),busy=$state(true),err=$state(''),ok=$state(''),selected=$state(null),favList=$state([...favs]);
+let tab=$state(recovery?'datos':'cuenta'),orders=$state([]),wallet=$state(null),rewards=$state(null),busy=$state(true),err=$state(''),ok=$state(''),selected=$state(null),favList=$state([...favs]);
 let name=$state(profile?.name||''),phone=$state(profile?.phone||''),newPass=$state(''),newPass2=$state('');
 let supportTitle=$state(''),supportDetail=$state('');
 onMount(()=>{const f=()=>favList=[...favs];addEventListener('favs',f);return()=>removeEventListener('favs',f)});
@@ -13,14 +13,12 @@ async function load(){
  busy=true;err='';
  try{
   const c=await sb();
-  const [o,w,r,cfg]=await Promise.allSettled([
+  const [o,w,r]=await Promise.allSettled([
    c.from('orders').select('id,created_at,status,total,currency,items,product_title,product_option,delivery_data,unread_client').order('created_at',{ascending:false}).limit(60),
-   rpc('vg_mi_wallet'),rpc('vg_mis_recompensas'),
-   c.from('vg_token_config').select('*').limit(20)]);
+   rpc('vg_mi_wallet'),rpc('vg_mis_recompensas')]);
   if(o.status==='fulfilled'&&!o.value.error)orders=o.value.data||[];
   if(w.status==='fulfilled')wallet=first(w.value);
   if(r.status==='fulfilled')rewards=first(r.value);
-  if(cfg.status==='fulfilled'&&!cfg.value.error)config=cfg.value.data||[];
  }catch(e){console.error(e);err='No se pudo cargar tu cuenta completa. Revisa tu conexión e intenta de nuevo.'}
  busy=false;
 }
@@ -93,7 +91,13 @@ function copyRef(){const url=refLink();if(!url)return;
  {:else}<p class="desc">Todavía no tienes pedidos.</p>{/each}{/if}
 {:else if tab==='tokens'}
  <h3>Tokens y regalos</h3><div class="token-balance"><small>Tu saldo</small><b>{balance().toLocaleString('es-MX')} tokens</b></div>
- {#if config.length}<div class="conditions-grid token-rules">{#each config as c}<article><b>{c.nombre||c.clave||c.tipo||'Regla'}</b><p>{c.descripcion||c.valor||c.tokens||''}</p></article>{/each}</div>{/if}
+ <h4>Cómo ganar tokens</h4>
+ <div class="earn-list">
+  <div class="earn-row"><span class="earn-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2A2 2 0 0 0 9.4 17h7.9a2 2 0 0 0 2-1.6L20.5 8H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20.4" r="1.6" fill="currentColor"/><circle cx="17.5" cy="20.4" r="1.6" fill="currentColor"/></svg></span><span><b>Con tus compras</b><small>Cada compra en la tienda suma tokens a tu saldo.</small></span></div>
+  <div class="earn-row"><span class="earn-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 19.5c.9-3 3-4.5 5.5-4.5s4.6 1.5 5.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M16 5.5a3.4 3.4 0 0 1 0 6.3M17.5 15.3c1.6.7 2.6 2 3.1 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span><b>Invita y gana</b><small>Comparte tu link de referido (está en Mi cuenta) y gana tokens cuando tus amigos compren.</small></span></div>
+  <div class="earn-row"><span class="earn-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.3 4.9 5.2.7-3.8 3.6 1 5.2-4.7-2.6-4.7 2.6 1-5.2L4.5 9.6l5.2-.7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span><b>Deja reseñas</b><small>Tus reseñas de compras también suman tokens.</small></span></div>
+ </div>
+ <p class="earn-note">Cambia tus tokens por los regalos de abajo. Miguel los activa en tu cuenta.</p>
  <div class="gift-grid">{#each gifts() as g}<article class="gift">{#if g.imagen||g.image}<img src={img(g.imagen||g.image,320)} alt={g.nombre||g.name}>{/if}
   <h4>{g.nombre||g.name||g.title}</h4><p>{g.descripcion||g.description||''}</p><b>{Number(g.costo||g.cost||g.tokens||0).toLocaleString('es-MX')} tokens</b>
   <button class="add" disabled={busy||balance()<Number(g.costo||g.cost||g.tokens||0)} onclick={()=>redeem(g)}>{balance()>=Number(g.costo||g.cost||g.tokens||0)?'Canjear regalo':'Te faltan '+(Number(g.costo||g.cost||g.tokens||0)-balance()).toLocaleString('es-MX')}</button></article>
