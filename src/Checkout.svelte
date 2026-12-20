@@ -29,6 +29,7 @@ async function submit(){
  err='';if(!user){onlogin();return}
  if(cuenta>0&&cuenta<200){err='La compra mínima en cuenta nueva es $200 MXN.';return}
  if(!commentsOk){err=commentsMsg();step=1;return}
+ if(needsData()&&!delivery.trim()){err=dataMsg();step=1;return}
  if(!name.trim()){err='Escribe tu nombre.';return}
  if(!method){err='Elige un método de pago.';return}
  if(!proof){err='Sube la captura de tu comprobante para confirmar el pedido.';return}
@@ -37,7 +38,7 @@ async function submit(){
   await revalidate();
   const orderItems=items.map(x=>({id:x.id,title:x.title,option:x.desc||x.tag||'',price:+x.price,image:x.image||'',cuenta:!!x.cuenta}));
   const commentsBlock=commentItems.map(x=>`Comentarios personalizados — ${x.title}:\n`+linesOf(x).map((l,i)=>`${i+1}. ${l}`).join('\n')).join('\n');
-  const deliveryData=[method?`Método: ${method.etiqueta}`:'',delivery.trim(),commentsBlock].filter(Boolean).join('\n');
+  const deliveryData=[method?`Método: ${method.etiqueta}`:'',delivery.trim()?(dataLabel+': '+delivery.trim()):'',commentsBlock].filter(Boolean).join('\n');
   const args={p_customer_name:name.trim(),p_customer_phone:cleanPhone(phone),p_customer_email:user.email||'',p_items:orderItems,p_total:total,p_delivery_data:deliveryData,p_proof_data_url:proofUrl,p_proof_file_name:proof.name||'comprobante.jpg',p_proof_mime:proof.type||'image/jpeg',p_source:'vessel-games-nuevo'};
   let created;
   try{created=await rpc('vg_create_order_v10fixed',args)}catch(e){
@@ -58,7 +59,47 @@ async function submit(){
  }catch(e){err=e.message||'No se pudo crear el pedido.'}
  busy=false;
 }
-const needsData=()=>items.some(x=>/free fire|mobile legends|redes|actas|coins|diamantes|pavos|robux/i.test(x.title+' '+(x.categoryLabel||'')));
+/* Dato de entrega OBLIGATORIO donde sin él no se puede entregar
+   (aprobado por Miguel, 2026-12-20). Antes era un solo campo genérico
+   y OPCIONAL, y la detección fallaba por camino: revisaba solo
+   título+categoryLabel con una regex sin «warzone» ni el tag, así que
+   los CODPoints agregados desde el carrito (addCart de Coins no trae
+   categoryLabel) no mostraban el campo, y 121 de 127 trámites de
+   Actas tampoco (su categoryLabel es el grupo: CURP, IMSS, SAT…).
+   Ahora la detección es por ítem (id/tag/categoría/título, el mismo
+   criterio salga por compra directa o por el carrito) y cada tipo
+   trae su etiqueta. NO se pide en Xbox código, Xbox Cuentas, Halo ni
+   FC: esos se entregan en código o en cuenta. */
+function dataReq(x){
+ const id=String(x?.id||''),tag=String(x?.tag||''),cat=String(x?.categoryLabel||''),t=String(x?.title||'');
+ if(x?.cuenta||id.startsWith('cta-'))return null;
+ if(id.startsWith('cod-'))return null;
+ if(id.startsWith('acta-')||tag==='Actas Gob'||cat==='Actas Gob')
+  return{label:'Datos para el trámite',hint:'Escribe los datos que pide tu trámite (nombre completo, CURP y lo que aplique). Sin ellos no se puede procesar.'};
+ if(id.startsWith('redes-')||cat==='Redes'||tag==='Redes')
+  return{label:'Enlace o usuario de tu red social',hint:'Pega el enlace de tu perfil o publicación, o tu @usuario, según el servicio. Sin eso no se puede entregar.'};
+ const isCoin=id.startsWith('coin-')||tag==='COINS'||cat==='Coins';
+ if(isCoin||/free fire|warzone|codpoints|pavos|robux|mobile legends|halo|fc points/i.test(t)){
+  if(/halo/i.test(t))return null;
+  if(/fc points/i.test(t))return null;
+  if(/free fire/i.test(t))return{label:'Tu ID de Free Fire',hint:'Escribe tu ID de jugador de Free Fire (solo números). La recarga va a ese ID.'};
+  if(/warzone|codpoints|call of duty/i.test(t))return{label:'Tu ID de Warzone',hint:'Escribe tu ID de Activision/Warzone. Los CODPoints van a esa cuenta.'};
+  if(/pavos|fortnite/i.test(t))return{label:'Tu cuenta de Epic',hint:'Escribe tu nombre de cuenta de Epic. Los Pavos llegan como regalo a esa cuenta.'};
+  if(/robux|roblox/i.test(t))return{label:'Tu usuario de Roblox',hint:'Escribe tu usuario exacto de Roblox. Los Robux se cargan a ese usuario.'};
+  if(/mobile legends/i.test(t))return{label:'Tu ID de Mobile Legends',hint:'Escribe tu ID y tu servidor (ej. 12345678 (1234)). La recarga va a ese ID.'};
+  if(isCoin)return{label:'Tu ID de jugador',hint:'Escribe el ID o usuario donde va tu recarga.'};
+ }
+ return null}
+let dataItems=$derived(items.map(x=>({x,req:dataReq(x)})).filter(y=>y.req));
+const needsData=()=>dataItems.length>0;
+let dataLabel=$derived.by(()=>{const ls=[...new Set(dataItems.map(y=>y.req.label))];
+ return ls.length===1?ls[0]:'Datos de entrega'});
+let dataHints=$derived.by(()=>{const seen=new Map();
+ for(const y of dataItems)if(!seen.has(y.req.label))seen.set(y.req.label,y);
+ return[...seen.values()]});
+function dataMsg(){
+ const y=dataItems[0];if(!y)return'';
+ return `Falta tu dato de entrega: ${y.req.label.toLowerCase()} (para «${y.x.title}»). Sin ese dato no se puede entregar tu pedido.`}
 /* Servicios de «Comentarios personalizados» (Redes, cualquier
    plataforma): el servicio publica los textos del cliente, así que
    sin esos comentarios NO se puede entregar. El checkout no los
@@ -95,6 +136,7 @@ function commentsMsg(){
 function toStep2(){
  if(!name.trim()){err='Escribe tu nombre.';return}
  if(!commentsOk){err=commentsMsg();return}
+ if(needsData()&&!delivery.trim()){err=dataMsg();return}
  err='';step=2}
 </script>
 <div class="overlay checkout-overlay" role="dialog" aria-label="Finalizar compra"><div class="checkout">
@@ -106,7 +148,7 @@ function toStep2(){
  {#if !user}<div class="empty"><h3>Inicia sesión para registrar tu pedido</h3><p>Así ves tu entrega y mensajes en Mi cuenta.</p><button class="add buy" onclick={onlogin}>Entrar / crear cuenta</button></div>
  {:else}<label class="field">Nombre<input bind:value={name} autocomplete="name"></label>
  <label class="field">WhatsApp <small>(opcional, para avisos)</small><input bind:value={phone} inputmode="tel" autocomplete="tel" placeholder="10 dígitos"></label>
- {#if needsData()}<label class="field">Datos de entrega<textarea rows="4" bind:value={delivery} placeholder="ID del juego, usuario de la red social o datos del trámite, según tu compra"></textarea></label>{/if}
+ {#if needsData()}<label class="field">{dataLabel} <small>(obligatorio)</small>{#each dataHints as y}<small>{y.req.hint}</small>{/each}<textarea rows="4" bind:value={delivery} placeholder={dataHints[0]?.req.hint||''}></textarea></label>{/if}
  {#each commentItems as x}
   {@const need=needOf(x)}
   {@const got=linesOf(x).length}
