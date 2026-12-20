@@ -1,5 +1,5 @@
 # Vessel Games — robots
-# Al migrar al dominio final: actualizar la URL del sitemap y
-# generar sitemap.xml con las secciones públicas.
 User-agent: *
 Allow: /
+
+Sitemap: https://www.vesselgames.xyz/sitemap.xml
