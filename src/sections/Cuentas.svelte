@@ -84,7 +84,9 @@ function currentParams(){const p=new URLSearchParams();
  if(sort!=='rec')p.set('orden',sort);
  if(page>0)p.set('p',page+1);
  return p}
-function syncUrl(){writeHash('cuentas',currentParams())}
+/* Solo escribo MI hash: si la URL ya es de otra sección (navegación
+   en curso), no la reescribo (bug «0 de 0 productos», auditoría v9). */
+function syncUrl(){const cur=hashParts().sec;if(cur&&cur!=='cuentas')return;writeHash('cuentas',currentParams())}
 function applyParams(){const {sec,params}=hashParts();if(sec!=='cuentas')return false;
  q=params.get('q')||'';
  const g=params.get('grupo')||params.get('plataforma')||'';

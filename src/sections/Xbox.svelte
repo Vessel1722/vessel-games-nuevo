@@ -15,7 +15,9 @@ function currentParams(){const p=new URLSearchParams();
  if(sort!=='rec')p.set('orden',sort);
  if(page>0)p.set('p',page+1);
  return p}
-function syncUrl(){writeHash('xbox',currentParams())}
+/* Solo escribo MI hash: si la URL ya es de otra sección (navegación
+   en curso), no la reescribo (bug «0 de 0 productos», auditoría v9). */
+function syncUrl(){const cur=hashParts().sec;if(cur&&cur!=='xbox')return;writeHash('xbox',currentParams())}
 function applyParams(){const {sec,params}=hashParts();if(sec!=='xbox')return false;
  q=params.get('q')||'';plat=params.get('plataforma')||'';genre=params.get('genero')||'';
  min=params.get('min')||'';max=params.get('max')||'';
