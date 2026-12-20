@@ -30,7 +30,7 @@ export function setGroupsCache(g){groupsCache=g}
 <script>
 import {supa,supaCount} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
 import {hashParts,writeHash,shareUrl,copyText} from '../urlstate.js';import {onMount} from 'svelte';
-let {onopen}= $props();
+let {onopen,onbuy}= $props();
 let q=$state(''),plat=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),allTotal=$state(null),
  items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),groups=$state(getGroupsCache()||[]),bannerCovers=$state((getGroupsCache()||[]).flatMap(g=>g.items.slice(0,1).map(x=>x.image)).slice(0,3)),copied=$state(false);
 let fOpen=$state(false);let fAct=$derived((plat?1:0)+(preset?1:0)+(((min!==''&&min!=null)||(max!==''&&max!=null))?1:0)+(sort!=='rec'?1:0));
@@ -162,11 +162,11 @@ function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector(
      <h2 class="sec">{g.label} <small>desde ${Math.min(...g.items.map(x=>x.price)).toLocaleString('es-MX')} MXN · cuenta nueva</small>
       <span class="row-arrows"><button aria-label="Anterior" onclick={e=>scrollRow(e,-1)}>‹</button><button aria-label="Siguiente" onclick={e=>scrollRow(e,1)}>›</button></span>
       <button class="sec-link" onclick={()=>verTodos(g.v)}>Ver todos</button></h2>
-     <div class="carousel-row">{#each g.items as item (item.id)}<Card {item} {onopen}/>{/each}</div>
+     <div class="carousel-row">{#each g.items as item (item.id)}<Card {item} {onopen} {onbuy}/>{/each}</div>
     </section>
    {/each}
   {:else}
-   <div class="grid g6">{#each items as item (item.id)}<Card {item} {onopen} {list}/>{/each}</div>
+   <div class="grid g6">{#each items as item (item.id)}<Card {item} {onopen} {onbuy} {list}/>{/each}</div>
    {#if loading&&!items.length}<div class="grid g6" aria-busy="true" aria-label="Cargando juegos">{#each Array(8) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>
    {:else if !loading&&!items.length}<div class="empty">Sin resultados con esos filtros.</div>{/if}
    {#if total!=null}<Pager {page} {total} onpage={goPage}/>{/if}
