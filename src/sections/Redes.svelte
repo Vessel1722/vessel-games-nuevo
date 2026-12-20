@@ -145,25 +145,45 @@ function buySel(card,o){if(card.soldout||!o)return;onbuy?.(variantItem(card,o))}
 .rg-tgl::after{content:"";position:absolute;left:3px;top:3px;width:15px;height:15px;background:#77809e;border-radius:50%;transition:left .2s,background .2s}
 .rg-tgl.on{background:#0b2f2b}
 .rg-tgl.on::after{left:20px;background:var(--mint)}
+/* Barra lateral G compacta (fix de maquetación): con los tamaños
+   globales de aside.side el panel medía ~1095px y a 1920×989 solo
+   cabían ~841px, así que Ordenar/Extras/Limpiar quedaban fuera tras
+   un scroll interno de 5px. Estos ajustes van SOLO sobre .rg-side
+   (selectores con más especificidad que los globales) para que todo
+   el panel se vea sin scroll interno; si en una pantalla más baja
+   hiciera falta, la barra de scroll queda visible y digna. */
+aside.side.rg-side{gap:3px;padding:12px;scrollbar-width:auto}
+aside.side.rg-side::-webkit-scrollbar{width:10px}
+aside.side.rg-side::-webkit-scrollbar-thumb{background:#2c3050;border-radius:99px}
+aside.side.rg-side::-webkit-scrollbar-track{background:#ffffff08}
+aside.side.rg-side h3{margin:8px 0 3px;font-size:11px}
+aside.side.rg-side h3:first-child{margin-top:0}
+aside.side.rg-side button{padding:4px 9px;font-size:12.5px;border-radius:8px}
+aside.side.rg-side button em{font-size:11px;padding:1px 7px}
+aside.side.rg-side button.clear{margin-top:6px}
+aside.side.rg-side .rg-box{width:15px;height:15px;font-size:10.5px;border-radius:4px}
+aside.side.rg-side .rg-tgl{width:34px;height:19px}
+aside.side.rg-side .rg-tgl::after{width:13px;height:13px}
+aside.side.rg-side .rg-tgl.on::after{left:18px}
 /* Filas anchas G */
 .rg-list{display:flex;flex-direction:column;gap:14px;margin-top:14px}
-.rg-row{display:flex;gap:16px;align-items:center;background:#10121c;border:1px solid var(--line);border-radius:16px;padding:15px 18px}
+.rg-row{display:flex;gap:16px;align-items:flex-start;background:#10121c;border:1px solid var(--line);border-radius:16px;padding:15px 18px}
 .rg-row.soldout{opacity:.75}
 .rg-thumb{position:relative;width:118px;height:76px;flex:none;border:0;padding:0;border-radius:11px;overflow:hidden;background:#1b1e30;cursor:pointer}
 .rg-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .rg-row.soldout .rg-thumb img{filter:grayscale(.75);opacity:.62}
-.rg-info{width:250px;flex:none;min-width:0}
+.rg-info{width:210px;flex:none;min-width:0}
 .rg-info h4{margin:0;font-size:17.5px;font-weight:850;line-height:1.25}
 .rg-plat{display:flex;align-items:center;gap:7px;color:var(--mut);font-size:13px;font-weight:700;margin:5px 0 0}
 .rg-ref{color:#77809e;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin:3px 0 0}
 .rg-ref.ok{color:var(--mint)}
-.rg-pills{flex:1;display:flex;flex-wrap:wrap;gap:7px;min-width:0}
-.rg-pill{background:#171a2a;border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:#e9e5ff;cursor:pointer;font-weight:650}
-.rg-pill b{margin-left:5px;font-weight:850}
+.rg-pills{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;align-content:start;min-width:0}
+.rg-pill{display:flex;align-items:baseline;justify-content:space-between;gap:6px;background:#171a2a;border:1.5px solid var(--line);border-radius:10px;padding:5px 9px;font-size:12.5px;line-height:1.3;color:#e9e5ff;cursor:pointer;font-weight:650;text-align:left}
+.rg-pill b{font-weight:850;white-space:nowrap}
 .rg-pill:hover{border-color:#8b5cf688}
 .rg-pill.sel{border-color:var(--mint);background:rgba(34,241,209,.09)}
 .rg-pill.sel b{color:var(--mint)}
-.rg-buy{width:172px;flex:none;text-align:right}
+.rg-buy{width:160px;flex:none;text-align:right}
 .rg-buy small{display:block;color:var(--mut);font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase}
 .rg-price{display:block;font-size:23px;font-weight:900;margin:1px 0 7px}
 .rg-buybtn{width:100%;background:var(--mint);color:#04241e;font-weight:900;font-size:14px;padding:10px 14px;border:0;border-radius:11px;cursor:pointer}
