@@ -36,6 +36,7 @@ async function loadSeasons(){
  }catch{}
  return map;
 }
+function cargar(){ err='';
 products('gaming').then(async d=>{
  const seasons=await loadSeasons();
  items=ORDER.map(([key,season,short,label,shortSub,sub,marketing,cta,icon,hot])=>{
@@ -53,6 +54,8 @@ products('gaming').then(async d=>{
   const rec=it.options.findIndex(o=>o.name.replace(/\s/g,'').includes(it.hot));it.rec=rec>=0?rec:Math.min(1,it.options.length-1)}
  if(items.length&&!activeId)activeId=items[0].id;
 }).catch(e=>{console.error(e);err='No se pudo cargar COINS. Revisa tu conexión e intenta de nuevo.'});
+}
+cargar();
 let active=$derived(items.find(x=>x.id===activeId)||items[0]);
 function recargar(it,i){
  const o=it.options[i];if(!o||it.soldout)return;
@@ -65,7 +68,7 @@ function recargar(it,i){
   <div><h1>COINS</h1><p>Recargas y monedas para tus juegos</p></div>
   <span class="coins-g-pill">Precio final en MXN</span>
  </div>
- {#if err}<p class="err">{err}</p>
+ {#if err}<div class="err-block"><p class="err">{err}</p><button class="cta" onclick={cargar}>Reintentar</button></div>
  {:else if !items.length}<div class="g-banner skeleton" aria-busy="true"><div class="g-main"><span class="sk-line"></span><span class="sk-line short"></span><span class="sk-line"></span></div></div>
  {:else}
  <div class="coin-chips" role="tablist" aria-label="Monedas">

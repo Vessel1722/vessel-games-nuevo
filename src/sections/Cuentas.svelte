@@ -33,6 +33,7 @@ import {hashParts,writeHash,shareUrl,copyText} from '../urlstate.js';import {onM
 let {onopen}= $props();
 let q=$state(''),plat=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),allTotal=$state(null),
  items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),groups=$state(getGroupsCache()||[]),bannerCovers=$state((getGroupsCache()||[]).flatMap(g=>g.items.slice(0,1).map(x=>x.image)).slice(0,3)),copied=$state(false);
+let fOpen=$state(false);let fAct=$derived((plat?1:0)+(preset?1:0)+(((min!==''&&min!=null)||(max!==''&&max!=null))?1:0)+(sort!=='rec'?1:0));
 /* Sidebar abreviada como pidió Miguel + «Xbox One / Series» como
    balde propio, igual que la vista agrupada y que Xbox código: cada
    juego cuenta UNA vez, en su plataforma exacta, y la suma de
@@ -123,7 +124,8 @@ cuentasCounts().then(c=>{if(c){counts=c;allTotal=c.tot}});
 function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector('.carousel-row')?.scrollBy({left:dir*640,behavior:'smooth'})}
 </script>
 <div class="layout section-layout">
- <aside class="side">
+ <button class="side-toggle" aria-expanded={fOpen} onclick={()=>fOpen=!fOpen}><span>🔎 Filtros{#if fAct}<em>{fAct}</em>{/if}</span><span class="st-chev">{fOpen?'▴':'▾'}</span></button>
+ <aside class="side" class:open={fOpen}>
   <h3>Plataforma</h3>
   <p class="side-note">Conteos del catálogo activo completo: cada juego cuenta una sola vez, en su plataforma. Los de «Xbox One / Series» funcionan en ambas consolas.</p>
   {#each plats as [v,l],i}
@@ -139,6 +141,7 @@ function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector(
   {#each [['rec','Recomendado'],['menor','Precio menor'],['mayor','Precio mayor'],['nombre','Nombre A-Z']] as [v,l]}
    <button class:on={sort===v} onclick={()=>{sort=v;load()}}><span>{l}</span></button>{/each}
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
+  <button class="side-done" onclick={()=>fOpen=false}>Ver resultados</button>
  </aside>
  <div class="section-main">
   <Banner title="Xbox Cuentas" icon="👤" sub="Juegos en cuenta nueva, solo para ti. Arma tu combo y ahorra." line="Xbox Clásico · Xbox 360 · Xbox One · Xbox Series" benefits={["Cuenta nueva","Entrega inmediata"]} color="#a855f7" img="/pose-cuentas.webp" sec="cuentas" pill="XBOX CUENTAS" note="COMPRA MÍNIMA $200 MXN|POR CUENTA · SOLO EN ESTA SECCIÓN" nocopy covers={bannerCovers}/>

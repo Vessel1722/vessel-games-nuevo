@@ -2,6 +2,7 @@
 import {supa,supaCount,countOnly,products,minPrice} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
 import {hashParts,writeHash,shareUrl,copyText} from '../urlstate.js';import {onMount} from 'svelte';
 let {onopen}= $props();let q=$state(''),plat=$state(''),genre=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),genres=$state([]),gp=$state([]),bannerCovers=$state([]),copied=$state(false);
+let fOpen=$state(false);let fAct=$derived((plat?1:0)+(genre?1:0)+(preset?1:0)+(((min!==''&&min!=null)||(max!==''&&max!=null))?1:0)+(sort!=='rec'?1:0));
 const ORD={rec:'orden.asc,slug.asc',menor:'price.asc,slug.asc',mayor:'price.desc,slug.asc',nombre:'title.asc,slug.asc'};
 /* Filtros compartibles: el estado vive también en la URL
    (#xbox?q=halo&plataforma=...&p=2) para poder copiar y abrir links. */
@@ -70,7 +71,8 @@ supa('vg_xbox_games','select=image&status=eq.active&image=not.is.null&order=orde
  }catch{}})();
 </script>
 <div class="layout section-layout">
- <aside class="side">
+ <button class="side-toggle" aria-expanded={fOpen} onclick={()=>fOpen=!fOpen}><span>🔎 Filtros{#if fAct}<em>{fAct}</em>{/if}</span><span class="st-chev">{fOpen?'▴':'▾'}</span></button>
+ <aside class="side" class:open={fOpen}>
   <h3>Plataforma</h3>
   {#each [['','Todos',counts.tot],['Xbox One','Xbox One',counts.one],['Xbox Series','Xbox Series',counts.ser],['Xbox One / Series','Xbox One / Series',counts.both]] as [v,l,c]}
    <button class:on={plat===v} onclick={()=>{plat=v;load()}}><span>{l}</span>{#if c!=null}<em>{c.toLocaleString('es-MX')}</em>{/if}</button>{/each}
@@ -90,6 +92,7 @@ supa('vg_xbox_games','select=image&status=eq.active&image=not.is.null&order=orde
   {#each [['rec','Recomendado'],['menor','Precio menor'],['mayor','Precio mayor'],['nombre','Nombre A-Z']] as [v,l]}
    <button class:on={sort===v} onclick={()=>{sort=v;load()}}><span>{l}</span></button>{/each}
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
+  <button class="side-done" onclick={()=>fOpen=false}>Ver resultados</button>
  </aside>
  <div class="section-main">
   <Banner title="Xbox One / Series" icon="🎮" sub="Juegos digitales para Xbox One y Xbox Series. Se entregan por código: lo canjeas en tu cuenta y el juego queda a tu nombre para siempre." line="Xbox One · Xbox Series X|S" benefits={["Entrega inmediata","Código original"]} color="#22c55e" img="/pose-xbox.webp" sec="xbox" pill="XBOX ONE / SERIES" nocopy covers={bannerCovers.length?bannerCovers:items.slice(0,3).map(x=>x.image)}/>

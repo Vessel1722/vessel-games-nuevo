@@ -2,6 +2,7 @@
 import {supa} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
 import {ACTAS_GRUPOS,ACTAS_TOTAL} from '../actas-data.js';
 let {onopen}= $props();let q=$state(''),grupo=$state('actas'),items=$state([]),preset=$state(0),sort=$state('rec');
+let fOpen=$state(false);let fAct=$derived(((grupo!=='actas')?1:0)+(preset?1:0)+(sort!=='rec'?1:0));
 /* 127 trámites como Prueba1; vg_actas_precios (editable en panel)
    manda sobre el precio base cuando trae fila para ese trámite. */
 const base=ACTAS_GRUPOS.flatMap(g=>g.items.map(x=>({title:x.n,price:x.p,grupo:g.label,grupoId:g.id,tipo:x.t})));
@@ -26,7 +27,8 @@ let view=$derived(items.filter(x=>((q||!grupo||x.grupoId===grupo))&&(!q||x.title
 function limpiar(){q='';grupo='actas';preset=0;sort='rec'}
 </script>
 <div class="layout section-layout">
- <aside class="side">
+ <button class="side-toggle" aria-expanded={fOpen} onclick={()=>fOpen=!fOpen}><span>🔎 Filtros{#if fAct}<em>{fAct}</em>{/if}</span><span class="st-chev">{fOpen?'▴':'▾'}</span></button>
+ <aside class="side" class:open={fOpen}>
   <h3>Trámites</h3>
   <button class:on={!grupo} onclick={()=>grupo=''}><span>Todos</span><em>{ACTAS_TOTAL}</em></button>
   {#each ACTAS_GRUPOS as g}
@@ -38,6 +40,7 @@ function limpiar(){q='';grupo='actas';preset=0;sort='rec'}
   {#each [['rec','Recomendado'],['menor','Precio menor'],['mayor','Precio mayor'],['nombre','Nombre A-Z']] as [v,l]}
    <button class:on={sort===v} onclick={()=>sort=v}><span>{l}</span></button>{/each}
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
+  <button class="side-done" onclick={()=>fOpen=false}>Ver resultados</button>
  </aside>
  <div class="section-main">
   <Banner title="Actas Gob" icon="📄" sub="Actas, CURP, RFC y trámites oficiales sin salir de casa." line="Nacimiento · Matrimonio · Defunción · CURP" benefits={["Entrega 3 a 8 horas hábiles"]} color="#f59e0b" img="/pose-actas.webp" sec="actas" pill="ACTAS GOB"/>

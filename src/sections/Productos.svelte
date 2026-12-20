@@ -2,6 +2,7 @@
 import {products} from '../data.js';import {serviceImage,serviceFallback} from '../service-images.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
 let {cat,title,sub,line,benefits,color,img,onopen,sec='',icon='◆'}= $props();
 let q=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),serv=$state(''),list=$state(false),items=$state([]),err=$state(''),loaded=$state(false);
+let fOpen=$state(false);let fAct=$derived((serv?1:0)+(preset?1:0)+(((min!==''&&min!=null)||(max!==''&&max!=null))?1:0)+(sort!=='rec'?1:0));
 const base=t=>{const x=t.replace(/^(Perfil|Cuenta)\s+/i,'').split(/[ ·—-]/)[0];return x==='IG'?'Instagram':x};
 const catLabel={streaming:'Streaming',software:'Software',redes:'Redes'}[cat]||title;
 $effect(()=>{loaded=false;items=[];serv='';q='';min='';max='';preset=0;sort='rec';err='';
@@ -32,7 +33,8 @@ function limpiar(){q='';min='';max='';preset=0;sort='rec';serv=''}
 let gridClass=$derived(cat==='streaming'||cat==='software'?'grid g7 compact-grid':'grid g5');
 </script>
 <div class="layout section-layout">
- <aside class="side">
+ <button class="side-toggle" aria-expanded={fOpen} onclick={()=>fOpen=!fOpen}><span>🔎 Filtros{#if fAct}<em>{fAct}</em>{/if}</span><span class="st-chev">{fOpen?'▴':'▾'}</span></button>
+ <aside class="side" class:open={fOpen}>
   {#if cat!=='software'}
    <h3>{cat==='redes'?'Red social':'Servicio'}</h3>
    <button class:on={!serv} onclick={()=>serv=''}><span>Todos</span>{#if loaded}<em>{items.length}</em>{/if}</button>
@@ -50,6 +52,7 @@ let gridClass=$derived(cat==='streaming'||cat==='software'?'grid g7 compact-grid
   {#each [['rec','Recomendado'],['menor','Precio menor'],['mayor','Precio mayor'],['nombre','Nombre A-Z']] as [v,l]}
    <button class:on={sort===v} onclick={()=>sort=v}><span>{l}</span></button>{/each}
   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
+  <button class="side-done" onclick={()=>fOpen=false}>Ver resultados</button>
  </aside>
  <div class="section-main">
   <Banner {title} {sub} {line} {benefits} {color} {img} {sec} {icon} wide covers={items.slice(0,3).map(x=>x.image)}/>

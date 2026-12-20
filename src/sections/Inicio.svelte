@@ -538,4 +538,15 @@ let todoVessel=$derived([
  .k-home *, .k-home *::before, .k-home *::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
  .k-reveal:global(.k-armed){opacity:1;transform:none;transition:none}
 }
+/* Móvil v12: hero en proporciones de app (texto y controles menos
+   grandes; flechas oscuras translúcidas en vez de blanco sólido).
+   El padding inferior de .k-slide-txt ya era 68px a ≤760, suficiente
+   para que el texto no toque los dots (bottom:18px). */
+@media(max-width:760px){
+ .k-slide-txt h3{font-size:26px;line-height:1.08}
+ .k-slide-txt p{font-size:15px}
+ .k-slide-price .amt{font-size:27px}
+ .k-arrow{width:42px;height:42px;background:#0d0f18cc;border:1px solid var(--line);color:#fff}
+ .k-cta{padding:11px 22px;font-size:14.5px}
+}
 </style>

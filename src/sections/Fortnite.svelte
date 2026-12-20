@@ -24,6 +24,7 @@ function normalize(x){
   desc:[type,detail,Number(x.finalPrice).toLocaleString('es-MX')+' pavos'].filter(Boolean).join(' · '),
   tags:[type,section].filter(Boolean),rank:x.layout?.rank??-999,priority:x.sortPriority||0,section};
 }
+function cargar(){ err='';
 getJSON('https://fortnite-api.com/v2/shop?language=es').then(d=>{
  const seen=new Set();
  items=(d.data?.entries||[]).map(normalize).filter(Boolean)
@@ -31,6 +32,8 @@ getJSON('https://fortnite-api.com/v2/shop?language=es').then(d=>{
   .filter(x=>{const k=x.section+'|'+x.title.toLowerCase();if(seen.has(k))return false;seen.add(k);return true});
  try{localStorage.setItem(CACHE,JSON.stringify({date:new Date().toISOString().slice(0,10),items}))}catch{}
 }).catch(e=>{if(!items.length)err=e.message});
+}
+cargar();
 let filtered=$derived(items.filter(x=>!q||(x.title+' '+x.desc+' '+x.section).toLowerCase().includes(q.toLowerCase())));
 let view=$derived(filtered.slice(page*50,page*50+50));
 function goPage(n){page=n;gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
@@ -40,7 +43,7 @@ function goPage(n){page=n;gridEl?.scrollIntoView({behavior:'smooth',block:'start
  <span class="count">{#if items.length}<b>{filtered.length.toLocaleString('es-MX')}</b> artículos · mostrando {view.length} · 50 por página{/if}</span>
  <input placeholder="Buscar en la tienda del día…" bind:value={q} oninput={()=>page=0} aria-label="Buscar en Fortnite">
 </div>
-{#if err}<p class="err">No se pudo cargar Fortnite.</p>
+{#if err}<p class="err">No se pudo cargar Fortnite.</p><button class="cta" onclick={cargar}>Reintentar</button>
 {:else if !items.length}<div class="grid g6" aria-busy="true">{#each Array(12) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>
 {:else if !view.length}<div class="empty">Sin resultados con esa búsqueda.</div>
 {:else}<div class="grid g6">{#each view as item (item.id)}<Card {item} {onopen}/>{/each}</div>
