@@ -1133,3 +1133,19 @@ aside.side .side-done{display:none}
 .group-rail button em{font-style:normal;background:#23263f;border-radius:99px;padding:1px 8px;font-size:11.5px}
 .group-rail button.on{background:linear-gradient(90deg,#7c3aed,#0d9488);border-color:transparent}
 .group-rail button.on em{background:#ffffff30}
+
+/* ===== Cuenta v20: resumen con últimos pedidos / bienvenida ===== */
+.welcome-card{margin-top:20px;background:linear-gradient(120deg,#7c3aed26,#0d948826);border:1px solid #8b5cf655;border-radius:14px;padding:16px}
+.welcome-card b{font-size:16px}
+.welcome-card p{color:#c9cede;font-size:13.5px;margin:6px 0 10px}
+.welcome-card ol{margin:0;padding-left:20px;display:grid;gap:7px;font-size:14px}
+.welcome-card li::marker{color:#22d3ee;font-weight:900}
+.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.quick-tile{background:#10121c;border:1px solid var(--line);border-radius:14px;padding:13px 14px;text-align:left;color:#fff;cursor:pointer;display:grid;gap:2px}
+.quick-tile b{font-size:14.5px}
+.quick-tile small{color:#9aa3b8;font-size:12.5px}
+.help-card{margin-top:16px;background:#10121c;border:1px solid var(--line);border-radius:14px;padding:15px 16px;display:flex;gap:12px;align-items:center}
+.help-card div{flex:1;display:grid;gap:2px}
+.help-card b{font-size:15px}
+.help-card small{color:#c9cede;font-size:13px}
+.help-card .add{flex:none}

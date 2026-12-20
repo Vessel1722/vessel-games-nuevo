@@ -1,5 +1,5 @@
 <script>
-import {money,img,favs,toggleFav,addCart} from './data.js';
+import {money,img,favs,toggleFav,addCart,countOnly,supaCount} from './data.js';
 import {sb,rpc,saveProfile,signOut,updatePassword} from './auth.js';
 import Chat from './Chat.svelte';
 import {onMount} from 'svelte';
@@ -7,6 +7,7 @@ let {user,profile,admin,onclose,onopen,onadmin,onlogin,recovery=false}=$props();
 let tab=$state(recovery?'datos':'cuenta'),orders=$state([]),wallet=$state(null),rewards=$state(null),busy=$state(true),err=$state(''),ok=$state(''),selected=$state(null),favList=$state([...favs]);
 let name=$state(profile?.name||''),phone=$state(profile?.phone||''),newPass=$state(''),newPass2=$state('');
 let supportTitle=$state(''),supportDetail=$state('');
+let cntCod=$state(0),cntCta=$state(0);
 onMount(()=>{const f=()=>favList=[...favs];addEventListener('favs',f);return()=>removeEventListener('favs',f)});
 const first=v=>Array.isArray(v)?v[0]:v;
 async function load(){
@@ -19,6 +20,9 @@ async function load(){
   if(o.status==='fulfilled'&&!o.value.error)orders=o.value.data||[];
   if(w.status==='fulfilled')wallet=first(w.value);
   if(r.status==='fulfilled')rewards=first(r.value);
+  try{const [cc,ct]=await Promise.allSettled([countOnly('vg_xbox_games','status=eq.active'),supaCount('vg_xbox_tr','select=slug&status=eq.active&limit=1')]);
+   if(cc.status==='fulfilled')cntCod=cc.value||0;
+   if(ct.status==='fulfilled')cntCta=ct.value?.total||0;}catch{}
  }catch(e){console.error(e);err='No se pudo cargar tu cuenta completa. Revisa tu conexión e intenta de nuevo.'}
  busy=false;
 }
@@ -50,6 +54,7 @@ async function support(){
  }catch(e){err=e.message||'No se pudo enviar.'}
  busy=false;
 }
+const goSection=s=>{try{location.hash=s}catch{};onclose()};
 const refLink=()=>profile?.referral_code?location.origin+location.pathname+'?ref='+encodeURIComponent(profile.referral_code):'';
 let copied=$state(false);
 function copyRef(){const url=refLink();if(!url)return;
@@ -78,8 +83,24 @@ function copyRef(){const url=refLink();if(!url)return;
  <article><small>Compras</small><b>{Number(profile?.total_purchases||orders.filter(o=>o.status==='entregado').length).toLocaleString('es-MX')}</b><span>pedidos entregados</span></article>
  <article><small>Pedidos</small><b>{orders.length}</b><span>en tu historial</span></article>
  <article><small>Favoritos</small><b>{favList.length}</b><span>guardados</span></article></div>
- {#if orders[0]}<h4>Pedido reciente</h4><button class="order-card" onclick={()=>{selected=orders[0];tab='pedidos'}}><span><b>#{orders[0].id} · {orders[0].product_title||orders[0].items?.[0]?.title||'Pedido'}</b><small>{when(orders[0].created_at)} · {statusLabel(orders[0].status)}</small></span><b>{money(orders[0].total)}</b></button>{/if}
  {#if refLink()}<h4>Tu link de referido</h4><div class="copy-row"><input readonly value={refLink()}><button class="viewbtn" onclick={copyRef}>{copied?'¡Copiado!':'Copiar'}</button></div>{/if}
+ {#if orders.length}
+ <h4>Tus últimos pedidos</h4>
+ {#each orders.slice(0,3) as o}<button class="order-card" onclick={()=>{selected=o;tab='pedidos'}}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{when(o.created_at)} · {statusLabel(o.status)}</small></span><b>{money(o.total)}</b></button>{/each}
+ {:else}
+ <div class="welcome-card"><b>Bienvenido a Vessel Games</b><p>Tu primera compra en 3 pasos:</p><ol>
+ <li>Elige un juego o servicio y dale Comprar.</li>
+ <li>Paga por OXXO, transferencia o Binance.</li>
+ <li>Recibe tu código o cuenta aquí mismo, en Mis pedidos.</li></ol></div>
+ {/if}
+ <h4>{orders.length?'Sigue comprando':'Empieza por aquí'}</h4>
+ <div class="quick-grid">
+  <button class="quick-tile" onclick={()=>goSection('xbox')}><b>Xbox Códigos</b><small>{cntCod?cntCod.toLocaleString('es-MX')+' juegos':'Juegos en código'}</small></button>
+  <button class="quick-tile" onclick={()=>goSection('cuentas')}><b>Xbox Cuentas</b><small>{cntCta?cntCta.toLocaleString('es-MX')+' juegos':'Juegos en cuenta nueva'}</small></button>
+  <button class="quick-tile" onclick={()=>goSection('coins')}><b>COINS</b><small>7 monedas</small></button>
+  <button class="quick-tile" onclick={()=>goSection('streaming')}><b>Streaming</b><small>Netflix, MAX y más</small></button>
+ </div>
+ <div class="help-card"><div><b>{orders.length?'¿Dudas con un pedido?':'¿Dudas para empezar?'}</b><small>Te ayudamos por mensajes, sin salir de tu cuenta.</small></div><button class="add" onclick={()=>tab='mensajes'}>Escribir</button></div>
 {:else if tab==='pedidos'}
  <h3>Mis pedidos</h3>
  {#if selected}<button class="link-btn" onclick={()=>selected=null}>← Todos mis pedidos</button>
