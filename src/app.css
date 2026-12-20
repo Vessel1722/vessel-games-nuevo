@@ -717,3 +717,28 @@ footer .logo .logo-mark{width:82px;height:66px}
  .g-packs{grid-template-columns:1fr}
  .g-pack-txt{font-size:14.5px}
 }
+
+/* ===== Panel admin v10: subtítulos de pestaña, Mando por entrega,
+   botón Eliminar y ajuste fino móvil. El scroll propio del panel
+   (.account-side/.account-main con overflow) no se toca. */
+.tab-sub{color:var(--mut);margin:-10px 0 16px;line-height:1.5}
+.kpis-3{grid-template-columns:repeat(3,1fr)}
+.editor-row .editor-save{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.danger-btn{border-color:#ff728566;color:#ff8a99;background:#2a1218}
+.danger-btn:hover{border-color:#ff7285;background:#3a1620}
+.danger-btn:disabled{opacity:.5}
+.account-main .tools .count{white-space:nowrap}
+.log-empty{border:1px dashed var(--line);border-radius:14px;padding:16px}
+@media(max-width:900px){.kpis-3{grid-template-columns:repeat(3,1fr)}.kpis-3 article{padding:13px}.kpis-3 b{font-size:23px}}
+@media(max-width:560px){
+ .editor-fields,.option-editor{grid-template-columns:1fr}
+ .tools input{min-width:0;flex:1 1 100%}
+ .tools select{flex:1 1 40%;min-width:0}
+ .kpis b{font-size:24px}
+ .kpis-3{grid-template-columns:1fr 1fr 1fr;gap:8px}
+ .kpis-3 article{padding:11px}
+ .kpis-3 b{font-size:19px}
+ .kpis-3 small{font-size:10px}
+ .editor-row .editor-save .add{min-width:0;flex:1}
+ .editor-row .editor-save .danger-btn{flex:1}
+}
