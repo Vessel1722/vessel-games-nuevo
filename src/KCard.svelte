@@ -1,0 +1,92 @@
+<script>
+/* Tarjeta de producto estilo Kinguin (muestra aprobada por Miguel,
+   2026-12-20): portada con fondo difuminado de la misma imagen y la
+   portada real en contain (1:1 sin recorte), badge de descuento ámbar,
+   distintivo de cuenta nueva en menta, título centrado, línea de
+   plataforma/entrega y barra de precio oscura con botón redondo +.
+   Solo se usa en Inicio; las demás secciones siguen con Card.svelte. */
+import {money,img} from './data.js';
+import {onMount} from 'svelte';
+let {item,onopen,small=false}=$props();
+let cur=$state(0);
+onMount(()=>{const c=()=>cur++;addEventListener('currency',c);return()=>removeEventListener('currency',c)});
+function cleanTitle(t){let x=String(t||'').replace(/\s*[—-]\s*Standard( Edition)?$/i,'').trim();
+ const m=x.match(/^(.*?)\s*[—-]\s*(.+)$/);
+ if(m&&m[1].toLowerCase().includes(m[2].toLowerCase().replace(/ edition$/i,'')))x=m[1].trim();
+ return x.replace(/\b(\w+(?: \w+)?) \1\b/i,'$1')}
+let title=$derived(cleanTitle(item.title));
+let disc=$derived(item.list&&item.list>item.price?Math.round((1-item.price/item.list)*100):0);
+let plat=$derived.by(()=>{const a=[];
+ const p=item.cuenta?String(item.desc||'').split('·')[0].trim():(item.region||String(item.desc||'').split('·')[0].trim());
+ if(p)a.push(p);
+ if(item.cuenta)a.push('Cuenta nueva');
+ else if(/código/i.test(item.delivery||''))a.push('En código');
+ else if(item.options?.length)a.push(item.tags?.[0]||'Varias opciones');
+ else if(item.delivery)a.push(item.delivery);
+ return a.slice(0,2)});
+function open(){if(!item.soldout)onopen?.({...item,title})}
+</script>
+<article class="kcard" class:small class:soldout={item.soldout}>
+ <button class="kcover" onclick={open} aria-label={title} disabled={item.soldout}>
+  <span class="kblur" style="--kimg:url('{img(item.image,320)}')"></span>
+  {#if item.image}<img loading="lazy" decoding="async" src={img(item.image,640)} alt={title} onerror={e=>{e.currentTarget.src=item.fallbackImage||'/logo-vessel.webp'}}>{:else}<span class="knoimg">VESSEL<br>GAMES</span>{/if}
+  {#if disc>=1}<span class="koff">-{disc}%</span>{/if}
+  {#if item.soldout}<span class="knew agotado">Agotado</span>{:else if item.cuenta}<span class="knew">Cuenta nueva</span>{/if}
+ </button>
+ <div class="kbody">
+  <h4><button class="ktitle" onclick={open} disabled={item.soldout}>{title}</button></h4>
+  {#if plat.length}<div class="kplat">{#each plat as p,i}{#if i}<span class="kdot"></span>{/if}<span>{p}</span>{/each}</div>{/if}
+ </div>
+ {#key cur}<div class="kprice">
+  <span class="kold">{#if disc>=1}<s>{money(item.list)}</s>{/if}</span>
+  <span class="know">{#if item.from}<small>desde</small>{/if}{money(item.price)}</span>
+  <button class="kadd" onclick={open} disabled={item.soldout} aria-label="Ver {title}">
+   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+ </div>{/key}
+</article>
+<style>
+.kcard{--ks:#16161f;--kline:#262633;--kprice:#0f0f16;--kamber:#f59e0b;--kp:#8b5cf6;--kp2:#7c3aed;--kmut:#9d9dab;
+ background:var(--ks);border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.35);display:flex;flex-direction:column;position:relative;transition:transform .25s ease,box-shadow .25s ease}
+.kcard:hover{transform:translateY(-5px);box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.kcover{position:relative;border:0;padding:0;aspect-ratio:4/3.4;overflow:hidden;background:#22232f;display:block;width:100%;cursor:pointer}
+.kcover:disabled{cursor:default}
+.kblur{position:absolute;inset:-18px;background-image:var(--kimg);background-size:cover;background-position:center;filter:blur(16px) brightness(.75);transform:scale(1.15)}
+.kcover img{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;transition:transform .45s ease;display:block}
+.kcard:hover .kcover img{transform:scale(1.07)}
+.knoimg{position:relative;z-index:1;display:grid;place-items:center;height:100%;color:var(--kp);font-weight:950;letter-spacing:.12em;text-align:center}
+.koff{position:absolute;z-index:2;top:0;left:0;background:var(--kamber);color:#241a00;font-weight:900;font-size:12.5px;padding:5px 12px 6px 9px;border-radius:0 0 12px 0}
+.knew{position:absolute;z-index:2;top:0;right:0;background:var(--mint);color:#04362c;font-weight:900;font-size:10.5px;letter-spacing:.05em;padding:5px 9px;border-radius:0 0 0 12px;text-transform:uppercase}
+.knew.agotado{background:var(--red);color:#fff}
+.kcard.soldout .kcover img{filter:grayscale(.75);opacity:.62}
+.kbody{padding:12px 14px 10px;display:flex;flex-direction:column;gap:7px;flex:1}
+.kbody h4{margin:0;font-size:14.5px;font-weight:800;line-height:1.3;text-align:center}
+.ktitle{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}
+.ktitle:disabled{cursor:default}
+.kplat{display:flex;justify-content:center;gap:8px;align-items:center;color:#9a9aa6;font-size:11.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;margin-top:auto;flex-wrap:wrap;text-align:center}
+.kdot{width:4px;height:4px;border-radius:50%;background:#3d3d4f;flex:none}
+.kprice{margin-top:auto;background:var(--kprice);color:#fff;border-top:1px solid var(--kline);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px}
+.kold{font-size:12.5px;font-weight:700;color:#9a9aa8;min-width:1px}
+.know{font-size:19px;font-weight:900;white-space:nowrap}
+.know small{font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--kmut);margin-right:5px}
+.kadd{border:0;background:var(--kp);color:#fff;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;transition:background .2s,transform .2s;flex:none;cursor:pointer}
+.kadd:hover:not(:disabled){background:var(--kp2);transform:scale(1.12) rotate(90deg)}
+.kadd:disabled{opacity:.4;cursor:default}
+.kcard.small .kbody h4{font-size:13px}
+.kcard.small .know{font-size:16.5px}
+.kcard.small .kcover{aspect-ratio:4/3}
+/* Barra de precio compacta: en tarjetas angostas (recomendados 2×2 y
+   móvil) el precio anterior se resume en el badge -% y el «desde» va
+   apilado sobre el precio; si no, los textos se enciman. */
+.kcard.small .kprice{padding:8px 10px}
+.kcard.small .kold{display:none}
+.kcard.small .know{display:flex;flex-direction:column;line-height:1.1}
+.kcard.small .know small{margin:0 0 1px}
+@media(max-width:900px){
+ .kcard .kprice{padding:8px 10px}
+ .kcard .kold{display:none}
+ .kcard .know{display:flex;flex-direction:column;line-height:1.1}
+ .kcard .know small{margin:0 0 1px}
+}
+@media(prefers-reduced-motion:reduce){.kcard,.kcover img,.kadd{transition:none}.kcard:hover{transform:none}.kcard:hover .kcover img{transform:none}}
+</style>
