@@ -4,13 +4,26 @@ let {onopen,go}= $props();
 /* Snapshot local: Inicio pinta al instante con la última copia buena
    (sin skeletons, sin contadores en — y sin Recomendado vacío) y los
    datos reales refrescan encima en segundo plano. */
-const SNAP_KEY='vg_nuevo_inicio_v3';
+/* v4: la llave v3 quedó invalidada a propósito (2026-12-20). En el
+   navegador de Miguel un snapshot v3 guardaba precios de Streaming
+   incorrectos (los 4 servicios en $200) y el Inicio los pintaba tal
+   cual desde localStorage; al cambiar la llave, ese snapshot envenenado
+   se ignora y el Inicio arranca de las fuentes reales. */
+const SNAP_KEY='vg_nuevo_inicio_v4';
 const SNAP=(()=>{try{const c=JSON.parse(localStorage.getItem(SNAP_KEY)||'null');
  return c&&Date.now()-c.ts<864e5?c:{}}catch{return{}}})();
 let ofertas=$state(SNAP.ofertas||[]),cuentas=$state(SNAP.cuentas||[]),streaming=$state(SNAP.streaming||[]),
  gp=$state(SNAP.gp||[]),ff=$state(SNAP.ff||null),ffArt=$state(SNAP.ffArt||''),
  ticker=$state(SNAP.ticker||[]),cur=$state(0),cuentasTotal=$state(SNAP.cuentasTotal||0),counts=$state(SNAP.counts||{});
-$effect(()=>{try{localStorage.setItem(SNAP_KEY,JSON.stringify({ts:Date.now(),
+/* El snapshot SOLO se guarda cuando las fuentes con precios ya
+   respondieron en esta sesión (ofertas, cuentas, streaming, Game Pass
+   y gaming). Antes se guardaba en cada montaje, así que un snapshot
+   con precios malos renovaba su propia vigencia de 24 h en cada
+   visita y nunca expiraba: los precios incorrectos se quedaban
+   pintados aunque la fuente real dijera otra cosa. */
+let snapOk=$state(0);
+const snapMark=()=>{snapOk++};
+$effect(()=>{if(snapOk<5)return;try{localStorage.setItem(SNAP_KEY,JSON.stringify({ts:Date.now(),
  ofertas,cuentas,streaming,gp,ff,ffArt,ticker,cuentasTotal,counts}))}catch{}});
 /* Listener con limpieza al desmontar (patrón de Card/Account): sin
    esto, cada visita a Inicio dejaba un listener global más vivo. */
@@ -38,7 +51,7 @@ let slides=$derived.by(()=>{const s=[
   cta:'Ver Xbox Cuentas',act:()=>go('cuentas')});
  if(gp.length&&gpTrial&&gpPersonal)s.push({key:'gp',img:'/gamepass.webp',kick:'Gaming · Suscripciones',
   title:'Game Pass <span class="hl">Ultimate</span>',
-  desc:'Trial para cuentas nuevas '+money(gpTrial)+' · Personal no acumulable '+money(gpPersonal)+', en cuenta nueva.',
+  desc:'En código: Trial para cuentas nuevas '+money(gpTrial)+' · Personal no acumulable '+money(gpPersonal)+'.',
   cta:'Ver Game Pass',act:()=>document.getElementById('k-gamepass')?.scrollIntoView({behavior:'smooth'})});
  return s});
 $effect(()=>{if(carr>=slides.length)carr=0});
@@ -87,7 +100,7 @@ supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,genero
   const rest=pool.filter(x=>!required.some(r=>r.slug===x.slug));
   const dia=Math.floor(Date.now()/864e5),start=rest.length>10?(dia*10)%(rest.length-10):0;
   let pick=[...rest.slice(start,start+10),...required];
-  ofertas=pick.slice(0,12).map(map)}).catch(()=>{});
+  ofertas=pick.slice(0,12).map(map);snapMark()}).catch(()=>{});
 (async()=>{try{
  const sel='select=slug,title,image,venta_mxn,mx,platform&status=eq.active&venta_mxn=gte.20&venta_mxn=lte.55&order=mx.desc,venta_mxn.asc,slug.asc';
  const noBundle=x=>!/bundle|paquete|collection|colecci|pack|trilogy|trilog/i.test(x.title);
@@ -98,19 +111,24 @@ supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,genero
  const mezcla=[];const a=clas.filter(noBundle),b=tre.filter(noBundle),c=one.filter(noBundle);
  for(let i=0;i<6;i++){if(b[i])mezcla.push(b[i]);if(a[i])mezcla.push(a[i])}
  cuentas=[...mezcla,...c].slice(0,12).map(x=>({id:'cta-'+x.slug,title:x.title,image:x.image,price:x.venta_mxn,list:x.mx>x.venta_mxn?x.mx:null,from:true,tag:'Xbox Cuentas',categoryLabel:'Xbox Cuentas',delivery:'Se entrega en cuenta nueva',desc:x.platform,cuenta:true,sec:'cuentas',copyLink:true}));
- const {total}=await supaCount('vg_xbox_tr','select=slug&status=eq.active&limit=1');cuentasTotal=total;
+ const {total}=await supaCount('vg_xbox_tr','select=slug&status=eq.active&limit=1');cuentasTotal=total;snapMark();
 }catch{}})();
 /* Fila Streaming agrupada como la sección: 16 productos. */
 products('streaming').then(d=>{const rank=p=>/viki/i.test(p.title)?0:/youtube/i.test(p.title)?1:/spotify/i.test(p.title)?2:3;
  streaming=[...d].sort((a,b)=>rank(a)-rank(b)).slice(0,12).map(p=>{const opts=(p.options||[]).filter(o=>o.price>0);
- return{id:'streaming-'+p.id,title:p.title,image:serviceImage('streaming',p.title),price:opts[0]?.price||0,from:opts.length>1,tag:'Streaming',categoryLabel:'Streaming',options:opts,desc:p.description,badge:p.soldout?'Agotado':(p.badge||'Disponible'),fit:'contain',fallbackImage:'/servicios/streaming.webp',watermark:true,soldout:p.soldout,cta:'Ver opciones',delivery:'Perfil o cuenta · ver variantes',tags:[opts[0]?.name].filter(Boolean)}})}).catch(()=>{});
+ return{id:'streaming-'+p.id,title:p.title,image:serviceImage('streaming',p.title),price:opts[0]?.price||0,from:opts.length>1,tag:'Streaming',categoryLabel:'Streaming',options:opts,desc:p.description,badge:p.soldout?'Agotado':(p.badge||'Disponible'),fit:'contain',fallbackImage:'/servicios/streaming.webp',watermark:true,soldout:p.soldout,cta:'Ver opciones',delivery:'Perfil o cuenta · ver variantes',tags:[opts[0]?.name].filter(Boolean)}});snapMark()}).catch(()=>{});
 fetch('/api/gamepass-precios').then(r=>r.ok?r.json():null).then(d=>{
  const nom={trial:'Game Pass Ultimate · Trial (cuentas nuevas)',personal:'Game Pass Ultimate · Personal (no acumulable)'};
  gp=(d?.productos||[]).filter(p=>p.estado==='activo'&&nom[p.tipo])
-  .map(p=>({id:'gp-'+p.tipo,title:nom[p.tipo],price:p.precio_venta,list:p.xbox_precio,tag:'Game Pass',categoryLabel:'Game Pass',delivery:'Se entrega en cuenta nueva',cuenta:true,image:'/gamepass.webp',watermark:true,desc:'Xbox One / Series · cuenta nueva'}));
+  /* Game Pass es EN CÓDIGO (regla de Miguel, 2026-12-20): nada de
+     distintivo ni texto de cuenta nueva. Solo el Trial es código
+     para cuenta nueva y solo él lleva esa nota, en su descripción. */
+  .map(p=>({id:'gp-'+p.tipo,title:nom[p.tipo],price:p.precio_venta,list:p.xbox_precio,tag:'Game Pass',categoryLabel:'Game Pass',delivery:'Se entrega en código',image:'/gamepass.webp',watermark:true,desc:p.tipo==='trial'?'Código para cuenta nueva · Xbox One / Series':'Xbox One / Series · en código'}));
+ snapMark();
 }).catch(()=>{});
 products('gaming').then(d=>{const p=d.find(x=>x.title.toLowerCase().includes('free fire'));
- if(p)ff={id:'coin-'+p.id,title:'Diamantes Free Fire',image:serviceImage('gaming',p.title),fallbackImage:'/servicios/coins-free-fire.webp',watermark:true,price:minPrice(p),from:true,tag:'Coins',categoryLabel:'Coins',options:p.options,desc:'Recarga diamantes al mejor precio, con entrega rápida.'}}).catch(()=>{});
+ if(p)ff={id:'coin-'+p.id,title:'Diamantes Free Fire',image:serviceImage('gaming',p.title),fallbackImage:'/servicios/coins-free-fire.webp',watermark:true,price:minPrice(p),from:true,tag:'Coins',categoryLabel:'Coins',options:p.options,desc:'Recarga diamantes al mejor precio, con entrega rápida.'}
+ snapMark()}).catch(()=>{});
 /* Arte del banner lateral: la temporada vigente de Free Fire, de la
    misma tabla que alimenta COINS (editable en el panel). Si no hay
    temporada con imagen, se usa la imagen de servicio estilo G. */
@@ -142,7 +160,7 @@ let todoVessel=$derived([
  ['cuentas','👤','Xbox Cuentas',cuentasTotal?cuentasTotal.toLocaleString('es-MX')+' juegos':'Cuenta nueva'],
  ['streaming','🍿','Streaming','16 productos'],['software','💻','Software',(counts.software||16)+' productos'],
  ['actas','📄','Actas Gob','127 trámites'],['redes','📱','Redes',counts.redes?counts.redes+' servicios':'Seguidores y likes'],
- ['xbox','🏆','Game Pass','Código y cuenta nueva'],['coins','💎','Diamantes Free Fire','Recarga por ID'],
+ ['xbox','🏆','Game Pass','En código · Trial y Personal'],['coins','💎','Diamantes Free Fire','Recarga por ID'],
  ['coins','🎖️','CODPoints','Warzone · Xbox'],['coins','⛏️','Pavos Fortnite','Regalo a tu cuenta'],
  ['actas','🎓','Certificados','Primaria · Secundaria · Preparatoria'],['actas','🏥','Seguro médico','Alta IMSS y vigencia'],
  ['coins','🎮','Gaming','Monedas y recargas'],['cuentas','🕹️','Xbox Clásicos','Clásico y Xbox 360 en cuenta nueva']]);
@@ -250,7 +268,7 @@ let todoVessel=$derived([
  {#if gp.length}<section class="k-block k-reveal" id="k-gamepass" use:reveal>
   <div class="k-sec-head">
    <h2>Game Pass <span class="hl">Ultimate</span></h2>
-   <p>cuenta nueva · precios vigentes de la tienda</p>
+   <p>en código · precios vigentes de la tienda</p>
   </div>
   <div class="k-grid gp">
    {#each gp as item (item.id)}<KCard {item} {onopen}/>{/each}
