@@ -494,7 +494,9 @@ let todoVessel=$derived([
    propia de 4 con tarjetas a doble ancho (2 por fila). */
 .k-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
 .k-grid.gp{grid-template-columns:repeat(4,1fr)}
-.k-grid.gp>*{grid-column:span 2}
+/* Los hijos son componentes KCard: sin :global() Svelte poda la
+   regla y el span nunca aplicaba (auditoría v19). */
+.k-grid.gp>:global(*){grid-column:span 2}
 @media(min-width:1081px) and (max-width:1280px){
  .k-grid{grid-template-columns:repeat(4,1fr)}
 }
@@ -552,7 +554,7 @@ let todoVessel=$derived([
  .k-side{display:none}
  .k-grid{grid-template-columns:repeat(3,1fr)}
  .k-grid.gp{grid-template-columns:repeat(2,1fr)}
- .k-grid.gp>*{grid-column:auto}
+ .k-grid.gp>:global(*){grid-column:auto}
 }
 @media(max-width:760px){
  .k-hero-labels{display:block}
