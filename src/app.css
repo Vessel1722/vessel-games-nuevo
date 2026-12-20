@@ -1044,3 +1044,55 @@ aside.side .side-done{display:none}
 .card .add.buy.buynow:hover{filter:brightness(1.1)}
 .card .add.addcart.solo{background:linear-gradient(90deg,#7c3aed,#9333ea);border:0;color:#fff;margin-top:auto}
 .card .add.addcart.solo:hover{filter:brightness(1.1)}
+
+/* ===== Móvil v16 (2026-12-20) =====
+   Ronda 2 pedida por Miguel: el encabezado móvil pierde el botón
+   Carrito (ya vive en la barra inferior) y a cambio muestra las
+   redes sociales; las tarjetas de rejilla se acortan (la descripción
+   y los chips se quedan solo en la ficha); y el panel del cliente
+   pasa a hoja de app profesional: avatar con la inicial del cliente,
+   pestañas en píldoras con scroll horizontal y KPIs en una tira. */
+.acc-avatar{width:84px;height:84px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#0d9488);color:#fff;font-weight:900;font-size:34px;display:grid;place-items:center;flex:none}
+@media(max-width:900px){
+ .account-side{display:grid;grid-template-columns:42px minmax(0,1fr);grid-template-areas:'av nm' 'av em' 'nv nv';align-items:center;column-gap:11px;padding:14px 16px 10px}
+ .acc-avatar{grid-area:av;width:42px;height:42px;font-size:19px}
+ .account-side h2{grid-area:nm;margin:0;font-size:17px;line-height:1.15;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .account-side .side-email{grid-area:em;margin:0;font-size:12.5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .account-side nav{grid-area:nv;display:flex;flex-direction:row;gap:7px;margin-top:11px;padding-bottom:2px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+ .account-side nav::-webkit-scrollbar{display:none}
+ .account-side nav button{flex:none;justify-content:center;padding:8px 13px;font-size:13px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+ .account-side nav button.on{background:linear-gradient(90deg,#7c3aed,#0d9488);border-color:transparent;color:#fff}
+ .account-main{padding:16px}
+ .kpis{display:flex;gap:0;padding:0;background:#10121c;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+ .kpis article{flex:1;min-width:0;background:none;border:0;border-radius:0;padding:11px 4px;text-align:center}
+ .kpis article+article{border-left:1px solid var(--line)}
+ .kpis small{font-size:9.5px;letter-spacing:.08em}
+ .kpis b{font-size:19px;margin:3px 0 0}
+ .kpis span{display:none}
+ .copy-row input{font-size:12.5px}
+ .order-card{padding:12px 13px}
+}
+@media(max-width:760px){
+ .cartbtn{display:none}
+ .social-circles{display:flex;margin-left:auto;gap:7px}
+ .social-circles a{width:36px;height:36px}
+ .social-circles a svg{width:17px;height:17px}
+ .card:not(.list) .card-desc{display:none}
+ .card:not(.list) .card-tags{display:none}
+ .card .body{padding:10px 11px 11px}
+ .card .body h3{margin:3px 0 1px;min-height:0}
+ .card .delivery{font-size:12px;margin-top:3px}
+ .card .price{margin:4px 0 6px}
+ .card .add{padding:9px 8px;font-size:13.5px;line-height:1.15}
+ /* Barrido v16: en la rejilla Game Pass del Inicio (tarjetas de
+    ~171px) la barra de precio de KCard no cabía y el botón «+» de
+    agregar quedaba recortado por el borde; se compacta solo ahí
+    (el tachado ya vive en el badge -% de la portada). */
+ .k-grid.gp .kcard .kprice.kprice{padding:9px 10px;gap:6px}
+ .k-grid.gp .kcard .kold.kold{display:none}
+ .k-grid.gp .kcard .know.know{font-size:16px}
+ .k-grid.gp .kcard .kbuy.kbuy,.k-grid.gp .kcard .kadd.kadd{width:32px;height:32px}
+}
+@media(max-width:560px){
+ .account{width:100%;max-height:100dvh;border-radius:0}
+}

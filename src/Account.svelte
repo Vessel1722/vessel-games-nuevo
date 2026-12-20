@@ -53,10 +53,14 @@ async function support(){
  busy=false;
 }
 const refLink=()=>profile?.referral_code?location.origin+location.pathname+'?ref='+encodeURIComponent(profile.referral_code):'';
+let copied=$state(false);
+function copyRef(){const url=refLink();if(!url)return;
+ const done=()=>{copied=true;setTimeout(()=>copied=false,1800)};
+ (navigator.clipboard?.writeText(url)||Promise.reject()).then(done).catch(()=>{try{const ta=document.createElement('textarea');ta.value=url;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done()}catch{}})}
 </script>
 <div class="overlay account-overlay" role="dialog" aria-label="Mi cuenta"><div class="account">
 <button class="x" onclick={onclose} aria-label="Cerrar">×</button>
-<aside class="account-side"><img src="/vesselito.webp" alt="Vesselito"><h2>{profile?.name||'Mi cuenta'}</h2><p class="side-email" title={user?.email}>{user?.email}</p>
+<aside class="account-side"><div class="acc-avatar" aria-hidden="true">{(profile?.name||user?.email||'V').trim().charAt(0).toUpperCase()}</div><h2>{profile?.name||'Mi cuenta'}</h2><p class="side-email" title={user?.email}>{user?.email}</p>
 <nav>
  <button class:on={tab==='cuenta'} onclick={()=>tab='cuenta'}>Mi cuenta</button>
  <button class:on={tab==='pedidos'} onclick={()=>tab='pedidos'}>Mis pedidos {#if orders.length}<em>{orders.length}</em>{/if}</button>
@@ -77,7 +81,7 @@ const refLink=()=>profile?.referral_code?location.origin+location.pathname+'?ref
  <article><small>Pedidos</small><b>{orders.length}</b><span>en tu historial</span></article>
  <article><small>Favoritos</small><b>{favList.length}</b><span>guardados</span></article></div>
  {#if orders[0]}<h4>Pedido reciente</h4><button class="order-card" onclick={()=>{selected=orders[0];tab='pedidos'}}><span><b>#{orders[0].id} · {orders[0].product_title||orders[0].items?.[0]?.title||'Pedido'}</b><small>{when(orders[0].created_at)} · {statusLabel(orders[0].status)}</small></span><b>{money(orders[0].total)}</b></button>{/if}
- {#if refLink()}<h4>Tu link de referido</h4><div class="copy-row"><input readonly value={refLink()}><button class="viewbtn" onclick={()=>navigator.clipboard.writeText(refLink())}>Copiar</button></div>{/if}
+ {#if refLink()}<h4>Tu link de referido</h4><div class="copy-row"><input readonly value={refLink()}><button class="viewbtn" onclick={copyRef}>{copied?'¡Copiado!':'Copiar'}</button></div>{/if}
 {:else if tab==='pedidos'}
  <h3>Mis pedidos</h3>
  {#if selected}<button class="link-btn" onclick={()=>selected=null}>← Todos mis pedidos</button>
