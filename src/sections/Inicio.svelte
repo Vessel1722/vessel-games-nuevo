@@ -61,13 +61,25 @@ let destFilter=$state('all');
 let destacados=$derived.by(()=>[...cuentas.slice(0,6).map(x=>({...x,kcat:'cuentas'})),
  ...streaming.slice(0,2).map(x=>({...x,kcat:'streaming'}))]);
 let destacadosVis=$derived(destFilter==='all'?destacados:destacados.filter(x=>x.kcat===destFilter));
-/* Aparición al hacer scroll, como la muestra (con limpieza). */
-function reveal(node){node.classList.add('k-reveal');
- if(matchMedia('(prefers-reduced-motion: reduce)').matches){node.classList.add('in');return{}}
- const io=new IntersectionObserver(es=>{es.forEach((en,i)=>{if(en.isIntersecting){
-  en.target.style.animationDelay=(i%4)*70+'ms';en.target.classList.add('in');io.unobserve(en.target)}})},
+/* Aparición al hacer scroll como MEJORA PROGRESIVA: el contenido es
+   VISIBLE por defecto (CSS base sin opacidad 0). Solo se oculta cuando
+   hay IntersectionObserver disponible y el nodo ya quedó observado
+   (clase k-armed), y un temporizador de seguridad lo revela sí o sí
+   aunque el observador nunca entregue callbacks: ningún bloque puede
+   quedarse invisible esperando al scroll. Las clases de estado van con
+   :global() en el CSS porque Svelte poda del selector compilado las
+   clases que no aparecen en el markup (eso rompía el .in anterior). */
+function reveal(node){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||!('IntersectionObserver' in window))return{};
+ node.classList.add('k-armed');
+ let shown=false,timer;
+ const io=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting)show()})},
   {threshold:.05,rootMargin:'220px 0px'});
- io.observe(node);return{destroy(){io.disconnect()}}}
+ function show(){if(shown)return;shown=true;clearTimeout(timer);io.disconnect();
+  node.classList.add('in')}
+ io.observe(node);
+ timer=setTimeout(show,1600);
+ return{destroy(){clearTimeout(timer);io.disconnect()}}}
 supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,generos&status=eq.active&price=lte.300&order=price.asc,slug.asc&limit=60')
  .then(d=>{const map=x=>({id:'cod-'+x.slug,title:x.title,image:x.image,price:x.price,list:x.precio_lista,tag:'Xbox',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.generos||x.platform});
   const pool=d.filter(x=>!/grand theft|office/i.test(x.title));
@@ -415,9 +427,9 @@ let todoVessel=$derived([
 .ticker-track span b{color:var(--mint)}
 /* Bloques */
 .k-block{padding:34px 0 6px}
-.k-reveal{opacity:0}
-.k-reveal.in{animation:kreveal .65s cubic-bezier(.2,.8,.25,1) both;opacity:1}
-@keyframes kreveal{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.k-reveal{opacity:1}
+.k-reveal:global(.k-armed){opacity:0;transform:translateY(24px);transition:opacity .65s cubic-bezier(.2,.8,.25,1),transform .65s cubic-bezier(.2,.8,.25,1)}
+.k-reveal:global(.k-armed.in){opacity:1;transform:none}
 .k-sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:16px;flex-wrap:wrap}
 .k-sec-head h2{margin:0;font-size:clamp(21px,3vw,27px);font-weight:900;font-style:italic;text-transform:uppercase;color:var(--txt)}
 .k-sec-head h2 .hl{color:var(--kps)}
@@ -506,7 +518,6 @@ let todoVessel=$derived([
 }
 @media(prefers-reduced-motion:reduce){
  .k-home *, .k-home *::before, .k-home *::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
- .k-reveal{opacity:1}
- .k-reveal.in{animation:none}
+ .k-reveal:global(.k-armed){opacity:1;transform:none;transition:none}
 }
 </style>
