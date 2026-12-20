@@ -88,7 +88,7 @@ const needsData=()=>items.some(x=>/free fire|mobile legends|redes|actas|coins|di
 {#if err}<p class="note">{err}</p>{/if}
 </section><aside class="summary"><h3>Resumen</h3>
 {#each items as x}<div class="row"><span>{x.title}{#if x.cuenta}<br><small>Cuenta nueva</small>{/if}</span><b>{money(x.price)}</b></div>{/each}
-{#if cuenta>0}<p class="desc">Cuenta nueva: {money(cuenta)} de $200 MXN mínimo.</p>{/if}
+{#if cuenta>0}<p class="desc">Cuenta nueva: {money(cuenta)} de $200 MXN mínimo.{#if cuenta<200} <b style="color:#ff7285">Te faltan {money(200-cuenta)} en juegos de cuenta nueva.</b>{:else} <b style="color:var(--mint,#34d399)">✓ Mínimo completado.</b>{/if}</p>{/if}
 <p class="summary-total">Total <b>{money(total)}</b></p><p class="desc">Precios finales en MXN. Sin cargos escondidos.</p>
 {#if buynow}<p class="desc">⚡ Compra directa: este pedido va solo, sin tocar lo que tengas guardado en tu carrito.</p>{/if}
 </aside></div>

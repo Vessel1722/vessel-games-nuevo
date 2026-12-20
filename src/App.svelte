@@ -81,11 +81,13 @@ async function openCheckout(buy=null){try{await ensureAuth()}catch(e){showError(
 /* Compra directa desde una tarjeta: compra inmediata de UN producto
    ya definido (sin variantes por elegir). Las tarjetas con opciones
    pasan por el modal, que tiene su propio «Comprar ahora». Xbox
-   Cuentas NUNCA entra aquí: sus tarjetas no reciben onbuy y el
-   modal lo bloquea con detail.cuenta (se compra en combo). */
-function buyNow(item){if(!item||item.soldout||item.cuenta||item.options?.length)return;openCheckout([item])}
+   Cuentas (regla v14, Miguel 2026-12-20): SOLO entra si el juego por
+   sí solo completa la compra mínima (precio >= $200 MXN); los de
+   menos se compran en combo por el carrito, sin compra directa. */
+function buyNow(item){if(!item||item.soldout||item.options?.length)return;if(item.cuenta&&!(+item.price>=200))return;openCheckout([item])}
 function buySelected(){
- if(!detail||detail.soldout||detail.cuenta)return;
+ if(!detail||detail.soldout)return;
+ if(detail.cuenta&&!(+detail.price>=200))return;
  if(detail.options?.length){if(!selOpt)return;const it={...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+selOpt.name,price:selOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill};detail=null;openCheckout([it])}
  else{const it=detail;detail=null;openCheckout([it])}
 }
@@ -228,7 +230,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#if detail.image}<div class="pm-img" class:service={detail.watermark} class:game={!detail.watermark}><img src={img(detail.image,640)} alt={modalTitle}></div>{:else}<div class="pm-img noimg">VESSEL<br>GAMES</div>{/if}
 <div class="pm-pricebox"><span class="pm-pk">Precio final</span><span class="pm-price">{money(modalPrice)}</span>{#if modalList}<s class="pm-list">{money(modalList)}</s>{/if}</div>
 <button class="add buy pm-add" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>
-{#if !detail.cuenta}<button class="add buynow pm-buy" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={buySelected}>⚡ Comprar ahora</button>{/if}
+{#if !detail.cuenta||detail.price>=200}<button class="add buynow pm-buy" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={buySelected}>⚡ Comprar ahora</button>{/if}
 {#if detail.soldout}<p class="note">Sin existencia por el momento.</p>{/if}
 <p class="pm-pay"><b>Pago seguro</b> · BBVA · Spin by OXXO · Binance Pay<br>Precio final en MXN, sin cargos escondidos.</p>
 </aside>
@@ -245,15 +247,19 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
  <span class="pm-var-price">{money(o.price)}</span>
  <span class="pm-plus" role="button" aria-label="Agregar {o.name} al carrito" onclick={e=>{e.stopPropagation();addOption(o)}}>{selOpt===o?'✓':'+'}</span>
 </div>{/each}</div>{/if}
-{#if detail.cuenta}<p class="note">Compra mínima $200 MXN en juegos en cuenta nueva. Se entrega en cuenta nueva, solo para ti.</p>{/if}
+{#if detail.cuenta}<p class="note">{#if detail.price>=200}Este juego solo ya completa la compra mínima de $200 MXN de cuenta nueva: puedes comprarlo directo o agregarlo al carrito.{:else}Compra mínima $200 MXN en juegos en cuenta nueva: agrégalo al carrito y completa los $200 con otros juegos de esta sección.{/if} Se entrega en cuenta nueva, solo para ti.</p>{/if}
 <div class="pm-trust"><span><b>✓</b> Compra protegida</span><span><b>✓</b> Precio final en MXN</span><span><b>✓</b> Soporte por chat</span></div>
 </div>
-<div class="pm-bar"><div class="pm-bar-price"><span>Precio final</span><b>{money(modalPrice)}</b></div><button class="add buy" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>{#if !detail.cuenta}<button class="add buynow" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={buySelected}>⚡ Comprar</button>{/if}</div>
+<div class="pm-bar"><div class="pm-bar-price"><span>Precio final</span><b>{money(modalPrice)}</b></div><button class="add buy" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>{#if !detail.cuenta||detail.price>=200}<button class="add buynow" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={buySelected}>⚡ Comprar</button>{/if}</div>
 </div></div>{/if}
 {#if toast}<button class="toast" onclick={()=>{toast='';showCart=true}}>{toast} · Ver carrito</button>{/if}
 {#if showCart}<div class="overlay" style="place-items:stretch"><aside class="drawer"><button class="x" onclick={()=>showCart=false}>×</button><h2>Tu carrito</h2>
 {#each items as x}<div class="row"><span>{x.title}<br><b>{money(x.price)}</b></span><button onclick={()=>removeCart(x.id)}>Quitar</button></div>{:else}<p>Tu carrito está vacío.</p>{/each}
-{#if cuentaTotal>0&&cuentaTotal<200}<p class="note">Compra mínima $200 MXN solo en cuenta nueva: llevas {money(cuentaTotal)}, te faltan {money(200-cuentaTotal)}.</p>{/if}
+{#if cuentaTotal>0}<div class="cta-progress">
+ <div class="cta-progress-head"><span>🖥️ Cuenta nueva: llevas <b>{money(cuentaTotal)}</b> de {money(200)}</span>{#if cuentaTotal>=200}<span class="cta-ok">✓ Mínimo completado</span>{/if}</div>
+ <div class="cta-bar" role="progressbar" aria-valuemin="0" aria-valuemax="200" aria-valuenow={Math.min(200,cuentaTotal)} aria-label="Progreso de la compra mínima de cuenta nueva"><i style="width:{Math.min(100,cuentaTotal/2)}%"></i></div>
+ {#if cuentaTotal<200}<p class="note">Te faltan {money(200-cuentaTotal)} en juegos de cuenta nueva para liberar esa parte de la compra. El mínimo de $200 aplica solo a los juegos en cuenta nueva, no a todo el carrito.</p>{/if}
+</div>{/if}
 <p style="font-size:19px">Total <b>{money(total)}</b></p><button class="add buy" disabled={!items.length||(cuentaTotal>0&&cuentaTotal<200)} onclick={()=>openCheckout()}>Ir a pagar</button></aside></div>{/if}
 
 {#if showAuth&&AuthModal}<AuthModal next={sec==='panel'?'panel':'cuenta'} onclose={()=>{showAuth=false;buyItems=null;if(!auth.user&&(sec==='cuenta'||sec==='panel'))load('inicio')}} ondone={async()=>{showAuth=false;try{await ensureAuth()}catch(e){console.error('Post-login',e)}if(auth.user){if(buyItems)openCheckout(buyItems);else load(sec==='panel'?'panel':'cuenta')}else{appError='La sesión no se confirmó. Intenta entrar de nuevo.';setTimeout(()=>appError='',6000)}}}/>{/if}

@@ -40,7 +40,10 @@ function open(){if(!item.soldout)onopen?.({...item,title})}
  {#key cur}<div class="kprice">
   <span class="kold">{#if disc>=1}<s>{money(item.list)}</s>{/if}</span>
   <span class="know">{#if item.from}<small>desde</small>{/if}{money(item.price)}</span>
-  {#if onbuy&&!item.soldout&&!item.cuenta&&!item.options?.length}<button class="kbuy" onclick={()=>onbuy?.({...item,title})} aria-label="Compra directa de {title}" title="Compra directa">
+  <!-- Compra directa (v14): en Xbox Cuentas solo si el juego solo ya
+       completa la compra mínima (precio >= $200 MXN); en el resto,
+       como siempre. -->
+  {#if onbuy&&!item.soldout&&(!item.cuenta||+item.price>=200)&&!item.options?.length}<button class="kbuy" onclick={()=>onbuy?.({...item,title})} aria-label="Compra directa de {title}" title="Compra directa">
    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>
   </button>{/if}
   <button class="kadd" onclick={open} disabled={item.soldout} aria-label="Ver {title}">

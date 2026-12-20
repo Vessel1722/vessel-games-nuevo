@@ -1005,6 +1005,21 @@ aside.side .side-done{display:none}
 .add.buynow{background:#10121c;border:1.5px solid var(--mint);color:var(--mint)}
 .add.buynow:hover{background:#0b2f2b}
 .card .add.buynow{margin-top:8px}
+/* ===== Cuentas v14 (2026-12-20) =====
+   Tarjeta de Xbox Cuentas con «Agregar al carrito» directo (borde
+   morado, distinto del botón principal y del ⚡ menta) y bloque de
+   progreso de la compra mínima de $200 en el carrito: barra con lo
+   que llevas de cuenta nueva y cuánto falta, visible en el carrito
+   mismo y no solo al pagar. */
+.add.addcart{background:#10121c;border:1.5px solid #6d5bd0;color:#e6e2ff}
+.add.addcart:hover{background:#1d1836}
+.card .add.addcart{margin-top:8px}
+.cta-progress{margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#141625}
+.cta-progress-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+.cta-ok{color:var(--mint);font-weight:900}
+.cta-bar{height:9px;margin:10px 0 2px;border-radius:99px;background:#1d1f2e;overflow:hidden}
+.cta-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7c3aed,#0d9488);transition:width .3s ease}
+.cta-progress .note{margin:8px 0 0;font-size:13.5px}
 .pm-left .pm-buy{margin-top:2px}
 .g-pack{cursor:default}
 .g-pack-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:0;color:#fff;font:inherit;text-align:left;cursor:pointer;padding:0}
