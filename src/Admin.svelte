@@ -5,7 +5,7 @@ import Chat from './Chat.svelte';
 import AnalyticsMap from './AnalyticsMap.svelte';
 let {user,profile,onclose}=$props();
 let tab=$state('mando'),orders=$state([]),messages=$state([]),busy=$state(true),err=$state(''),ok=$state(''),filter=$state('todos'),q=$state(''),selected=$state(null),proof=$state(''),deliverText=$state(''),deliveryMethod=$state('manual');
-let section=$state('inicio'),rows=$state([]),editQ=$state(''),analytics=$state([]);
+let section=$state('inicio'),rows=$state([]),editQ=$state(''),analytics=$state([]),selId=$state(null);
 const when=v=>v?new Date(v).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):'';
 const today=v=>v&&new Date(v).toDateString()===new Date().toDateString();
 /* Historial de cambios del panel (v10): registra guardados y borrados en
@@ -169,7 +169,72 @@ const editors={
  pagos:{label:'Datos de pago',desc:'Cuentas que ve el cliente al pagar (BBVA, OXXO, Binance).',table:'vg_datos_pago',select:'clave,etiqueta,banco,numero,titular,nota,activo,orden',search:'etiqueta',key:'clave',active:'activo',orderBy:'orden',sub:r=>r.banco||'',fields:[F('clave','Clave'),F('etiqueta','Etiqueta visible'),F('banco','Banco'),F('numero','Número / CLABE / correo'),F('titular','Titular'),F('nota','Nota','textarea',{wide:1}),F('orden','Orden','number')]}
 };
 const cardTitle=r=>r.title||r.titulo||r.tramite||r.etiqueta||r.tipo||r.juego||'Fila';
-function pickSection(id){section=id;editQ='';loadSection()}
+/* ===== Secciones · Layout C «dos columnas tipo app» (2026-12-20) =====
+   Propuesta C aprobada por Miguel: lista de productos a la izquierda
+   (buscador, miniatura, precio «desde», punto de estado) y formulario
+   grande del producto elegido a la derecha, con barra fija al pie
+   (estado de cambios, Descartar, Guardar). Los guardados siguen
+   siendo los de la v11 (saveRow/deleteRow/addTemporada, misma tabla,
+   mismo espejo y mismo log); aquí solo cambia la presentación. */
+const rowId=(e,r)=>String(e.key?r[e.key]:r.id);
+let selRow=$derived.by(()=>{const e=editors[section];if(!e)return null;return rows.find(r=>rowId(e,r)===selId)||rows[0]||null});
+/* Foto de cambios: proyecta SOLO lo editable (campos del editor, el
+   toggle de activo y nombre+precio de variantes) para comparar la
+   fila viva contra su _orig sin que el orden de claves ni campos
+   extra (p. ej. props internas de una variante) marquen falso sucio. */
+function snapOf(e,r){
+ if(!r)return '';
+ const o={};
+ for(const f of e.fields)o[f.k]=r[f.k]??null;
+ if(e.active)o.__active=!!r[e.active];
+ if(e.optionsEditor)o.__options=(r.options||[]).map(x=>({name:x.name??'',price:x.price??null}));
+ return JSON.stringify(o);
+}
+function origSnapOf(e,r){
+ if(!r||!r._orig)return '';
+ let orig={};try{orig=JSON.parse(r._orig)}catch{return ''}
+ const o={};
+ for(const f of e.fields)o[f.k]=orig[f.k]??null;
+ if(e.active)o.__active=!!orig[e.active];
+ if(e.optionsEditor)o.__options=(orig.options||[]).map(x=>({name:x.name??'',price:x.price??null}));
+ return JSON.stringify(o);
+}
+let selDirty=$derived.by(()=>{const e=editors[section];const r=selRow;if(!e||!r||r._readonly)return false;return snapOf(e,r)!==origSnapOf(e,r)});
+function discardSel(){
+ const e=editors[section];const r=selRow;if(!e||!r||!r._orig)return;
+ const i=rows.findIndex(x=>rowId(e,x)===rowId(e,r));if(i<0)return;
+ let orig={};try{orig=JSON.parse(r._orig)}catch{return}
+ rows[i]={...orig,_orig:r._orig,...(r._readonly?{_readonly:true}:{})};
+}
+/* Precio visible de la fila: en products manda la variante más barata
+   («desde»); en el resto, su campo de precio propio. Sin precio
+   (Inicio, Pagos, Temporadas) devuelve null y la lista/encabezado
+   simplemente no pintan bloque de precio. */
+function desdeTxt(e,r){
+ if(e.optionsEditor){const ps=(r.options||[]).map(o=>+o.price).filter(n=>!Number.isNaN(n)&&n>0);return ps.length?money(Math.min(...ps)):null}
+ const k={xbox:'price',cuentas:'venta_mxn',actas:'precio',gamepass:'precio_venta'}[section];
+ if(k&&r[k]!=null&&r[k]!=='')return money(r[k]);
+ return null;
+}
+function listSub(e,r){
+ if(e.optionsEditor){const n=r.options?.length||0;return n+(n===1?' opción':' opciones')}
+ return e.sub?e.sub(r):'';
+}
+/* Estado para el punto de la lista y la píldora del encabezado:
+   null cuando la sección no maneja estado (Actas). */
+function statusOf(e,r){
+ if(e.active)return {on:!!r[e.active],label:r[e.active]?(e.activeLabel||'Activo'):'Inactivo'};
+ if(section==='xbox'||section==='cuentas')return {on:r.status==='active',label:r.status==='active'?'Activo':(r.status||'—')};
+ if(section==='gamepass')return {on:r.estado==='activo',label:r.estado||''};
+ return null;
+}
+function pillTxt(e,r){
+ const s=statusOf(e,r);if(!s)return '';
+ return s.label+(r.badge?' · '+r.badge:r.stock?' · '+r.stock:'');
+}
+function addOpt(r){if(!Array.isArray(r.options))r.options=[];r.options.push({name:'',price:0})}
+function removeOpt(r,i){if(Array.isArray(r.options))r.options.splice(i,1)}
+function pickSection(id){section=id;editQ='';selId=null;loadSection()}
 async function loadSection(){
  busy=true;err='';rows=[];const e=editors[section];
  try{const c=await sb();let query=c.from(e.table).select(e.select).limit(80);
@@ -188,6 +253,10 @@ async function loadSection(){
   if(section==='gamepass'){try{const d=await fetch('/api/gamepass-precios').then(r=>r.json());rows=(d.productos||[]).map(r=>({...r,_readonly:true}));err='Game Pass se lee de la misma fuente del panel; para editarlo aquí falta permiso de escritura en vg_gamepass_precios.'}catch{err=ex.message}}
   else err=ex.message;
  }
+ /* Layout C: la selección sobrevive a la recarga (p. ej. tras Guardar);
+    si la fila elegida ya no está en la lista, se elige la primera. */
+ const eSel=editors[section];
+ if(eSel){if(!rows.some(r=>rowId(eSel,r)===selId))selId=rows.length?rowId(eSel,rows[0]):null}
  busy=false;
 }
 async function saveRow(r){
@@ -326,8 +395,56 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  {#if section==='fortnite'}
   <article class="sec-info"><h4>Fortnite no se edita desde el panel</h4><p>La tienda de Fortnite se actualiza sola cada día desde la API pública de Fortnite (fortnite-api.com): los artículos y precios del día no viven en la base de datos de Vessel Games, así que no hay filas que editar aquí. No existe un editor posible sin inventar una fuente nueva; si un día se guarda una copia propia de la tienda, este espacio se convierte en su editor.</p></article>
  {:else}
- <div class="sec-tools"><input bind:value={editQ} placeholder="Buscar en {editors[section].label}…" onkeydown={e=>e.key==='Enter'&&loadSection()}><button class="viewbtn" onclick={loadSection}>Buscar</button><span class="sec-count">{rows.length} filas</span></div>
  {#if editors[section].hint}<p class="sec-hint">{editors[section].hint}</p>{/if}
+ <div class="secc-cols">
+  <div class="secc-list">
+   <div class="secc-search"><input bind:value={editQ} placeholder="Buscar en {editors[section].label}…" onkeydown={e=>e.key==='Enter'&&loadSection()}><button class="viewbtn" onclick={loadSection}>Buscar</button></div>
+   <div class="secc-items">
+   <!-- Sin llave en el each: al cambiar de sección, `rows` aún trae las
+        filas de la sección anterior mientras `editors[section]` ya es
+        el nuevo, y rowId daría claves duplicadas (each_key_duplicate). -->
+   {#each rows as r}
+    <button class="secc-item" class:on={selRow&&rowId(editors[section],r)===rowId(editors[section],selRow)} onclick={()=>selId=rowId(editors[section],r)}>
+     {#if r.image||r.imagen}<img src={img(r.image||r.imagen,160)} alt="">{/if}
+     <span class="secc-item-n"><b>{cardTitle(r)}</b><small>{listSub(editors[section],r)}</small></span>
+     {#if desdeTxt(editors[section],r)}<span class="secc-item-p">{desdeTxt(editors[section],r)}{#if editors[section].optionsEditor}<small>desde</small>{/if}</span>{/if}
+     {#if statusOf(editors[section],r)}<span class="secc-dot" class:off={!statusOf(editors[section],r).on}></span>{/if}
+    </button>
+   {:else}<p class="desc">{busy?'Cargando...':'Sin filas. Busca un producto para editarlo.'}</p>{/each}
+   </div>
+   <div class="secc-list-foot">{rows.length} filas · toca una para editarla →</div>
+  </div>
+  <div class="secc-form">
+  {#if selRow}
+   <div class="secc-fhead">
+    {#if selRow.image||selRow.imagen}<img src={img(selRow.image||selRow.imagen,340)} alt="">{/if}
+    <div class="secc-ftitle"><b>{cardTitle(selRow)}</b>{#if editors[section].sub?.(selRow)}<small>{editors[section].sub(selRow)}</small>{/if}
+    {#if statusOf(editors[section],selRow)}<span class="secc-pill" class:off={!statusOf(editors[section],selRow).on}><i></i>{pillTxt(editors[section],selRow)}</span>{/if}</div>
+    {#if desdeTxt(editors[section],selRow)}<div class="secc-fprice"><b>{editors[section].optionsEditor?'desde ':''}{desdeTxt(editors[section],selRow)}</b><small>precio visible en la tienda</small></div>{/if}
+   </div>
+   <div class="secc-body">
+    <div class="secc-fields">{#each editors[section].fields as f}<label class="sec-field" class:wide={f.wide}><span>{f.label}</span>
+     {#if f.type==='select'}<select bind:value={selRow[f.k]} disabled={selRow._readonly}>{#if !(f.options||[]).some(([v])=>v===String(selRow[f.k]))}<option value={selRow[f.k]}>{selRow[f.k]}</option>{/if}{#each f.options||[] as [v,l]}<option value={v}>{l}</option>{/each}</select>
+     {:else if f.type==='textarea'}<textarea rows="2" bind:value={selRow[f.k]} disabled={selRow._readonly}></textarea>
+     {:else if f.type==='date'}<input type="date" bind:value={selRow[f.k]} disabled={selRow._readonly}>
+     {:else if f.type==='number'}<input type="number" bind:value={selRow[f.k]} disabled={selRow._readonly}>
+     {:else}<input bind:value={selRow[f.k]} disabled={selRow._readonly}>{/if}</label>{/each}
+     {#if editors[section].active}<label class="sec-field"><span>{editors[section].activeLabel||'Activo'}</span><span class="secc-activebox"><input type="checkbox" bind:checked={selRow[editors[section].active]} disabled={selRow._readonly}> Sí, visible en la tienda</span></label>{/if}
+    </div>
+    {#if editors[section].optionsEditor}<div class="secc-variants"><span class="sec-opts-title">Variantes y precios</span>
+     {#each selRow.options||[] as o,i}<div class="secc-vrow"><input class="secc-vname" bind:value={o.name} disabled={selRow._readonly} aria-label="Nombre de la variante"><span class="secc-vprice">$<input type="number" bind:value={o.price} disabled={selRow._readonly} aria-label="Precio de la variante"> MXN</span><button class="secc-vx" disabled={selRow._readonly} onclick={()=>removeOpt(selRow,i)} aria-label="Quitar variante">✕</button></div>
+     {:else}<p class="desc">Sin variantes registradas.</p>{/each}
+     <button class="secc-addvar" disabled={selRow._readonly} onclick={()=>addOpt(selRow)}>＋ Agregar variante</button></div>{/if}
+   </div>
+   <footer class="secc-foot">
+    <span class="secc-hint" class:dirty={selDirty}>{selDirty?'● Cambios sin guardar':'Sin cambios pendientes'}</span>
+    {#if section==='temporadas'}<button class="viewbtn danger-btn" disabled={busy||selRow._readonly} onclick={()=>deleteRow(selRow)}>Eliminar</button>{/if}
+    <button class="secc-discard" disabled={busy||!selDirty} onclick={discardSel}>Descartar</button>
+    <button class="add secc-savebtn" disabled={busy||selRow._readonly} onclick={()=>saveRow(selRow)}>Guardar {cardTitle(selRow)}</button>
+   </footer>
+  {:else}<p class="desc secc-empty">{busy?'Cargando...':'Sin filas para editar en esta sección.'}</p>{/if}
+  </div>
+ </div>
  {#if section==='temporadas'}<article class="sec-card">
   <header class="sec-card-head"><div class="sec-card-title"><b>Agregar temporada</b><small>Se guarda en vg_coins_temporadas, la misma tabla que lee COINS.</small></div></header>
   <div class="sec-fields">
@@ -341,26 +458,6 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
   <label class="sec-check"><input type="checkbox" bind:checked={newTemp.activo}> Activa</label>
   <div class="sec-save"><button class="add" disabled={busy} onclick={addTemporada}>Agregar temporada</button></div>
  </article>{/if}
- {#each rows as r}<article class="sec-card">
-  <header class="sec-card-head">
-   {#if r.image||r.imagen}<img src={img(r.image||r.imagen,160)} alt="">{/if}
-   <div class="sec-card-title"><b>{cardTitle(r)}</b>{#if editors[section].sub?.(r)}<small>{editors[section].sub(r)}</small>{/if}</div>
-   {#if editors[section].active}<label class="sec-check sec-check-head"><input type="checkbox" bind:checked={r[editors[section].active]} disabled={r._readonly}> {editors[section].activeLabel||'Activo'}</label>{/if}
-  </header>
-  <div class="sec-fields">{#each editors[section].fields as f}<label class="sec-field" class:wide={f.wide}><span>{f.label}</span>
-   {#if f.type==='select'}<select bind:value={r[f.k]} disabled={r._readonly}>{#if !(f.options||[]).some(([v])=>v===String(r[f.k]))}<option value={r[f.k]}>{r[f.k]}</option>{/if}{#each f.options||[] as [v,l]}<option value={v}>{l}</option>{/each}</select>
-   {:else if f.type==='textarea'}<textarea rows="2" bind:value={r[f.k]} disabled={r._readonly}></textarea>
-   {:else if f.type==='date'}<input type="date" bind:value={r[f.k]} disabled={r._readonly}>
-   {:else if f.type==='number'}<input type="number" bind:value={r[f.k]} disabled={r._readonly}>
-   {:else}<input bind:value={r[f.k]} disabled={r._readonly}>{/if}</label>{/each}
-  </div>
-  {#if editors[section].optionsEditor&&r.options?.length}<div class="sec-opts"><span class="sec-opts-title">Variantes y precios</span>
-   <div class="sec-opts-grid">{#each r.options as o}<div class="sec-opt"><span class="sec-opt-name">{o.name}</span><span class="sec-opt-price">$<input type="number" bind:value={o.price} disabled={r._readonly} aria-label="Precio de {o.name}"> MXN</span></div>{/each}</div></div>{/if}
-  <!-- Guardar DENTRO de la tarjeta, al final de sus campos (patrón v4). -->
-  <div class="sec-save"><button class="add" disabled={busy||r._readonly} onclick={()=>saveRow(r)}>Guardar</button>
-  {#if section==='temporadas'}<button class="viewbtn danger-btn" disabled={busy||r._readonly} onclick={()=>deleteRow(r)}>Eliminar</button>{/if}</div>
- </article>
- {:else}<p class="desc">{busy?'Cargando...':'Sin filas. Busca un producto para editarlo.'}</p>{/each}
  {/if}
  </div>
 {:else if tab==='precios'}

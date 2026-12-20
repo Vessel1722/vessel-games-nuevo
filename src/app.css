@@ -921,3 +921,78 @@ aside.side .side-done{display:none}
  .bottomnav button em{position:absolute;top:0;right:calc(50% - 23px);font-style:normal;background:var(--pur);color:#fff;border-radius:99px;font-size:10px;padding:0 5px;font-weight:900;line-height:1.5}
  h2.sec{font-size:22px;margin:26px 0 12px}
 }
+
+/* ===== Panel Secciones · Layout C «dos columnas tipo app» (2026-12-20) =====
+   Propuesta C aprobada por Miguel: lista de productos a la izquierda
+   (buscador, miniatura, precio «desde», punto de estado; el elegido en
+   morado) y formulario grande a la derecha con encabezado (imagen,
+   precio, estado) y barra fija al pie (estado de cambios, Descartar,
+   Guardar). Solo reglas NUEVAS .secc-*: no se toca ninguna regla
+   existente; las .sec-* de la v11 siguen vivas para el selector de
+   secciones, los campos del formulario (.sec-field) y la tarjeta de
+   «Agregar temporada». */
+.secc-cols{display:flex;gap:18px;align-items:stretch}
+.secc-list{width:320px;flex:0 0 320px;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:12px;display:flex;flex-direction:column;max-height:78vh}
+.secc-search{display:flex;gap:8px;margin-bottom:10px}
+.secc-search input{flex:1;min-width:0;background:#10121c;color:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:14px;font-family:inherit;font-weight:600}
+.secc-search .viewbtn{flex:none;padding:9px 13px}
+.secc-items{overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding-right:2px}
+.secc-item{display:flex;gap:11px;align-items:center;width:100%;text-align:left;padding:9px 10px;border-radius:12px;background:none;border:1px solid transparent;color:#fff;cursor:pointer;font:inherit}
+.secc-item:hover{background:var(--panel2)}
+.secc-item.on{background:#1d1836;border-color:var(--pur)}
+.secc-item>img{width:72px;height:45px;object-fit:contain;background:#0b0d16;border-radius:8px;padding:2px;flex:none}
+.secc-item-n{flex:1;min-width:0}
+.secc-item-n b{display:block;font-size:14px;font-weight:800;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.secc-item-n small{display:block;color:var(--mut);font-size:11.5px;font-weight:650;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.secc-item-p{color:var(--mint);font-weight:850;font-size:14px;text-align:right;flex:none}
+.secc-item-p small{display:block;color:var(--mut);font-weight:650;font-size:10.5px}
+.secc-dot{width:8px;height:8px;border-radius:50%;background:var(--mint);flex:none}
+.secc-dot.off{background:var(--red)}
+.secc-list-foot{margin-top:auto;padding-top:9px;color:var(--mut);font-size:12px;font-weight:650}
+.secc-form{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:15px;display:flex;flex-direction:column;overflow:hidden;max-height:78vh}
+.secc-fhead{display:flex;gap:16px;align-items:center;background:#0b0d16;padding:16px 20px;border-bottom:1px solid var(--line)}
+.secc-fhead>img{width:150px;height:94px;object-fit:contain;background:#05060a;border-radius:11px;padding:4px;flex:none}
+.secc-ftitle{min-width:0;flex:1}
+.secc-ftitle b{display:block;font-size:21px;font-weight:900;line-height:1.25}
+.secc-ftitle small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px;font-weight:650}
+.secc-pill{display:inline-flex;align-items:center;gap:7px;background:#0e2a22;color:var(--mint);border:1px solid #1d4d38;font-size:12.5px;font-weight:800;border-radius:99px;padding:5px 11px;margin-top:8px}
+.secc-pill i{width:8px;height:8px;border-radius:50%;background:var(--mint)}
+.secc-pill.off{background:#2a1218;color:#ff8fa0;border-color:#5a2432}
+.secc-pill.off i{background:var(--red)}
+.secc-fprice{text-align:right;flex:none}
+.secc-fprice b{display:block;color:var(--mint);font-size:23px;font-weight:900}
+.secc-fprice small{color:var(--mut);font-size:12px;font-weight:650}
+.secc-body{padding:18px 20px;overflow-y:auto}
+.secc-fields{display:grid;grid-template-columns:1fr 1fr;gap:13px 18px}
+.secc-activebox{display:flex;align-items:center;gap:9px;background:#10121c;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:14px;font-weight:650;min-height:41px}
+.secc-activebox input{width:17px;height:17px;accent-color:var(--pur);flex:none}
+.secc-variants{margin-top:18px;border-top:1px solid var(--line);padding-top:13px}
+.secc-vrow{display:flex;gap:10px;align-items:center;margin-bottom:9px}
+.secc-vname{flex:1;min-width:0;background:#10121c;color:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;font-weight:700;font-family:inherit}
+.secc-vprice{display:flex;align-items:center;gap:5px;color:var(--mut);font-size:12.5px;font-weight:800;flex:none}
+.secc-vprice input{width:96px;background:#10121c;color:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 9px;font-size:14px;font-weight:800;text-align:right;font-family:inherit}
+.secc-vx{background:none;border:0;color:var(--red);font-weight:900;font-size:15px;padding:4px 6px;cursor:pointer}
+.secc-vx:disabled{opacity:.4;cursor:default}
+.secc-addvar{background:none;border:0;color:#b79cff;font-weight:800;font-size:14px;padding:4px 0;cursor:pointer;font-family:inherit}
+.secc-addvar:disabled{opacity:.4;cursor:default}
+.secc-foot{margin-top:auto;background:var(--panel2);border-top:1px solid var(--line);padding:13px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.secc-hint{color:var(--mut);font-size:13.5px;font-weight:650;flex:1;min-width:140px}
+.secc-hint.dirty{color:var(--orange);font-weight:850}
+.secc-discard{background:#10121c;border:1px solid var(--line);color:#fff;font-weight:800;font-size:14px;padding:11px 18px;border-radius:11px;cursor:pointer;font-family:inherit}
+.secc-discard:disabled{opacity:.45;cursor:default}
+.secc-savebtn{width:auto;min-width:180px;max-width:340px;padding:11px 22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.secc-empty{padding:22px}
+/* Móvil 360: se apila — primero la lista compacta y debajo el editor. */
+@media(max-width:900px){
+ .secc-cols{flex-direction:column}
+ .secc-list{width:100%;flex:none;max-height:330px}
+ .secc-form{max-height:none}
+ .secc-fhead{flex-wrap:wrap;padding:14px 16px}
+ .secc-fhead>img{width:110px;height:69px}
+ .secc-fprice{text-align:left}
+ .secc-body{padding:15px 16px;overflow:visible}
+ .secc-fields{grid-template-columns:1fr}
+ .secc-foot{padding:12px 16px}
+ .secc-savebtn{flex:1;min-width:0;max-width:none}
+ .secc-vprice input{width:82px}
+}
