@@ -1103,15 +1103,18 @@ aside.side .side-done{display:none}
  .logo img{width:40px;height:40px}
  .logo .name{font-size:18px}
  header{gap:8px;padding:8px 3.5vw}
- .head-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
- .social-circles{margin-left:0;gap:6px}
- .social-circles a{width:32px;height:32px}
- .head-link.fav-link{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid #ffffff2a;background:#10121c;padding:0;font-size:0;position:relative;color:#fff}
- .head-link.fav-link .hico{margin:0;width:16px;height:16px}
+ .head-actions{display:flex;align-items:center;gap:6px;order:2;flex-basis:100%;margin:1px 0 0}
+ .social-circles{margin-left:0;gap:6px;flex:1}
+ .social-circles a{width:auto;height:36px;border-radius:99px;padding:0 12px;gap:7px;display:flex;align-items:center;justify-content:center}
+ .social-circles a::after{content:attr(aria-label);font-size:12.5px;font-weight:850}
+ .head-link.fav-link{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid #ffffff2a;background:#10121c;padding:0;font-size:0;position:relative;color:#fff;flex:none}
+ .head-link.fav-link .hico{margin:0;width:17px;height:17px}
  .head-link.fav-link em{position:absolute;top:-5px;right:-5px;margin:0;font-size:10px}
 }
 @media(max-width:380px){
- .head-link.fav-link{display:none}
+ .social-circles{gap:5px}
+ .social-circles a{padding:0 10px;gap:6px}
+ .social-circles a::after{font-size:11.5px}
 }
 .token-balance{padding:18px 20px}
 .token-balance small{text-transform:uppercase;letter-spacing:.1em;font-size:11px;color:var(--mut);font-weight:900}
