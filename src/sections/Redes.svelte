@@ -3,32 +3,52 @@ import {products,supa,money,img,addCart} from '../data.js';
 import {serviceImage,serviceFallback} from '../service-images.js';
 import {onMount} from 'svelte';
 let {onopen,onbuy}= $props();
-/* Sección Redes — diseño D «Tipo marketplace» (elegido por Miguel el
-   2026-12-20 en lugar del F; mockup en redes-disenos-2/propuesta-d):
-   rejilla de tarjetas estilo marketplace con buscador. Cada tarjeta
-   trae imagen G arriba, chip de plataforma, nombre del servicio y
-   DENTRO una mini-tabla de cantidades con su precio (las variantes
-   reales de products, con tachado cuando la variante trae old_price);
-   la fila marcada define el precio de compra. En tarjetas fusionadas
-   la mini-tabla se agrupa por tipo (Estándar / Refill / Económico).
-   Sin barra lateral ni banner de plataforma.
+/* Sección Redes — diseño K «Neón gaming» con despliegue K1 «tarjeta
+   expandible» (elegidos por Miguel el 2026-12-20; mockups en
+   redes-disenos-3/propuesta-k y propuesta-k1). Rejilla de tarjetas
+   de cristal oscuro con el borde, el velo de la imagen y el precio
+   «desde» en neón del color de cada plataforma.
    Botones con la regla final vigente: «Comprar» (directa) y
-   «Agregar al carrito», actuando sobre la variante marcada (por
-   defecto la más barata). La ficha/modal se abre tocando la imagen o
-   el título. Los datos son los mismos de la tienda: products('redes')
-   con su fusión real (46 tarjetas / 52 servicios); Streaming y
-   Software siguen en Productos.svelte. */
+   «Agregar al carrito» en la tarjeta, actuando sobre la variante
+   «desde» (la más barata). «Ver opciones» expande la tarjeta EN EL
+   SITIO (solo una abierta a la vez) con un panel conector del color
+   de la plataforma: variantes en filas con su propio Comprar y
+   agregar, agrupadas por tipo en las fusionadas (Estándar /
+   Refill 10 días / Económico…). Condición de Miguel: el panel
+   trae su propia barra para bajar — altura máxima 340px con
+   scroll interno y barra visible (10px, del color de la
+   plataforma), para que un servicio de 15-20 variantes no haga
+   una sección de opciones larguísima.
+   Los datos son los mismos de la tienda: products('redes') con su
+   fusión real (46 tarjetas / 52 servicios); Streaming y Software
+   siguen en Productos.svelte. */
 let items=$state([]),err=$state(''),loaded=$state(false),cur=$state(0);
 let q=$state(''),svcCounts=$state({});
-let selMap=$state({}),addedId=$state('');let addedT;
+let openId=$state(''),addedKey=$state('');let addedT;
 onMount(()=>{const f=()=>cur++;addEventListener('currency',f);return()=>removeEventListener('currency',f)});
 const PLAT_COLOR={Instagram:'#e1306c',TikTok:'#fe2c55',Facebook:'#1877f2',YouTube:'#ff0033',Spotify:'#1db954',X:'#f7f5ff',Twitch:'#a970ff',Telegram:'#229ed9',Kick:'#53fc18'};
+/* Acentos del diseño K por plataforma: color principal, segundo
+   color del degradado de botones y brillo (glow), tal como salen
+   en el mockup aprobado. */
+const PLAT_STYLE={
+ Instagram:{ac:'#e1306c',ac2:'#f77737',gl:'rgba(225,48,108,.45)'},
+ TikTok:{ac:'#25f4ee',ac2:'#fe2c55',gl:'rgba(37,244,238,.35)'},
+ YouTube:{ac:'#ff0033',ac2:'#ff5e3a',gl:'rgba(255,0,51,.45)'},
+ Facebook:{ac:'#1877f2',ac2:'#00c6ff',gl:'rgba(24,119,242,.45)'},
+ Spotify:{ac:'#1db954',ac2:'#a6ff00',gl:'rgba(29,185,84,.40)'},
+ Twitch:{ac:'#a970ff',ac2:'#6441a5',gl:'rgba(169,112,255,.45)'},
+ Telegram:{ac:'#229ed9',ac2:'#54c8f0',gl:'rgba(34,158,217,.45)'},
+ Kick:{ac:'#53fc18',ac2:'#a8ff3e',gl:'rgba(83,252,24,.35)'},
+ X:{ac:'#e8eaf6',ac2:'#8b93b8',gl:'rgba(232,234,246,.28)'}};
+const styleOf=p=>PLAT_STYLE[p]||{ac:'#8b5cf6',ac2:'#22d3ee',gl:'rgba(139,92,246,.40)'};
 const PLAT_ICON={
  Instagram:'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm5 5.5A4.5 4.5 0 1 0 12 16.5 4.5 4.5 0 0 0 12 7.5zm5.2-.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z',
  TikTok:'M16.6 3c.4 2.1 1.8 3.6 4 3.9v3c-1.6 0-3-.5-4-1.3v6.6a5.9 5.9 0 1 1-5.9-5.9c.3 0 .7 0 1 .1v3.1a2.8 2.8 0 1 0 1.9 2.7V3h3z',
  Facebook:'M14 8.5V6.8c0-.8.2-1.3 1.4-1.3H17V2.5h-2.9C11.2 2.5 10 4.2 10 6.5v2H7.5V12H10v9.5h4V12h2.7l.4-3.5H14z',
  YouTube:'M22 12s0-3.3-.4-4.8a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2C2 8.7 2 12 2 12s0 3.3.4 4.8a2.5 2.5 0 0 0 1.8 1.8c1.5.4 7.8.4 7.8.4s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.5.4-4.8.4-4.8zM10 15.5v-7l6 3.5-6 3.5z',
- Spotify:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.5 14.4a.9.9 0 0 1-1.2.3c-3.4-2.1-7.6-2.5-12.6-1.4a.9.9 0 1 1-.4-1.8c5.5-1.3 10.1-.8 13.9 1.5.4.2.5.8.3 1.2zm1.5-3.2a1.1 1.1 0 0 1-1.6.3c-3.9-2.4-9.8-3.1-14.4-1.7a1.1 1.1 0 0 1-.7-2.1c5.3-1.6 11.8-.8 16.3 2 .5.3.6 1 .4 1.5zm.1-3.3C13.5 7.1 5.9 6.9 3 8.7a1.3 1.3 0 1 1-1.3-2.2c3.4-2.1 11.7-2.2 16.9.9a1.3 1.3 0 0 1 1.5 2.5z',
+ Spotify:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.5 14.4a.9.9 0 0 1-1.2.3c-3.4-2.1-7.6-2.5-12.6-1.4a.9.9 0 1 1-.4-1.8c5.5-1.3 10.1-.8 13.9 1.5.4.2.5.8.3 1.2zm1.5-3.2a1.1 1.1 0 0 1-1.6.3c-3.9-2.4-9.8-3.1-14.4-1.7a1.1 1.1 0 0 1-.7-2.1c5.3-1.6 11.8-.8 16.3 2 .5.3.6 1 .4 1.5zm.1-3.3C13.5 7.1 5.9 6.9 3 8.7a1.3 1.3 0 1 1-1.3-2.2c3.4-2.1 11.7-2.2 16.9.9a1.3 1.3 0 0 1-1.5 2.5z',
+ Twitch:'M4.3 1L1.5 5.7v15.8h5.6V24h2.9l2.5-2.5h3.9L21.9 16V1H4.3zm15.7 13.6l-3 3h-4.8l-2.5 2.5v-2.5H5.3V3h14.7v11.6zM16.9 6.9v5.6h-2V6.9h2zm-5.3 0v5.6h-2V6.9h2z',
+ Telegram:'M21.9 4.4l-3.1 14.7c-.2 1-.8 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-5L18.6 6.9c.4-.4-.1-.6-.6-.2L6.6 13.9 2.1 12.5c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 2 .7z',
  X:'M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.3l7.3-8.3L2.8 2h6.4l4.4 5.9L18.9 2zm-1.1 18.1h1.7L8.1 3.8H6.3l11.5 16.3z'};
 /* Misma lectura de plataforma que data.js: «IG …» cuenta como
    Instagram y el resto manda por la primera palabra del título. */
@@ -39,7 +59,7 @@ const typeOf=t=>{const s=String(t||'').toLowerCase();
  if(/likes|me gusta/.test(s))return 'Likes';
  if(/vistas|views|reproducciones|visualizaciones|espectadores/.test(s))return 'Vistas';
  return 'Guardados y más'};
-$effect(()=>{loaded=false;items=[];err='';
+$effect(()=>{loaded=false;items=[];err='';openId='';
  products('redes').then(d=>{
   items=d.map((p,i)=>{const opts=(p.options||[]).filter(o=>o.price>0);
    const minOpt=opts.reduce((a,o)=>!a||o.price<a.price?o:a,null);
@@ -58,16 +78,14 @@ supa('products','select=id,title,active&category=eq.redes&limit=300').then(rows=
  svcCounts=m}).catch(()=>{});
 let totalSvc=$derived(Object.values(svcCounts).reduce((a,b)=>a+b,0));
 let view=$derived(!q?items:items.filter(x=>(x.title+' '+x.platform+' '+(x.desc||'')).toLowerCase().includes(q.toLowerCase())));
-/* --- Mini-tabla: selección y grupos ------------------------------- */
-/* Variante marcada por tarjeta: por defecto la del precio «desde»
-   (la más barata), como en la Card de la tienda y en el modal. */
-function defIdx(item){const i=(item.options||[]).findIndex(o=>o.price===item.price);return i<0?0:i}
-function selIdx(item){const v=selMap[item.id];return v!=null&&item.options?.[v]?v:defIdx(item)}
-function selOpt(item){return item.options?.[selIdx(item)]||null}
-function pick(item,o){const i=item.options.indexOf(o);if(i>=0)selMap={...selMap,[item.id]:i}}
-/* En tarjetas fusionadas las variantes se agrupan por tipo
-   (Estándar / Refill 10 días / Económico…): se agrupa solo cuando la
-   tarjeta trae más de un tipo distinto; si no, tabla plana. */
+/* --- Variante «desde» y grupos ----------------------------------- */
+/* Los botones de la tarjeta actúan sobre la variante del precio
+   «desde» (la más barata), como en la Card de la tienda. */
+function fromOpt(item){const i=(item.options||[]).findIndex(o=>o.price===item.price);return item.options?.[i<0?0:i]||null}
+/* En tarjetas fusionadas las variantes del panel se agrupan por
+   tipo (Estándar / Refill 10 días / Económico…): se agrupa solo
+   cuando la tarjeta trae más de un tipo distinto; si no, lista
+   plana. */
 function groupsOf(item){const opts=item.options||[];
  const vars=[...new Set(opts.map(o=>o.variant||''))];
  if(vars.length<2)return[{name:'',opts}];
@@ -76,17 +94,17 @@ function groupsOf(item){const opts=item.options||[];
  return out}
 /* Etiqueta de la fila: cantidad + unidad del servicio («5,000
    Guardados»). En fusionadas el nombre de la variante ya trae el
-   tipo («Estándar · 500»): se quita el tipo (va en el encabezado del
-   grupo) y queda la cantidad. Si el nombre no es una cantidad pura,
-   se muestra tal cual. */
+   tipo («Estándar · 500»): se quita el tipo (va en el encabezado
+   del grupo) y queda la cantidad. Si el nombre no es una cantidad
+   pura, se muestra tal cual. */
 function unitOf(item){return item.title.startsWith(item.platform+' ')?item.title.slice(item.platform.length+1):item.title}
 function rowLabel(item,o){let n=String(o.name||'');
  if(o.variant&&n.startsWith(o.variant+' · '))n=n.slice(o.variant.length+3);
  n=n.trim();
  return /^[\d][\d.,\s]*(k|mil)?$/i.test(n)?n+' '+unitOf(item):n}
-/* Línea de refill bajo el título, como en el mockup: sale del refill
-   de la tarjeta; en fusionadas, «Refill disponible» si alguna
-   variante lo trae. */
+/* Línea de refill bajo el título, como en el mockup: sale del
+   refill de la tarjeta; en fusionadas, «Refill disponible» si
+   alguna variante lo trae. */
 function refillLine(item){const r=String(item.refill||'');
  if(r&&!/no indicado/i.test(r))return r;
  return (item.options||[]).some(o=>/^Refill/.test(String(o.refill||'')))?'Refill disponible':'Sin refill'}
@@ -97,51 +115,74 @@ function resolved(item,o){return {...item,options:undefined,
  id:item.id+'-'+o.name,price:o.price,title:item.title+' — '+o.name,
  desc:String(o.description||item.desc||'').replace(/\s*·\s*/g,' · '),
  refill:o.refill||item.refill||''}}
-function buySel(item){const o=selOpt(item);if(o&&!item.soldout)onbuy?.(resolved(item,o))}
-function addSel(item){const o=selOpt(item);if(!o||item.soldout)return;
- addCart(resolved(item,o));addedId=item.id;clearTimeout(addedT);
- addedT=setTimeout(()=>addedId='',1800)}
+function buyOpt(item,o){if(o&&!item.soldout)onbuy?.(resolved(item,o))}
+function addOpt(item,o){if(!o||item.soldout)return;
+ const r=resolved(item,o);addCart(r);addedKey=r.id;clearTimeout(addedT);
+ addedT=setTimeout(()=>addedKey='',1800)}
+function toggle(item){openId=openId===item.id?'':item.id}
 </script>
-<div class="rd-wrap">
+<div class="rk-wrap">
  <div class="tools results-head">
   <span class="count">{#if loaded}<b>{items.length}</b> paquetes{#if totalSvc} · <b>{totalSvc}</b> servicios{/if}{#if q} · <b>{view.length}</b> con tu búsqueda{/if}{:else}Redes{/if}</span>
   <input placeholder="Buscar en Redes…" bind:value={q} aria-label="Buscar servicio en Redes">
  </div>
  {#if err}<p class="err">{err}</p>
- {:else if !loaded}<div class="rd-grid" aria-busy="true" aria-label="Cargando servicios">{#each Array(8) as _}<div class="rd-card rd-sk"><div class="rd-sk-img"></div><div class="rd-sk-line"></div><div class="rd-sk-line short"></div><div class="rd-sk-line"></div></div>{/each}</div>
+ {:else if !loaded}<div class="rk-grid" aria-busy="true" aria-label="Cargando servicios">{#each Array(8) as _}<div class="rk-card rk-sk"><div class="rk-sk-img"></div><div class="rk-sk-line"></div><div class="rk-sk-line short"></div><div class="rk-sk-line"></div></div>{/each}</div>
  {:else if !view.length}<div class="empty"><p>No encontré servicios con esa búsqueda.</p><button class="cta" onclick={()=>q=''}>Limpiar búsqueda</button></div>
  {:else}
- <div class="rd-grid">
+ <div class="rk-grid">
   {#each view as item (item.id)}
-  {@const sel=selOpt(item)}
-  <article class="rd-card" class:soldout={item.soldout}>
-   <div class="rd-cover">
-    <button class="rd-coverbtn" onclick={()=>onopen?.(item)} aria-label={item.title}>
+  {@const st=styleOf(item.platform)}
+  {@const fo=fromOpt(item)}
+  {@const open=openId===item.id}
+  <article class="rk-card" class:soldout={item.soldout} class:open style="--ac:{st.ac};--ac2:{st.ac2};--gl:{st.gl}">
+   <div class="rk-cover">
+    <button class="rk-coverbtn" onclick={()=>onopen?.(item)} aria-label={item.title}>
      <img loading="lazy" decoding="async" width="1200" height="750" src={img(item.image,640)} alt={item.title} onerror={e=>{e.currentTarget.src=item.fallbackImage||'/logo-vessel.webp'}}>
     </button>
-    <span class="rd-chip">{#if PLAT_ICON[item.platform]}<svg viewBox="0 0 24 24" width="15" height="15" fill={PLAT_COLOR[item.platform]||'#8b5cf6'} aria-hidden="true"><path d={PLAT_ICON[item.platform]}/></svg>{:else}<span class="rd-dot" style="background:{PLAT_COLOR[item.platform]||'#8b5cf6'}"></span>{/if}{item.platform}</span>
-    {#if item.soldout}<span class="rd-agotado">AGOTADO</span>{/if}
+    <div class="rk-veil"></div>
+    <div class="rk-shade"></div>
+    <span class="rk-chip">{#if PLAT_ICON[item.platform]}<svg viewBox="0 0 24 24" width="15" height="15" fill={PLAT_COLOR[item.platform]||'#8b5cf6'} aria-hidden="true"><path d={PLAT_ICON[item.platform]}/></svg>{:else}<span class="rk-dot" style="background:{PLAT_COLOR[item.platform]||'#8b5cf6'}"></span>{/if}{item.platform}</span>
+    <span class="rk-tag">{item.type}</span>
+    {#if item.soldout}<span class="rk-agotado">AGOTADO</span>{/if}
    </div>
-   <div class="rd-body">
-    <h3><button class="rd-title" onclick={()=>onopen?.(item)}>{item.title}</button></h3>
-    <div class="rd-refill">{refillLine(item)}</div>
-    {#if item.options?.length}
-    <div class="rd-tab" role="listbox" aria-label="Cantidades de {item.title}">
-     {#each groupsOf(item) as g}
-      {#if g.name}<div class="rd-ghead">{g.name}</div>{/if}
-      {#each g.opts as o}
-       <button type="button" class="rd-row" class:sel={sel===o} role="option" aria-selected={sel===o} disabled={item.soldout} onclick={()=>pick(item,o)}>
-        <span class="rd-qty">{rowLabel(item,o)}</span>
-        <span class="rd-price">{#key cur}{#if o.old_price&&o.old_price>o.price}<s>{money(o.old_price)}</s>{/if}<b>{money(o.price)}</b>{/key}</span>
-       </button>
-      {/each}
-     {/each}
+   <div class="rk-body">
+    <h3><button class="rk-title" onclick={()=>onopen?.(item)}>{item.title}</button></h3>
+    <div class="rk-refill">{refillLine(item)}{#if fo} · desde {rowLabel(item,fo)}{/if}</div>
+    <div class="rk-pricerow">
+     <span class="rk-price"><span class="rk-lab">DESDE</span>{#key cur}<b>{money(item.price)}</b>{/key} <small>MXN</small></span>
+     {#if item.options?.length>1}<button type="button" class="rk-toggle" aria-expanded={open} onclick={()=>toggle(item)}>{open?'Ocultar opciones ▴':'Ver opciones ▾'}</button>{/if}
     </div>
-    <button type="button" class="rd-buy" disabled={item.soldout} onclick={()=>buySel(item)}>
-     {item.soldout?'Sin existencia':`Comprar · ${money(sel?.price||0)}`}
-     {#if !item.soldout}<small>precio final · entrega digital</small>{/if}
-    </button>
-    <button type="button" class="rd-add" disabled={item.soldout} onclick={()=>addSel(item)}>{addedId===item.id?'✓ Agregado al carrito':'+ Agregar al carrito'}</button>
+    {#if item.options?.length}
+    <div class="rk-actions">
+     <button type="button" class="rk-buy" disabled={item.soldout} onclick={()=>buyOpt(item,fo)}>{item.soldout?'Sin existencia':'Comprar'}</button>
+     <button type="button" class="rk-add" disabled={item.soldout} onclick={()=>addOpt(item,fo)}>{fo&&addedKey===item.id+'-'+fo.name?'✓ Agregado':'+ Agregar al carrito'}</button>
+    </div>
+    {/if}
+    {#if open&&item.options?.length}
+    <div class="rk-panel">
+     <div class="rk-phead">
+      <span class="rk-ptitle">Elige tu paquete</span>
+      <span class="rk-pcount">{item.options.length} opciones</span>
+      <button type="button" class="rk-pclose" onclick={()=>toggle(item)} aria-label="Cerrar opciones de {item.title}">✕</button>
+     </div>
+     <div class="rk-list" tabindex="0" aria-label="Opciones de {item.title}">
+      {#each groupsOf(item) as g}
+       {#if g.name}<div class="rk-ghead">{g.name}</div>{/if}
+       {#each g.opts as o}
+       <div class="rk-vrow">
+        <span class="rk-vq">{rowLabel(item,o)}</span>
+        <span class="rk-vpr">{#key cur}{#if o.old_price&&o.old_price>o.price}<s>{money(o.old_price)}</s>{/if}<b>{money(o.price)}</b>{/key}</span>
+        <span class="rk-vbtns">
+         <button type="button" class="rk-vbuy" disabled={item.soldout} onclick={()=>buyOpt(item,o)}>Comprar</button>
+         <button type="button" class="rk-vadd" disabled={item.soldout} onclick={()=>addOpt(item,o)} aria-label="Agregar {rowLabel(item,o)} al carrito">{addedKey===item.id+'-'+o.name?'✓':'+'}</button>
+        </span>
+       </div>
+       {/each}
+      {/each}
+     </div>
+     <div class="rk-pfoot">{refillLine(item)} · Entrega digital · Precio final en MXN</div>
+    </div>
     {/if}
    </div>
   </article>
@@ -150,51 +191,82 @@ function addSel(item){const o=selOpt(item);if(!o||item.soldout)return;
  {/if}
 </div>
 <style>
-/* Diseño D «Tipo marketplace»: rejilla de tarjetas con mini-tabla de
-   cantidades dentro de cada tarjeta. Sin barra lateral ni banner. */
-.rd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:20px;align-items:start}
-.rd-card{background:#10121c;border:1px solid #262b40;border-radius:18px;overflow:hidden}
-.rd-card.soldout{opacity:.75}
-.rd-cover{position:relative;height:158px;overflow:hidden;background:#0b0d16}
-.rd-coverbtn{display:block;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer}
-.rd-coverbtn img{width:100%;height:100%;object-fit:cover;display:block}
-.rd-chip{position:absolute;left:12px;bottom:12px;display:inline-flex;align-items:center;gap:7px;background:rgba(5,6,10,.78);border:1px solid #343a55;border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:700;color:#f7f5ff}
-.rd-dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
-.rd-agotado{position:absolute;top:12px;right:12px;background:#e5484d;color:#fff;font-size:11.5px;font-weight:800;letter-spacing:1px;padding:5px 10px;border-radius:8px}
-.rd-body{padding:16px 18px 18px}
-.rd-body h3{margin:0;font-size:20px;font-weight:800;line-height:1.2}
-.rd-title{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.rd-title:hover{color:var(--mint)}
-.rd-refill{color:var(--mint);font-size:12.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;margin-top:3px}
-.rd-tab{margin-top:12px;border:1px solid #232840;border-radius:12px;overflow:hidden}
-.rd-ghead{padding:7px 14px 5px;font-size:11.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut);background:#12152a;border-bottom:1px solid #1a1e30}
-.rd-row{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px;font-size:14.5px;background:#0b0d16;border:0;border-bottom:1px solid #1a1e30;color:#f7f5ff;cursor:pointer;text-align:left;font-family:inherit}
-.rd-row:last-child{border-bottom:none}
-.rd-row:hover{background:#11142a}
-.rd-row:disabled{cursor:default;opacity:.6}
-.rd-row .rd-qty{color:#c6cdea}
-.rd-row.sel{background:rgba(34,241,209,.08);box-shadow:inset 3px 0 0 var(--mint)}
-.rd-row.sel .rd-qty{color:#f7f5ff}
-.rd-price{display:inline-flex;align-items:baseline;gap:7px;flex:none}
-.rd-price s{color:#77809e;font-size:12.5px;font-weight:400}
-.rd-price b{font-weight:800}
-.rd-row.sel .rd-price b{color:var(--mint)}
-.rd-buy{margin-top:14px;width:100%;background:var(--mint);color:#04241e;font-weight:800;font-size:15.5px;padding:11px 12px;border:0;border-radius:12px;cursor:pointer}
-.rd-buy small{display:block;font-weight:700;font-size:12px;opacity:.75;margin-top:1px}
-.rd-buy:hover:not(:disabled){filter:brightness(1.08)}
-.rd-buy:disabled{background:#2a2f47;color:#8b93b8;cursor:default}
-.rd-add{margin-top:9px;width:100%;background:transparent;color:#f7f5ff;font-weight:700;font-size:14.5px;padding:10px 12px;border:1px solid #343a55;border-radius:12px;cursor:pointer}
-.rd-add:hover:not(:disabled){border-color:var(--mint)}
-.rd-add:disabled{opacity:.55;cursor:default}
-.rd-sk{padding:0}
-.rd-sk-img{height:158px;background:#171a2c}
-.rd-sk-line{height:13px;border-radius:6px;background:#171a2c;margin:14px 18px 0}
-.rd-sk-line.short{width:45%}
-.rd-sk-line:last-child{margin-bottom:18px}
+/* Diseño K «Neón gaming» + K1 «tarjeta expandible»: tarjetas de
+   cristal con el color de la plataforma (--ac/--ac2/--gl por
+   tarjeta) y panel de opciones con tope de alto y scroll propio. */
+.rk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr));gap:22px;align-items:start}
+.rk-card{position:relative;background:rgba(255,255,255,.035);border:1.5px solid var(--ac);border-radius:20px;overflow:hidden;box-shadow:0 0 22px var(--gl),inset 0 0 26px rgba(255,255,255,.02)}
+.rk-card.open{box-shadow:0 0 34px var(--gl),inset 0 0 26px rgba(255,255,255,.03)}
+.rk-card.soldout{opacity:.75}
+.rk-cover{position:relative;height:168px;overflow:hidden;background:#0b0d16}
+.rk-coverbtn{display:block;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer}
+.rk-coverbtn img{width:100%;height:100%;object-fit:cover;display:block}
+.rk-veil{position:absolute;inset:0;background:var(--ac);mix-blend-mode:multiply;pointer-events:none}
+.rk-shade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(4,4,10,.88));pointer-events:none}
+.rk-chip{position:absolute;left:12px;top:12px;display:inline-flex;align-items:center;gap:7px;background:rgba(4,4,10,.72);border:1px solid var(--ac);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:800;color:#f7f5ff}
+.rk-dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.rk-tag{position:absolute;right:12px;bottom:12px;color:var(--ac);font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;text-shadow:0 0 12px var(--ac)}
+.rk-agotado{position:absolute;top:12px;right:12px;background:#e5484d;color:#fff;font-size:11.5px;font-weight:800;letter-spacing:1px;padding:5px 10px;border-radius:8px}
+.rk-body{padding:16px 18px 18px}
+.rk-body h3{margin:0;font-size:20.5px;font-weight:800;line-height:1.2}
+.rk-title{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rk-title:hover{color:var(--ac)}
+.rk-refill{color:#a8b3cf;font-size:13px;margin-top:3px}
+.rk-pricerow{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:12px}
+.rk-price{font-size:26px;font-weight:800;color:var(--ac);text-shadow:0 0 16px var(--gl);line-height:1}
+.rk-price .rk-lab{display:block;font-size:11px;color:#77809e;letter-spacing:1.5px;font-weight:700;text-shadow:none;margin-bottom:3px}
+.rk-price small{font-size:12.5px;color:#a8b3cf;font-weight:600;text-shadow:none}
+.rk-toggle{flex:none;background:rgba(4,4,10,.55);border:1px solid var(--ac);color:#f7f5ff;font-weight:800;font-size:14px;padding:10px 16px;border-radius:11px;cursor:pointer;font-family:inherit}
+.rk-toggle:hover{box-shadow:0 0 14px var(--gl)}
+.rk-actions{display:flex;gap:10px;margin-top:14px}
+.rk-buy{flex:1.15;background:linear-gradient(90deg,var(--ac),var(--ac2));color:#fff;font-weight:800;font-size:15.5px;padding:12px 14px;border:0;border-radius:12px;cursor:pointer;box-shadow:0 4px 18px var(--gl)}
+.rk-buy:hover:not(:disabled){filter:brightness(1.1)}
+.rk-buy:disabled{background:#2a2f47;color:#8b93b8;cursor:default;box-shadow:none}
+.rk-add{flex:1;background:rgba(4,4,10,.45);color:#f7f5ff;font-weight:700;font-size:14.5px;padding:12px 12px;border:1px solid #343a55;border-radius:12px;cursor:pointer}
+.rk-add:hover:not(:disabled){border-color:var(--ac)}
+.rk-add:disabled{opacity:.55;cursor:default}
+/* Panel K1: conector del color de la plataforma, con tope de alto
+   (340px en total) y scroll INTERNO con barra visible de 10px en
+   el color de la plataforma — condición de Miguel para servicios
+   con muchas variantes. */
+.rk-panel{position:relative;display:flex;flex-direction:column;box-sizing:border-box;max-height:340px;margin-top:16px;background:#0d0a16;border:1.5px solid var(--ac);border-radius:16px;box-shadow:0 0 24px var(--gl),inset 0 0 30px rgba(255,255,255,.02);padding:12px 14px 8px}
+.rk-panel::before{content:"";position:absolute;top:-8px;left:50%;width:14px;height:14px;margin-left:-7px;background:#0d0a16;border-left:1.5px solid var(--ac);border-top:1.5px solid var(--ac);transform:rotate(45deg)}
+.rk-phead{display:flex;align-items:center;gap:10px;flex:none;padding-bottom:6px}
+.rk-ptitle{font-size:15.5px;font-weight:800}
+.rk-pcount{font-size:12px;font-weight:700;color:#a8b3cf;letter-spacing:.6px;text-transform:uppercase}
+.rk-pclose{margin-left:auto;background:rgba(4,4,10,.6);border:1px solid var(--ac);color:#fff;width:30px;height:30px;border-radius:50%;font-size:13px;font-weight:800;cursor:pointer;flex:none;line-height:1}
+.rk-list{overflow-y:auto;min-height:0;flex:1;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--ac) rgba(255,255,255,.07)}
+.rk-list::-webkit-scrollbar{width:10px}
+.rk-list::-webkit-scrollbar-track{background:rgba(255,255,255,.05);border-radius:8px}
+.rk-list::-webkit-scrollbar-thumb{background:var(--ac);border-radius:8px;border:2px solid rgba(4,4,10,.55)}
+.rk-ghead{position:sticky;top:0;z-index:1;padding:7px 4px 5px;font-size:11.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--ac);background:#0d0a16}
+.rk-vrow{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+.rk-vrow:last-child{border-bottom:none}
+.rk-vq{flex:1;font-size:15px;font-weight:700;color:#f7f5ff;min-width:0}
+.rk-vpr{display:inline-flex;align-items:baseline;gap:7px;flex:none}
+.rk-vpr s{color:#77809e;font-size:12.5px;font-weight:400}
+.rk-vpr b{font-size:16.5px;font-weight:800;color:var(--ac);text-shadow:0 0 12px var(--gl)}
+.rk-vbtns{display:inline-flex;gap:7px;flex:none}
+.rk-vbuy{background:linear-gradient(90deg,var(--ac),var(--ac2));color:#fff;font-weight:800;font-size:13.5px;padding:7px 15px;border:0;border-radius:10px;cursor:pointer;box-shadow:0 3px 12px var(--gl)}
+.rk-vbuy:hover:not(:disabled){filter:brightness(1.1)}
+.rk-vbuy:disabled{background:#2a2f47;color:#8b93b8;cursor:default;box-shadow:none}
+.rk-vadd{width:32px;height:32px;background:rgba(4,4,10,.5);color:#f7f5ff;font-weight:800;font-size:16px;border:1px solid #343a55;border-radius:10px;cursor:pointer;line-height:1}
+.rk-vadd:hover:not(:disabled){border-color:var(--ac)}
+.rk-vadd:disabled{opacity:.55;cursor:default}
+.rk-pfoot{flex:none;color:#77809e;font-size:12.5px;padding-top:7px}
+.rk-sk{padding:0;border-color:#262b40;box-shadow:none}
+.rk-sk-img{height:168px;background:#171a2c}
+.rk-sk-line{height:13px;border-radius:6px;background:#171a2c;margin:14px 18px 0}
+.rk-sk-line.short{width:45%}
+.rk-sk-line:last-child{margin-bottom:18px}
 @media(max-width:760px){
- .rd-cover{height:150px}
- .rd-body{padding:14px 14px 16px}
- .rd-body h3{font-size:18.5px}
- .rd-row{font-size:14px;padding:8px 12px}
+ .rk-cover{height:150px}
+ .rk-body{padding:14px 14px 16px}
+ .rk-body h3{font-size:18.5px}
+ .rk-price{font-size:23px}
+ .rk-actions{flex-direction:column}
+ .rk-vq{font-size:14px}
+ .rk-vbuy{padding:8px 11px;font-size:13px}
+ .rk-panel{max-height:320px}
 }
 </style>
