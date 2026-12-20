@@ -13,6 +13,15 @@ let sec=$state(valid.has(hashParts().sec)?hashParts().sec:(legacySection(locatio
    (Checkout recibe buynow y no llama clearCart). null = checkout
    normal desde el carrito. */
 let buyItems=$state(null);
+/* ¿El pedido de ESTA apertura del checkout sí se creó? Lo enciende
+   el ondone del Checkout (paso 4). El onclose compartido lo usa para
+   decidir: si el cliente cierra SIN comprar, se queda en su sección;
+   solo tras un pedido creado el cierre lo lleva a Mi cuenta (es lo
+   que promete el botón «Ver mi cuenta» de la pantalla de éxito).
+   Antes el onclose hacía load('cuenta') siempre que hubiera sesión,
+   y cerrar el checkout sin comprar mandaba al cliente a su cuenta
+   desde cualquier sección (bug grabado por Miguel, 2026-12-20). */
+let checkoutDone=$state(false);
 /* El cliente solo ve el mensaje limpio en español; el detalle técnico
    va a la consola. Antes se pegaba e.message crudo al aviso y al entrar
    a la cuenta salía «…(Failed to fetch dynamically imported module:
@@ -80,7 +89,7 @@ else if('requestIdleCallback'in window)requestIdleCallback(()=>ensureAuth().catc
 else setTimeout(()=>ensureAuth().catch(e=>console.error('Auth init',e)),1800);
 async function openAuth(){try{AuthModal=(await dyn(import('./AuthModal.svelte'))).default;showAuth=true}catch(e){showError(e,'No se pudo abrir el acceso. Recarga la página e intenta de nuevo.');throw e}}
 async function openAccount(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}try{Account=(await dyn(import('./Account.svelte'))).default;showAccount=true}catch(e){showError(e,'No se pudo abrir tu cuenta. Intenta de nuevo.');throw e}}
-async function openCheckout(buy=null){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión. Puedes entrar desde el checkout.')}try{Checkout=(await dyn(import('./Checkout.svelte'))).default;buyItems=buy;showCart=false;showCheckout=true;track('checkout_open',{section:sec})}catch(e){showError(e,'No se pudo abrir el pago. Tu carrito sigue guardado; intenta de nuevo.');throw e}}
+async function openCheckout(buy=null){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión. Puedes entrar desde el checkout.')}try{Checkout=(await dyn(import('./Checkout.svelte'))).default;buyItems=buy;checkoutDone=false;showCart=false;showCheckout=true;track('checkout_open',{section:sec})}catch(e){showError(e,'No se pudo abrir el pago. Tu carrito sigue guardado; intenta de nuevo.');throw e}}
 /* Compra directa desde una tarjeta: compra inmediata de UN producto
    ya definido (sin variantes por elegir). Las tarjetas con opciones
    pasan por el modal, que tiene su propio «Comprar». Xbox Cuentas
@@ -267,7 +276,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 
 {#if showAuth&&AuthModal}<AuthModal next={sec==='panel'?'panel':'cuenta'} onclose={()=>{showAuth=false;buyItems=null;if(!auth.user&&(sec==='cuenta'||sec==='panel'))load('inicio')}} ondone={async()=>{showAuth=false;try{await ensureAuth()}catch(e){console.error('Post-login',e)}if(auth.user){if(buyItems)openCheckout(buyItems);else load(sec==='panel'?'panel':'cuenta')}else{appError='La sesión no se confirmó. Intenta entrar de nuevo.';setTimeout(()=>appError='',6000)}}}/>{/if}
 {#if showAccount&&Account}<Account user={auth.user} profile={auth.profile} admin={auth.admin} onclose={()=>load('inicio')} onopen={x=>{showAccount=false;open(x)}} onadmin={()=>load('panel')} onlogin={openAuth} recovery={auth.recovery}/>{/if}
-{#if showCheckout&&Checkout}<Checkout items={buyItems||items} buynow={!!buyItems} user={auth.user} profile={auth.profile} onclose={()=>{showCheckout=false;buyItems=null;if(auth.user)load('cuenta')}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>track('order_created',{section:sec})}/>{/if}
+{#if showCheckout&&Checkout}<Checkout items={buyItems||items} buynow={!!buyItems} user={auth.user} profile={auth.profile} onclose={()=>{const done=checkoutDone;showCheckout=false;buyItems=null;checkoutDone=false;if(done&&auth.user)load('cuenta')}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>{checkoutDone=true;track('order_created',{section:sec})}}/>{/if}
 {#if showAdmin&&Admin}<Admin user={auth.user} profile={auth.profile} onclose={()=>load('inicio')}/>{/if}
 <!-- v4: sin botón flotante de admin (tapaba tarjetas/precios); el acceso
      al panel queda solo en Mi cuenta (Account: «Panel admin»). -->
