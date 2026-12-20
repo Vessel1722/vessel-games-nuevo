@@ -392,7 +392,6 @@ img,video{max-width:100%}
 .reviews-grid b{display:block;margin:9px 0 6px}
 .reviews-grid p{color:var(--mut);line-height:1.5;margin:0}
 .benefits{grid-template-columns:repeat(3,1fr)}
-.min-explain{background:#3b0a1455;border:1px solid #ff3b5755;border-radius:12px;padding:12px 16px;color:#ffd7dd;line-height:1.5;margin:0 0 16px}
 .plat-group{margin-bottom:8px}
 .plat-group h2.sec{margin-top:26px}
 .carousel-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,1fr);gap:14px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x mandatory;scrollbar-width:thin}

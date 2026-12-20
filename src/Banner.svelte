@@ -1,4 +1,4 @@
-<script>let {title,sub='',line='',benefits=[],color='#a855f7',note='',img='/vesselito.webp',count='',covers=[],sec='',icon='◆',pill='SECCIÓN',wide=false}= $props();
+<script>let {title,sub='',line='',benefits=[],color='#a855f7',note='',img='/vesselito.webp',count='',covers=[],sec='',icon='◆',pill='SECCIÓN',wide=false,nocopy=false}= $props();
 let copied=$state(false);
 function copy(){const url=location.origin+location.pathname+'#'+(sec||location.hash.slice(1));
  (navigator.clipboard?.writeText(url)||Promise.reject()).then(()=>{copied=true;setTimeout(()=>copied=false,2000)}).catch(()=>prompt('Copia este enlace:',url))}</script>
@@ -11,7 +11,7 @@ function copy(){const url=location.origin+location.pathname+'#'+(sec||location.h
   <div class="banner-meta">
    {#if count}<span>{count}</span>{/if}
    {#each benefits as b}<span>⚡ {b}</span>{/each}
-   <button class="copybtn" onclick={copy}>{copied?'✓ Enlace copiado':'🔗 Copiar enlace'}</button>
+   {#if !nocopy}<button class="copybtn" onclick={copy}>{copied?'✓ Enlace copiado':'🔗 Copiar enlace'}</button>{/if}
   </div>
   {#if note}<strong class="min-note">{#each note.split('|') as part,i}{#if i}<br>{/if}{part}{/each}</strong>{/if}
  </div>
