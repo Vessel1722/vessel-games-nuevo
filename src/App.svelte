@@ -216,7 +216,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
  <div class="footer-bottom"><span>© {year} Vessel Games. Todos los derechos reservados.</span><span>·</span>
  <span>Productos digitales · Sin devoluciones una vez entregados y activados.</span></div>
 </footer>
-{#if showTop}<button class="to-top" onclick={()=>window.scrollTo({top:0,behavior:'smooth'})} aria-label="Volver arriba" title="Volver arriba">↑</button>{/if}
+{#if showTop && sec!=='redes'}<button class="to-top" onclick={()=>window.scrollTo({top:0,behavior:'smooth'})} aria-label="Volver arriba" title="Volver arriba">↑</button>{/if}
 <nav class="bottomnav">
  <button class:on={sec==='inicio'} onclick={()=>load('inicio')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 9.8V20h13V9.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Inicio</button>
  <button class:on={sec==='xbox'} onclick={()=>load('xbox')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 8h11A4.5 4.5 0 0 1 22 12.5v2A3.5 3.5 0 0 1 18.5 18c-1 0-1.9-.4-2.6-1.1L14.5 15.5h-5L8.1 16.9A3.5 3.5 0 0 1 5.5 18 3.5 3.5 0 0 1 2 14.5v-2A4.5 4.5 0 0 1 6.5 8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 11v4M5.5 13h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="11.5" r="1.1" fill="currentColor"/><circle cx="18" cy="14" r="1.1" fill="currentColor"/></svg>Xbox</button>
