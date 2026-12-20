@@ -1033,3 +1033,14 @@ aside.side .side-done{display:none}
 @media(min-width:761px) and (max-width:980px){
  .grid.g5,.grid.g6{grid-template-columns:repeat(3,1fr)}
 }
+
+/* ===== Botones v15 (2026-12-20) =====
+   Regla final de Miguel: «Comprar» (compra directa) es el botón
+   principal morado y «Agregar al carrito» el secundario con borde;
+   en Xbox Cuentas el ÚNICO botón es «Agregar al carrito» y va como
+   principal (clase .solo), porque la cuenta solo se hace desde el
+   carrito completando los $200. */
+.card .add.buy.buynow{background:linear-gradient(90deg,#7c3aed,#9333ea);border:0;color:#fff;margin-top:auto}
+.card .add.buy.buynow:hover{filter:brightness(1.1)}
+.card .add.addcart.solo{background:linear-gradient(90deg,#7c3aed,#9333ea);border:0;color:#fff;margin-top:auto}
+.card .add.addcart.solo:hover{filter:brightness(1.1)}

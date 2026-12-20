@@ -5,10 +5,17 @@
    distintivo de cuenta nueva en menta, título centrado, línea de
    plataforma/entrega y barra de precio oscura con botón redondo +.
    Solo se usa en Inicio; las demás secciones siguen con Card.svelte. */
-import {money,img} from './data.js';
+import {money,img,addCart} from './data.js';
 import {onMount} from 'svelte';
 let {item,onopen,onbuy,small=false,dense=false}=$props();
-let cur=$state(0);
+let cur=$state(0),added=$state(false);let addedT;
+/* Regla final de botones (Miguel, 2026-12-20): el botón redondo ⚡ es
+   «Comprar» (compra directa) y el redondo + es «Agregar al carrito».
+   En Xbox Cuentas NO hay ⚡ nunca (solo se compra por el carrito,
+   completando los $200); en productos con variantes el + abre la
+   ficha para elegir la variante, y ahí están los dos botones. */
+function addToCart(){addCart({...item,title});added=true;clearTimeout(addedT);addedT=setTimeout(()=>added=false,1800)}
+function plus(){if(item.soldout)return;if(item.options?.length)open();else addToCart()}
 onMount(()=>{const c=()=>cur++;addEventListener('currency',c);return()=>removeEventListener('currency',c)});
 function cleanTitle(t){let x=String(t||'').replace(/\s*[—-]\s*Standard( Edition)?$/i,'').trim();
  const m=x.match(/^(.*?)\s*[—-]\s*(.+)$/);
@@ -40,14 +47,14 @@ function open(){if(!item.soldout)onopen?.({...item,title})}
  {#key cur}<div class="kprice">
   <span class="kold">{#if disc>=1}<s>{money(item.list)}</s>{/if}</span>
   <span class="know">{#if item.from}<small>desde</small>{/if}{money(item.price)}</span>
-  <!-- Compra directa (v14): en Xbox Cuentas solo si el juego solo ya
-       completa la compra mínima (precio >= $200 MXN); en el resto,
-       como siempre. -->
-  {#if onbuy&&!item.soldout&&(!item.cuenta||+item.price>=200)&&!item.options?.length}<button class="kbuy" onclick={()=>onbuy?.({...item,title})} aria-label="Compra directa de {title}" title="Compra directa">
+  <!-- «Comprar» = compra directa. Xbox Cuentas queda fuera SIEMPRE
+       (regla final): ahí solo existe agregar al carrito. -->
+  {#if onbuy&&!item.soldout&&!item.cuenta&&!item.options?.length}<button class="kbuy" onclick={()=>onbuy?.({...item,title})} aria-label="Comprar {title}" title="Comprar">
    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>
   </button>{/if}
-  <button class="kadd" onclick={open} disabled={item.soldout} aria-label="Ver {title}">
-   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  <button class="kadd" class:added onclick={plus} disabled={item.soldout} aria-label={item.options?.length?`Ver opciones de ${title}`:`Agregar ${title} al carrito`} title={item.options?.length?'Ver opciones':'Agregar al carrito'}>
+   {#if added}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg>
+   {:else}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>{/if}
   </button>
  </div>{/key}
 </article>
@@ -77,6 +84,7 @@ function open(){if(!item.soldout)onopen?.({...item,title})}
 .know small{font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--kmut);margin-right:5px}
 .kadd{border:0;background:var(--kp);color:#fff;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;transition:background .2s,transform .2s;flex:none;cursor:pointer}
 .kadd:hover:not(:disabled){background:var(--kp2);transform:scale(1.12) rotate(90deg)}
+.kadd.added,.kadd.added:hover{background:var(--mint);color:#04362c;transform:none}
 .kadd:disabled{opacity:.4;cursor:default}
 .kbuy{border:1.5px solid var(--mint);background:#0b2f2b;color:var(--mint);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;cursor:pointer;transition:transform .2s,background .2s}
 .kbuy:hover{background:#11443c;transform:scale(1.12)}
