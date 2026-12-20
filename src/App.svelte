@@ -13,10 +13,14 @@ let sec=$state(valid.has(hashParts().sec)?hashParts().sec:'inicio'),Comp=$state(
    a la cuenta salía «…(Failed to fetch dynamically imported module:
    https://…/assets/Account-….js)» (reporte de Miguel, auditoría v8). */
 function showError(e,fallback){console.error(e);appError=fallback;setTimeout(()=>appError='',9000)}
+/* Token de navegación: solo la ÚLTIMA load() puede confirmar el
+   cambio de sección (ver el commit atómico más abajo). */
+let loadSeq=0;
 async function load(s){
  if(!valid.has(s))s='inicio';
  detail=null;
  if(s==='cuenta'||s==='panel'){
+  loadSeq++;
   sec=s;Comp=Inicio;
   if(hashParts().sec!==s)location.hash=s;
   window.scrollTo({top:0});track('page_view',{section:s});
@@ -25,20 +29,37 @@ async function load(s){
   return;
  }
  showAuth=false;showAccount=false;showAdmin=false;
- sec=s;if(hashParts().sec!==s)location.hash=s;
- window.scrollTo({top:0});track('page_view',{section:s});
+ /* Commit ATÓMICO de sec+Comp tras cargar el chunk (auditoría v9,
+    bug «0 de 0 productos»): antes sec se asignaba ANTES del import y
+    {#key sec} montaba una instancia NUEVA de la clase VIEJA bajo la
+    key nueva; esa instancia zombi de Xbox/Cuentas corría su load()
+    inicial → syncUrl() y reescribía el hash a su propia sección con
+    replaceState (#cuentas/#xbox). El hashchange resultante hacía
+    volver a la sección anterior y los imports se resolvían fuera de
+    orden: ganaba Comp=Productos con sec en la sección previa, así
+    que Productos montaba con las props de otra sección (cat
+    undefined) y quedaba en «0 de 0 productos» permanente. Ahora la
+    sección vieja sigue montada mientras el chunk carga y sec, Comp
+    y el hash limpio se confirman juntos; si otra navegación llegó
+    en el inter, este resultado se descarta (loadSeq). */
+ const my=++loadSeq;
+ let NewComp;
  /* dyn(): si el chunk de la sección ya no existe tras un despliegue,
     se recarga una vez en vez de quedarse la pantalla congelada con un
     rechazo sin manejar (antes load() no tenía catch para secciones). */
  try{
-  if(s==='inicio')Comp=Inicio;
-  else if(s==='coins')Comp=(await dyn(import('./sections/Coins.svelte'))).default;
-  else if(s==='xbox')Comp=(await dyn(import('./sections/Xbox.svelte'))).default;
-  else if(s==='cuentas')Comp=(await dyn(import('./sections/Cuentas.svelte'))).default;
-  else if(s==='actas')Comp=(await dyn(import('./sections/Actas.svelte'))).default;
-  else if(s==='fortnite')Comp=(await dyn(import('./sections/Fortnite.svelte'))).default;
-  else Comp=(await dyn(import('./sections/Productos.svelte'))).default;
- }catch(e){if(isChunkError(e)&&reloadOnce())return;showError(e,'No se pudo cargar la sección. Intenta de nuevo.')}
+  if(s==='inicio')NewComp=Inicio;
+  else if(s==='coins')NewComp=(await dyn(import('./sections/Coins.svelte'))).default;
+  else if(s==='xbox')NewComp=(await dyn(import('./sections/Xbox.svelte'))).default;
+  else if(s==='cuentas')NewComp=(await dyn(import('./sections/Cuentas.svelte'))).default;
+  else if(s==='actas')NewComp=(await dyn(import('./sections/Actas.svelte'))).default;
+  else if(s==='fortnite')NewComp=(await dyn(import('./sections/Fortnite.svelte'))).default;
+  else NewComp=(await dyn(import('./sections/Productos.svelte'))).default;
+ }catch(e){if(my!==loadSeq)return;if(isChunkError(e)&&reloadOnce())return;showError(e,'No se pudo cargar la sección. Intenta de nuevo.');return}
+ if(my!==loadSeq)return;
+ sec=s;Comp=NewComp;
+ if(hashParts().sec!==s)location.hash=s;
+ window.scrollTo({top:0});track('page_view',{section:s});
 }
 load(sec);
 async function ensureAuth(){const m=await import('./auth.js');if(!authPromise){authPromise=(async()=>{m.onAuth(async st=>{auth=st;if(st.user){const meta=st.user.user_metadata||{};if(meta.vg_cart?.length)setCart([...cart,...meta.vg_cart]);if(meta.vg_favorites?.length)setFavs([...favs,...meta.vg_favorites]);m.syncUserData(cart,favs)}});await m.initAuth()})().catch(e=>{authPromise=null;throw e})}await authPromise;return m}
