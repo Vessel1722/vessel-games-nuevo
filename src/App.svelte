@@ -1,13 +1,13 @@
 <script>
 import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav} from './data.js';
-import {hashParts} from './urlstate.js';
+import {hashParts,legacySection} from './urlstate.js';
 import {dyn,isChunkError,reloadOnce} from './chunkreload.js';
 import {track} from './analytics.js';
 import Inicio from './sections/Inicio.svelte';
 const secs=[['inicio','TODOS','⌂'],['coins','COINS','🪙'],['fortnite','FORTNITE','🎯'],['xbox','XBOX ONE / SERIES','🎮'],['cuentas','XBOX CUENTAS','👤'],['streaming','STREAMING','🍿'],['software','SOFTWARE','💻'],['actas','ACTAS GOB','📄'],['redes','REDES','📱']];
 const valid=new Set([...secs.map(x=>x[0]),'cuenta','panel']);
 const savedUser=(()=>{try{return JSON.parse(localStorage.getItem('vg_nuevo_user')||'null')}catch{return null}})();
-let sec=$state(valid.has(hashParts().sec)?hashParts().sec:'inicio'),Comp=$state(Inicio),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),showAuth=$state(false),showAccount=$state(false),showCheckout=$state(false),showAdmin=$state(false),auth=$state(savedUser?.id?{user:{id:savedUser.id,email:savedUser.email||''},profile:{name:savedUser.name||''},admin:!!savedUser.admin,ready:false}:{user:null,profile:null,admin:false,ready:false}),AuthModal=$state(null),Account=$state(null),Checkout=$state(null),Admin=$state(null),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),appError=$state(''),searchEl,authPromise=null;
+let sec=$state(valid.has(hashParts().sec)?hashParts().sec:(legacySection(location.search)||'inicio')),Comp=$state(Inicio),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),showAuth=$state(false),showAccount=$state(false),showCheckout=$state(false),showAdmin=$state(false),auth=$state(savedUser?.id?{user:{id:savedUser.id,email:savedUser.email||''},profile:{name:savedUser.name||''},admin:!!savedUser.admin,ready:false}:{user:null,profile:null,admin:false,ready:false}),AuthModal=$state(null),Account=$state(null),Checkout=$state(null),Admin=$state(null),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),appError=$state(''),searchEl,authPromise=null;
 /* El cliente solo ve el mensaje limpio en español; el detalle técnico
    va a la consola. Antes se pegaba e.message crudo al aviso y al entrar
    a la cuenta salía «…(Failed to fetch dynamically imported module:
@@ -61,6 +61,9 @@ async function load(s){
  if(hashParts().sec!==s)location.hash=s;
  window.scrollTo({top:0});track('page_view',{section:s});
 }
+/* Link viejo ?seccion=...: se limpia de la barra (queda el hash nuevo)
+   sin tocar otros parámetros como ?ref= de referidos. */
+if(legacySection(location.search)){const q=new URLSearchParams(location.search);q.delete('seccion');const qs=q.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+'#'+sec)}
 load(sec);
 async function ensureAuth(){const m=await import('./auth.js');if(!authPromise){authPromise=(async()=>{m.onAuth(async st=>{auth=st;if(st.user){const meta=st.user.user_metadata||{};if(meta.vg_cart?.length)setCart([...cart,...meta.vg_cart]);if(meta.vg_favorites?.length)setFavs([...favs,...meta.vg_favorites]);m.syncUserData(cart,favs)}});await m.initAuth()})().catch(e=>{authPromise=null;throw e})}await authPromise;return m}
 const needsAuthNow=sec==='cuenta'||sec==='panel'||!!savedUser?.id||(()=>{try{return sessionStorage.getItem('vg_auth_callback_pending')==='1'||!!localStorage.getItem('vg_sb_auth')}catch{return false}})();
