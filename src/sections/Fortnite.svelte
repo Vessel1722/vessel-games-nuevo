@@ -1,6 +1,6 @@
 <script>
 import {getJSON} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
-let {onopen}= $props();let q=$state(''),err=$state(''),page=$state(0),gridEl;
+let {onopen,onbuy}= $props();let q=$state(''),err=$state(''),page=$state(0),gridEl;
 const CACHE='vg_nuevo_fortnite_v2';
 function cached(){try{const c=JSON.parse(localStorage.getItem(CACHE)||'null');
  return c&&c.date===new Date().toISOString().slice(0,10)&&Array.isArray(c.items)?c.items:[]}catch{return[]}}
@@ -46,5 +46,5 @@ function goPage(n){page=n;gridEl?.scrollIntoView({behavior:'smooth',block:'start
 {#if err}<p class="err">No se pudo cargar Fortnite.</p><button class="cta" onclick={cargar}>Reintentar</button>
 {:else if !items.length}<div class="grid g6" aria-busy="true">{#each Array(12) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>
 {:else if !view.length}<div class="empty">Sin resultados con esa búsqueda.</div>
-{:else}<div class="grid g6">{#each view as item (item.id)}<Card {item} {onopen}/>{/each}</div>
+{:else}<div class="grid g6">{#each view as item (item.id)}<Card {item} {onopen} {onbuy}/>{/each}</div>
 <Pager {page} total={filtered.length} onpage={goPage}/>{/if}

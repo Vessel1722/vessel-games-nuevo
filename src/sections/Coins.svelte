@@ -104,12 +104,12 @@ function buyPack(it,i){
     {#each active.options as o,i}
      <div class="g-pack" class:rec={i===active.rec}>
       {#if i===active.rec}<span class="rec-tag">RECOMENDADO</span>{/if}
-      <button class="g-pack-main" disabled={active.soldout} onclick={()=>recargar(active,i)}>
+      <button class="g-pack-main" disabled={active.soldout} onclick={()=>recargar(active,i)} title="Agregar al carrito" aria-label="Agregar al carrito: {o.name}">
        <span class="g-pack-ico" aria-hidden="true">{active.icon}</span>
        <span class="g-pack-txt">{o.name} • {#key cur}<b>{money(o.price)}</b>{/key}</span>
        <span class="g-pack-btn" class:gold={i===active.rec}>{addedKey===active.id+':'+i?'✓ AGREGADO':active.cta}</span>
       </button>
-      {#if onbuy}<button class="g-pack-buy" disabled={active.soldout} onclick={()=>buyPack(active,i)} aria-label="Compra directa: {o.name}" title="Compra directa de este paquete">⚡</button>{/if}
+      {#if onbuy}<button class="g-pack-buy" disabled={active.soldout} onclick={()=>buyPack(active,i)} aria-label="Comprar {o.name}" title="Comprar">⚡</button>{/if}
      </div>
     {/each}
    </div>

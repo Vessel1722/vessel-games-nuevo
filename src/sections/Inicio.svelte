@@ -1,6 +1,11 @@
 <script>
-import {supa,supaCount,countOnly,products,minPrice,money,img} from '../data.js';import {serviceImage} from '../service-images.js';import KCard from '../KCard.svelte';
+import {supa,supaCount,countOnly,products,minPrice,money,img,addCart} from '../data.js';import {serviceImage} from '../service-images.js';import KCard from '../KCard.svelte';
 let {onopen,onbuy,go}= $props();
+/* Filas de Xbox Cuentas en Inicio (regla final de botones): su botón
+   «Agregar» agrega al carrito de verdad — en Cuentas no hay compra
+   directa y la ficha no es un paso obligatorio para armar el combo. */
+let addedRow=$state('');let addedRowT;
+function addRow(item){if(item.soldout)return;addCart(item);addedRow=item.id;clearTimeout(addedRowT);addedRowT=setTimeout(()=>addedRow='',1800)}
 /* Snapshot local: Inicio pinta al instante con la última copia buena
    (sin skeletons, sin contadores en — y sin Recomendado vacío) y los
    datos reales refrescan encima en segundo plano. */
@@ -266,7 +271,7 @@ let todoVessel=$derived([
      <div class="k-tags"><span class="k-tag cuenta">Cuenta nueva</span>{#if item.desc}<span class="k-tag">{item.desc}</span>{/if}</div></div>
     <div class="k-row-price"><div class="from">Desde{#key cur}<b>{money(item.price)}</b>{/key}</div>
      {#if item.list&&item.list>item.price}<span class="k-disc">-{Math.round((1-item.price/item.list)*100)}%</span>{/if}
-     <button class="k-row-add" onclick={()=>onopen(item)}>Agregar</button></div>
+     <button class="k-row-add" onclick={()=>addRow(item)}>{addedRow===item.id?'✓ Agregado':'Agregar'}</button></div>
    </article>
    {/each}
   </div>
