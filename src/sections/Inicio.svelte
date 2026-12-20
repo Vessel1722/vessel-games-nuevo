@@ -551,6 +551,7 @@ let todoVessel=$derived([
  .k-hero-grid.no-ff,.k-hero-grid.no-reco{grid-template-columns:1fr}
  .k-side{display:none}
  .k-grid{grid-template-columns:repeat(3,1fr)}
+ .k-grid.gp{grid-template-columns:repeat(2,1fr)}
  .k-grid.gp>*{grid-column:auto}
 }
 @media(max-width:760px){
@@ -566,6 +567,7 @@ let todoVessel=$derived([
  .k-dots{left:24px}
  .k-reco{grid-template-columns:1fr 1fr}
  .k-grid{grid-template-columns:repeat(2,1fr)}
+ .k-grid.gp{grid-template-columns:repeat(2,1fr)}
  .k-stream-grid,.k-tiles,.k-trust{grid-template-columns:1fr}
  .k-row{flex-wrap:wrap}
  .k-row-img{width:100%;height:110px}
