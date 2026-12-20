@@ -52,9 +52,15 @@ async function loadPrecios(){
   }
   const mapa=new Map();
   try{
-   const {data,error}=await c.from('vg_precios_kinguin').select('slug,costo_mxn,url_kinguin,kinguin_id,region,actualizado');
-   if(error)throw error;
-   for(const r of data||[])mapa.set(r.slug,r);
+   /* Paginado obligatorio: Supabase devuelve máximo 1,000 filas por
+      consulta y la tabla trae ~4,683; sin esto solo casaban los
+      primeros 1,000 slugs (352 de 1,622 el 2026-12-20). */
+   for(let from=0;;from+=1000){
+    const {data,error}=await c.from('vg_precios_kinguin').select('slug,costo_mxn,url_kinguin,kinguin_id,region,actualizado').order('slug').range(from,from+999);
+    if(error)throw error;
+    for(const r of data||[])mapa.set(r.slug,r);
+    if(!data||data.length<1000)break;
+   }
    if(!mapa.size)pkSinDatos=true;
   }catch{pkOff=true}
   pkConCosto=0;pkFecha='';
