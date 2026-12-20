@@ -6,7 +6,9 @@ let {onopen,onbuy}= $props();
 /* Sección Redes — diseño K «Neón gaming» con despliegue K1 «tarjeta
    expandible» (elegidos por Miguel el 2026-12-20; mockups en
    redes-disenos-3/propuesta-k y propuesta-k1). Rejilla de tarjetas
-   de cristal oscuro con el borde, el velo de la imagen y el precio
+   de cristal oscuro; con el tratamiento K-B «Plataforma suave»
+   el color va solo en el borde fino, el chip y los precios, la
+   foto va limpia sin velo y el precio
    «desde» en neón del color de cada plataforma.
    Botones con la regla final vigente: «Comprar» (directa) y
    «Agregar al carrito» en la tarjeta, actuando sobre la variante
@@ -27,20 +29,21 @@ let q=$state(''),svcCounts=$state({});
 let openId=$state(''),addedKey=$state('');let addedT;
 onMount(()=>{const f=()=>cur++;addEventListener('currency',f);return()=>removeEventListener('currency',f)});
 const PLAT_COLOR={Instagram:'#e1306c',TikTok:'#fe2c55',Facebook:'#1877f2',YouTube:'#ff0033',Spotify:'#1db954',X:'#f7f5ff',Twitch:'#a970ff',Telegram:'#229ed9',Kick:'#53fc18'};
-/* Acentos del diseño K por plataforma: color principal, segundo
-   color del degradado de botones y brillo (glow), tal como salen
-   en el mockup aprobado. */
+/* Acentos por plataforma con el tratamiento K-B «Plataforma
+   suave» (elegido por Miguel tras el K original): el color queda
+   SOLO en el borde fino, el chip y los precios; el brillo (glow)
+   va tenue (.14–.16) y la foto va limpia, sin velo de color. */
 const PLAT_STYLE={
- Instagram:{ac:'#e1306c',ac2:'#f77737',gl:'rgba(225,48,108,.45)'},
- TikTok:{ac:'#25f4ee',ac2:'#fe2c55',gl:'rgba(37,244,238,.35)'},
- YouTube:{ac:'#ff0033',ac2:'#ff5e3a',gl:'rgba(255,0,51,.45)'},
- Facebook:{ac:'#1877f2',ac2:'#00c6ff',gl:'rgba(24,119,242,.45)'},
- Spotify:{ac:'#1db954',ac2:'#a6ff00',gl:'rgba(29,185,84,.40)'},
- Twitch:{ac:'#a970ff',ac2:'#6441a5',gl:'rgba(169,112,255,.45)'},
- Telegram:{ac:'#229ed9',ac2:'#54c8f0',gl:'rgba(34,158,217,.45)'},
- Kick:{ac:'#53fc18',ac2:'#a8ff3e',gl:'rgba(83,252,24,.35)'},
- X:{ac:'#e8eaf6',ac2:'#8b93b8',gl:'rgba(232,234,246,.28)'}};
-const styleOf=p=>PLAT_STYLE[p]||{ac:'#8b5cf6',ac2:'#22d3ee',gl:'rgba(139,92,246,.40)'};
+ Instagram:{ac:'#e1306c',ac2:'#f77737',gl:'rgba(225,48,108,.16)'},
+ TikTok:{ac:'#25f4ee',ac2:'#fe2c55',gl:'rgba(37,244,238,.14)'},
+ YouTube:{ac:'#ff0033',ac2:'#ff5e3a',gl:'rgba(255,0,51,.16)'},
+ Facebook:{ac:'#1877f2',ac2:'#00c6ff',gl:'rgba(24,119,242,.16)'},
+ Spotify:{ac:'#1db954',ac2:'#a6ff00',gl:'rgba(29,185,84,.15)'},
+ Twitch:{ac:'#a970ff',ac2:'#6441a5',gl:'rgba(169,112,255,.16)'},
+ Telegram:{ac:'#229ed9',ac2:'#54c8f0',gl:'rgba(34,158,217,.16)'},
+ Kick:{ac:'#53fc18',ac2:'#a8ff3e',gl:'rgba(83,252,24,.15)'},
+ X:{ac:'#e8eaf6',ac2:'#8b93b8',gl:'rgba(232,234,246,.14)'}};
+const styleOf=p=>PLAT_STYLE[p]||{ac:'#8b5cf6',ac2:'#22d3ee',gl:'rgba(139,92,246,.16)'};
 const PLAT_ICON={
  Instagram:'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm5 5.5A4.5 4.5 0 1 0 12 16.5 4.5 4.5 0 0 0 12 7.5zm5.2-.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z',
  TikTok:'M16.6 3c.4 2.1 1.8 3.6 4 3.9v3c-1.6 0-3-.5-4-1.3v6.6a5.9 5.9 0 1 1-5.9-5.9c.3 0 .7 0 1 .1v3.1a2.8 2.8 0 1 0 1.9 2.7V3h3z',
@@ -191,67 +194,70 @@ function toggle(item){openId=openId===item.id?'':item.id}
  {/if}
 </div>
 <style>
-/* Diseño K «Neón gaming» + K1 «tarjeta expandible»: tarjetas de
-   cristal con el color de la plataforma (--ac/--ac2/--gl por
-   tarjeta) y panel de opciones con tope de alto y scroll propio. */
+/* Diseño K «Neón gaming» + K1 «tarjeta expandible» con el
+   tratamiento de color K-B «Plataforma suave»: foto limpia (sin
+   velo de color), color de plataforma solo en el borde fino, el
+   chip y los precios; botones neutros oscuros y brillo apenas
+   perceptible. Panel de opciones con tope de alto y scroll propio. */
 .rk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr));gap:22px;align-items:start}
-.rk-card{position:relative;background:rgba(255,255,255,.035);border:1.5px solid var(--ac);border-radius:20px;overflow:hidden;box-shadow:0 0 22px var(--gl),inset 0 0 26px rgba(255,255,255,.02)}
-.rk-card.open{box-shadow:0 0 34px var(--gl),inset 0 0 26px rgba(255,255,255,.03)}
+.rk-card{position:relative;background:rgba(255,255,255,.028);border:1px solid var(--ac);border-radius:20px;overflow:hidden;box-shadow:0 0 12px var(--gl)}
+.rk-card.open{box-shadow:0 0 18px var(--gl)}
 .rk-card.soldout{opacity:.75}
 .rk-cover{position:relative;height:168px;overflow:hidden;background:#0b0d16}
 .rk-coverbtn{display:block;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer}
 .rk-coverbtn img{width:100%;height:100%;object-fit:cover;display:block}
-.rk-veil{position:absolute;inset:0;background:var(--ac);mix-blend-mode:multiply;pointer-events:none}
+/* K-B: la foto va LIMPIA — el velo de color (multiply) se apaga. */
+.rk-veil{display:none}
 .rk-shade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(4,4,10,.88));pointer-events:none}
 .rk-chip{position:absolute;left:12px;top:12px;display:inline-flex;align-items:center;gap:7px;background:rgba(4,4,10,.72);border:1px solid var(--ac);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:800;color:#f7f5ff}
 .rk-dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
-.rk-tag{position:absolute;right:12px;bottom:12px;color:var(--ac);font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;text-shadow:0 0 12px var(--ac)}
+.rk-tag{position:absolute;right:12px;bottom:12px;color:#e8e6f5;font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;text-shadow:0 1px 8px rgba(0,0,0,.8)}
 .rk-agotado{position:absolute;top:12px;right:12px;background:#e5484d;color:#fff;font-size:11.5px;font-weight:800;letter-spacing:1px;padding:5px 10px;border-radius:8px}
 .rk-body{padding:16px 18px 18px}
 .rk-body h3{margin:0;font-size:20.5px;font-weight:800;line-height:1.2}
 .rk-title{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.rk-title:hover{color:var(--ac)}
+.rk-title:hover{color:#fff;text-decoration:underline}
 .rk-refill{color:#a8b3cf;font-size:13px;margin-top:3px}
 .rk-pricerow{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:12px}
-.rk-price{font-size:26px;font-weight:800;color:var(--ac);text-shadow:0 0 16px var(--gl);line-height:1}
+.rk-price{font-size:26px;font-weight:800;color:var(--ac);line-height:1}
 .rk-price .rk-lab{display:block;font-size:11px;color:#77809e;letter-spacing:1.5px;font-weight:700;text-shadow:none;margin-bottom:3px}
 .rk-price small{font-size:12.5px;color:#a8b3cf;font-weight:600;text-shadow:none}
-.rk-toggle{flex:none;background:rgba(4,4,10,.55);border:1px solid var(--ac);color:#f7f5ff;font-weight:800;font-size:14px;padding:10px 16px;border-radius:11px;cursor:pointer;font-family:inherit}
-.rk-toggle:hover{box-shadow:0 0 14px var(--gl)}
+.rk-toggle{flex:none;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.25);color:#f7f5ff;font-weight:800;font-size:14px;padding:10px 16px;border-radius:11px;cursor:pointer;font-family:inherit}
+.rk-toggle:hover{border-color:rgba(255,255,255,.45)}
 .rk-actions{display:flex;gap:10px;margin-top:14px}
-.rk-buy{flex:1.15;background:linear-gradient(90deg,var(--ac),var(--ac2));color:#fff;font-weight:800;font-size:15.5px;padding:12px 14px;border:0;border-radius:12px;cursor:pointer;box-shadow:0 4px 18px var(--gl)}
-.rk-buy:hover:not(:disabled){filter:brightness(1.1)}
-.rk-buy:disabled{background:#2a2f47;color:#8b93b8;cursor:default;box-shadow:none}
+.rk-buy{flex:1.15;background:rgba(255,255,255,.06);color:#f7f5ff;font-weight:800;font-size:15.5px;padding:12px 14px;border:1px solid rgba(255,255,255,.25);border-radius:12px;cursor:pointer}
+.rk-buy:hover:not(:disabled){border-color:rgba(255,255,255,.45)}
+.rk-buy:disabled{background:#2a2f47;color:#8b93b8;cursor:default;box-shadow:none;border-color:transparent}
 .rk-add{flex:1;background:rgba(4,4,10,.45);color:#f7f5ff;font-weight:700;font-size:14.5px;padding:12px 12px;border:1px solid #343a55;border-radius:12px;cursor:pointer}
-.rk-add:hover:not(:disabled){border-color:var(--ac)}
+.rk-add:hover:not(:disabled){border-color:rgba(255,255,255,.45)}
 .rk-add:disabled{opacity:.55;cursor:default}
 /* Panel K1: conector del color de la plataforma, con tope de alto
    (340px en total) y scroll INTERNO con barra visible de 10px en
    el color de la plataforma — condición de Miguel para servicios
    con muchas variantes. */
-.rk-panel{position:relative;display:flex;flex-direction:column;box-sizing:border-box;max-height:340px;margin-top:16px;background:#0d0a16;border:1.5px solid var(--ac);border-radius:16px;box-shadow:0 0 24px var(--gl),inset 0 0 30px rgba(255,255,255,.02);padding:12px 14px 8px}
-.rk-panel::before{content:"";position:absolute;top:-8px;left:50%;width:14px;height:14px;margin-left:-7px;background:#0d0a16;border-left:1.5px solid var(--ac);border-top:1.5px solid var(--ac);transform:rotate(45deg)}
+.rk-panel{position:relative;display:flex;flex-direction:column;box-sizing:border-box;max-height:340px;margin-top:16px;background:#0d0a16;border:1px solid var(--ac);border-radius:16px;box-shadow:0 0 14px var(--gl);padding:12px 14px 8px}
+.rk-panel::before{content:"";position:absolute;top:-8px;left:50%;width:14px;height:14px;margin-left:-7px;background:#0d0a16;border-left:1px solid var(--ac);border-top:1px solid var(--ac);transform:rotate(45deg)}
 .rk-phead{display:flex;align-items:center;gap:10px;flex:none;padding-bottom:6px}
 .rk-ptitle{font-size:15.5px;font-weight:800}
 .rk-pcount{font-size:12px;font-weight:700;color:#a8b3cf;letter-spacing:.6px;text-transform:uppercase}
-.rk-pclose{margin-left:auto;background:rgba(4,4,10,.6);border:1px solid var(--ac);color:#fff;width:30px;height:30px;border-radius:50%;font-size:13px;font-weight:800;cursor:pointer;flex:none;line-height:1}
+.rk-pclose{margin-left:auto;background:rgba(4,4,10,.6);border:1px solid rgba(255,255,255,.3);color:#fff;width:30px;height:30px;border-radius:50%;font-size:13px;font-weight:800;cursor:pointer;flex:none;line-height:1}
 .rk-list{overflow-y:auto;min-height:0;flex:1;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--ac) rgba(255,255,255,.07)}
 .rk-list::-webkit-scrollbar{width:10px}
 .rk-list::-webkit-scrollbar-track{background:rgba(255,255,255,.05);border-radius:8px}
 .rk-list::-webkit-scrollbar-thumb{background:var(--ac);border-radius:8px;border:2px solid rgba(4,4,10,.55)}
-.rk-ghead{position:sticky;top:0;z-index:1;padding:7px 4px 5px;font-size:11.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--ac);background:#0d0a16}
+.rk-ghead{position:sticky;top:0;z-index:1;padding:7px 4px 5px;font-size:11.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#a8b3cf;background:#0d0a16}
 .rk-vrow{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
 .rk-vrow:last-child{border-bottom:none}
 .rk-vq{flex:1;font-size:15px;font-weight:700;color:#f7f5ff;min-width:0}
 .rk-vpr{display:inline-flex;align-items:baseline;gap:7px;flex:none}
 .rk-vpr s{color:#77809e;font-size:12.5px;font-weight:400}
-.rk-vpr b{font-size:16.5px;font-weight:800;color:var(--ac);text-shadow:0 0 12px var(--gl)}
+.rk-vpr b{font-size:16.5px;font-weight:800;color:var(--ac)}
 .rk-vbtns{display:inline-flex;gap:7px;flex:none}
-.rk-vbuy{background:linear-gradient(90deg,var(--ac),var(--ac2));color:#fff;font-weight:800;font-size:13.5px;padding:7px 15px;border:0;border-radius:10px;cursor:pointer;box-shadow:0 3px 12px var(--gl)}
-.rk-vbuy:hover:not(:disabled){filter:brightness(1.1)}
-.rk-vbuy:disabled{background:#2a2f47;color:#8b93b8;cursor:default;box-shadow:none}
+.rk-vbuy{background:rgba(255,255,255,.06);color:#f7f5ff;font-weight:800;font-size:13.5px;padding:7px 15px;border:1px solid rgba(255,255,255,.25);border-radius:10px;cursor:pointer}
+.rk-vbuy:hover:not(:disabled){border-color:rgba(255,255,255,.45)}
+.rk-vbuy:disabled{background:#2a2f47;color:#8b93b8;cursor:default;box-shadow:none;border-color:transparent}
 .rk-vadd{width:32px;height:32px;background:rgba(4,4,10,.5);color:#f7f5ff;font-weight:800;font-size:16px;border:1px solid #343a55;border-radius:10px;cursor:pointer;line-height:1}
-.rk-vadd:hover:not(:disabled){border-color:var(--ac)}
+.rk-vadd:hover:not(:disabled){border-color:rgba(255,255,255,.45)}
 .rk-vadd:disabled{opacity:.55;cursor:default}
 .rk-pfoot{flex:none;color:#77809e;font-size:12.5px;padding-top:7px}
 .rk-sk{padding:0;border-color:#262b40;box-shadow:none}
