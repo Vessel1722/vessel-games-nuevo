@@ -1,8 +1,8 @@
 <script>
 import {supa} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
 import {ACTAS_GRUPOS,ACTAS_TOTAL} from '../actas-data.js';
-let {onopen,onbuy}= $props();let q=$state(''),grupo=$state('actas'),items=$state([]),preset=$state(0),sort=$state('rec');
-let fOpen=$state(false);let fAct=$derived(((grupo!=='actas')?1:0)+(preset?1:0)+(sort!=='rec'?1:0));
+let {onopen,onbuy}= $props();let q=$state(''),grupo=$state(''),items=$state([]),preset=$state(0),sort=$state('rec');
+let fOpen=$state(false);let fAct=$derived(((grupo)?1:0)+(preset?1:0)+(sort!=='rec'?1:0));
 /* 127 trámites como Prueba1; vg_actas_precios (editable en panel)
    manda sobre el precio base cuando trae fila para ese trámite. */
 const base=ACTAS_GRUPOS.flatMap(g=>g.items.map(x=>({title:x.n,price:x.p,grupo:g.label,grupoId:g.id,tipo:x.t})));
@@ -24,7 +24,7 @@ supa('vg_actas_precios','select=tramite,precio&limit=300').then(d=>{
    daba 0 resultados aunque sí existe el trámite. */
 let view=$derived(items.filter(x=>((q||!grupo||x.grupoId===grupo))&&(!q||x.title.toLowerCase().includes(q.toLowerCase()))&&(!preset||(x.price>0&&x.price<=preset)))
  .sort((a,b)=>sort==='menor'?(a.price||1e9)-(b.price||1e9):sort==='mayor'?b.price-a.price:sort==='nombre'?a.title.localeCompare(b.title):a.order-b.order));
-function limpiar(){q='';grupo='actas';preset=0;sort='rec'}
+function limpiar(){q='';grupo='';preset=0;sort='rec'}
 </script>
 <div class="layout section-layout">
  <button class="side-toggle" aria-expanded={fOpen} onclick={()=>fOpen=!fOpen}><span>🔎 Filtros{#if fAct}<em>{fAct}</em>{/if}</span><span class="st-chev">{fOpen?'▴':'▾'}</span></button>
@@ -45,11 +45,14 @@ function limpiar(){q='';grupo='actas';preset=0;sort='rec'}
  <div class="section-main">
   <Banner title="Actas Gob" icon="📄" sub="Actas, CURP, RFC y trámites oficiales sin salir de casa." line="Nacimiento · Matrimonio · Defunción · CURP" benefits={["Entrega 3 a 8 horas hábiles"]} color="#f59e0b" img="/pose-actas.webp" sec="actas" pill="ACTAS GOB"/>
   <div class="actas-notices">
-   <p><b>Entra en Actas:</b> nacimiento, matrimonio, divorcio y defunción. Usa “Todos” para ver los {ACTAS_TOTAL} trámites.</p>
    <p><b>Datos exactos:</b> revisa nombre, CURP y datos del trámite antes de pagar; un dato mal escrito puede retrasar la entrega.</p>
    <p><b>Entrega:</b> estimada de 3 a 8 horas hábiles según el trámite y la disponibilidad del sistema.</p>
   </div>
   <div class="tools results-head"><input placeholder="Buscar trámite…" bind:value={q} aria-label="Buscar trámite"><span class="count"><b>{view.length}</b> de {ACTAS_TOTAL} trámites</span></div>
+  <div class="group-rail" aria-label="Grupos de trámites">
+   <button class:on={!grupo} onclick={()=>grupo=''}>Todos <em>{ACTAS_TOTAL}</em></button>
+   {#each ACTAS_GRUPOS as g}<button class:on={grupo===g.id} onclick={()=>grupo=g.id}>{g.tab||g.label} <em>{g.items.length}</em></button>{/each}
+  </div>
   <div class="grid g4">{#each view as item (item.id)}<Card {item} {onopen} {onbuy}/>{/each}</div>
   {#if !view.length}<div class="empty"><p>Sin resultados con esos filtros.</p><button class="cta" onclick={limpiar}>Limpiar filtros</button></div>{/if}
  </div>
