@@ -1,7 +1,7 @@
 <script>
 import {products,money,addCart} from '../data.js';
 import {SUPA,ANON} from '../config.js';
-let {onopen}= $props();let items=$state([]),addedKey=$state(''),cur=$state(0),err=$state(''),activeId=$state('');
+let {onopen,onbuy}= $props();let items=$state([]),addedKey=$state(''),cur=$state(0),err=$state(''),activeId=$state('');
 import {onMount} from 'svelte';
 onMount(()=>{const f=()=>cur++;addEventListener('currency',f);return()=>removeEventListener('currency',f)});
 /* Diseño G aprobado por Miguel (coins-disenos/coins-g-pc.png):
@@ -62,6 +62,13 @@ function recargar(it,i){
  addCart({id:it.id+'-'+o.name,title:it.title+' — '+o.name,price:o.price,image:it.serviceImage,tag:'COINS'});
  addedKey=it.id+':'+i;setTimeout(()=>{if(addedKey===it.id+':'+i)addedKey=''},1800);
 }
+/* Compra directa del paquete (frente v13): mismo armado de item que
+   recargar(), pero va al checkout inmediato vía onbuy de App; el
+   carrito guardado no se toca. */
+function buyPack(it,i){
+ const o=it.options[i];if(!o||it.soldout)return;
+ onbuy?.({id:it.id+'-'+o.name,title:it.title+' — '+o.name,price:o.price,image:it.serviceImage,tag:'COINS',categoryLabel:'Coins',desc:it.sub});
+}
 </script>
 <div class="coins-g">
  <div class="coins-g-head">
@@ -95,12 +102,15 @@ function recargar(it,i){
    <p class="g-sub"><b>{active.title}</b> · {active.sub} · Seguro y rápido · {#key cur}Desde {money(active.minPrice)}{/key}</p>
    <div class="g-packs">
     {#each active.options as o,i}
-     <button class="g-pack" class:rec={i===active.rec} disabled={active.soldout} onclick={()=>recargar(active,i)}>
+     <div class="g-pack" class:rec={i===active.rec}>
       {#if i===active.rec}<span class="rec-tag">RECOMENDADO</span>{/if}
-      <span class="g-pack-ico" aria-hidden="true">{active.icon}</span>
-      <span class="g-pack-txt">{o.name} • {#key cur}<b>{money(o.price)}</b>{/key}</span>
-      <span class="g-pack-btn" class:gold={i===active.rec}>{addedKey===active.id+':'+i?'✓ AGREGADO':active.cta}</span>
-     </button>
+      <button class="g-pack-main" disabled={active.soldout} onclick={()=>recargar(active,i)}>
+       <span class="g-pack-ico" aria-hidden="true">{active.icon}</span>
+       <span class="g-pack-txt">{o.name} • {#key cur}<b>{money(o.price)}</b>{/key}</span>
+       <span class="g-pack-btn" class:gold={i===active.rec}>{addedKey===active.id+':'+i?'✓ AGREGADO':active.cta}</span>
+      </button>
+      {#if onbuy}<button class="g-pack-buy" disabled={active.soldout} onclick={()=>buyPack(active,i)} aria-label="Compra directa: {o.name}" title="Compra directa de este paquete">⚡</button>{/if}
+     </div>
     {/each}
    </div>
    <p class="g-note">Precio final en MXN · Sin cargos escondidos · Tu pedido se confirma en el chat de tu cuenta</p>

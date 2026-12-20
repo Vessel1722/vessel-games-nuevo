@@ -166,8 +166,8 @@ function scrollRow(e,dir){e.currentTarget.closest('.plat-group')?.querySelector(
     </section>
    {/each}
   {:else}
-   <div class="grid g4">{#each items as item (item.id)}<Card {item} {onopen} {list}/>{/each}</div>
-   {#if loading&&!items.length}<div class="grid g4" aria-busy="true" aria-label="Cargando juegos">{#each Array(8) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>
+   <div class="grid g6">{#each items as item (item.id)}<Card {item} {onopen} {list}/>{/each}</div>
+   {#if loading&&!items.length}<div class="grid g6" aria-busy="true" aria-label="Cargando juegos">{#each Array(8) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>
    {:else if !loading&&!items.length}<div class="empty">Sin resultados con esos filtros.</div>{/if}
    {#if total!=null}<Pager {page} {total} onpage={goPage}/>{/if}
   {/if}

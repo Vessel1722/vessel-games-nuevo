@@ -1,6 +1,6 @@
 <script>
 import {products} from '../data.js';import {serviceImage,serviceFallback} from '../service-images.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
-let {cat,title,sub,line,benefits,color,img,onopen,sec='',icon='◆'}= $props();
+let {cat,title,sub,line,benefits,color,img,onopen,onbuy,sec='',icon='◆'}= $props();
 let q=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),serv=$state(''),list=$state(false),items=$state([]),err=$state(''),loaded=$state(false);
 let fOpen=$state(false);let fAct=$derived((serv?1:0)+(preset?1:0)+(((min!==''&&min!=null)||(max!==''&&max!=null))?1:0)+(sort!=='rec'?1:0));
 const base=t=>{const x=t.replace(/^(Perfil|Cuenta)\s+/i,'').split(/[ ·—-]/)[0];return x==='IG'?'Instagram':x};
@@ -30,7 +30,14 @@ let servCount=s=>items.filter(x=>x.service===s).length;
 let view=$derived(items.filter(x=>(!serv||x.service===serv)&&(!q||(x.title+' '+x.service+' '+(x.desc||'')).toLowerCase().includes(q.toLowerCase()))&&(!min||x.price>=+min)&&(!max||x.price<=+max)&&(!preset||x.price<=preset))
  .sort((a,b)=>sort==='menor'?a.price-b.price||a.order-b.order:sort==='mayor'?b.price-a.price||a.order-b.order:sort==='nombre'?a.title.localeCompare(b.title):a.order-b.order));
 function limpiar(){q='';min='';max='';preset=0;sort='rec';serv=''}
-let gridClass=$derived(cat==='streaming'||cat==='software'?'grid g7 compact-grid':'grid g5');
+/* Frente v13 (pedido de Miguel): Streaming y Software usaban una
+   rejilla g7 con tarjetas «compact» — se veían más chicas y con otro
+   aire que el resto de la tienda. Ahora las TRES categorías usan el
+   MISMO sistema de tarjeta que Redes: rejilla g5 y Card completa
+   (imagen G 16:10, descripción, entrega y pie con precio y botones;
+   la compra directa de los productos con variantes vive en la
+   ficha, y los de precio único la llevan en la tarjeta). */
+let gridClass='grid g5';
 </script>
 <div class="layout section-layout">
  <button class="side-toggle" aria-expanded={fOpen} onclick={()=>fOpen=!fOpen}><span>🔎 Filtros{#if fAct}<em>{fAct}</em>{/if}</span><span class="st-chev">{fOpen?'▴':'▾'}</span></button>
@@ -67,6 +74,6 @@ let gridClass=$derived(cat==='streaming'||cat==='software'?'grid g7 compact-grid
   {#if err}<p class="err">{err}</p>
   {:else if !loaded}<div class={gridClass} aria-busy="true" aria-label="Cargando productos">{#each Array(8) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span><span class="sk-line"></span></div></div>{/each}</div>
   {:else if !view.length}<div class="empty"><p>No encontré productos con esos filtros.</p><button class="cta" onclick={limpiar}>Limpiar filtros</button></div>
-  {:else}<div class={gridClass}>{#each view as item (item.id)}<Card {item} {onopen} {list} compact={cat==='streaming'||cat==='software'}/>{/each}</div>{/if}
+  {:else}<div class={gridClass}>{#each view as item (item.id)}<Card {item} {onopen} {onbuy} {list}/>{/each}</div>{/if}
  </div>
 </div>

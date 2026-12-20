@@ -1,7 +1,7 @@
 <script>
 import {supa} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
 import {ACTAS_GRUPOS,ACTAS_TOTAL} from '../actas-data.js';
-let {onopen}= $props();let q=$state(''),grupo=$state('actas'),items=$state([]),preset=$state(0),sort=$state('rec');
+let {onopen,onbuy}= $props();let q=$state(''),grupo=$state('actas'),items=$state([]),preset=$state(0),sort=$state('rec');
 let fOpen=$state(false);let fAct=$derived(((grupo!=='actas')?1:0)+(preset?1:0)+(sort!=='rec'?1:0));
 /* 127 trámites como Prueba1; vg_actas_precios (editable en panel)
    manda sobre el precio base cuando trae fila para ese trámite. */
@@ -50,7 +50,7 @@ function limpiar(){q='';grupo='actas';preset=0;sort='rec'}
    <p><b>Entrega:</b> estimada de 3 a 8 horas hábiles según el trámite y la disponibilidad del sistema.</p>
   </div>
   <div class="tools results-head"><input placeholder="Buscar trámite…" bind:value={q} aria-label="Buscar trámite"><span class="count"><b>{view.length}</b> de {ACTAS_TOTAL} trámites</span></div>
-  <div class="grid g4">{#each view as item (item.id)}<Card {item} {onopen}/>{/each}</div>
+  <div class="grid g4">{#each view as item (item.id)}<Card {item} {onopen} {onbuy}/>{/each}</div>
   {#if !view.length}<div class="empty"><p>Sin resultados con esos filtros.</p><button class="cta" onclick={limpiar}>Limpiar filtros</button></div>{/if}
  </div>
 </div>

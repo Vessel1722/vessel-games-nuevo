@@ -1,7 +1,7 @@
 <script>
 import {supa,supaCount,countOnly,products,minPrice} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
 import {hashParts,writeHash,shareUrl,copyText} from '../urlstate.js';import {onMount} from 'svelte';
-let {onopen}= $props();let q=$state(''),plat=$state(''),genre=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),genres=$state([]),gp=$state([]),bannerCovers=$state([]),copied=$state(false);
+let {onopen,onbuy}= $props();let q=$state(''),plat=$state(''),genre=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),genres=$state([]),gp=$state([]),bannerCovers=$state([]),copied=$state(false);
 let fOpen=$state(false);let fAct=$derived((plat?1:0)+(genre?1:0)+(preset?1:0)+(((min!==''&&min!=null)||(max!==''&&max!=null))?1:0)+(sort!=='rec'?1:0));
 const ORD={rec:'orden.asc,slug.asc',menor:'price.asc,slug.asc',mayor:'price.desc,slug.asc',nombre:'title.asc,slug.asc'};
 /* Filtros compartibles: el estado vive también en la URL
@@ -98,7 +98,7 @@ supa('vg_xbox_games','select=image&status=eq.active&image=not.is.null&order=orde
   <Banner title="Xbox One / Series" icon="🎮" sub="Juegos digitales para Xbox One y Xbox Series. Se entregan por código: lo canjeas en tu cuenta y el juego queda a tu nombre para siempre." line="Xbox One · Xbox Series X|S" benefits={["Entrega inmediata","Código original"]} color="#22c55e" img="/pose-xbox.webp" sec="xbox" pill="XBOX ONE / SERIES" nocopy covers={bannerCovers.length?bannerCovers:items.slice(0,3).map(x=>x.image)}/>
   {#if gp.length}<section class="gp-block" aria-label="Game Pass Ultimate">
    <div class="gp-head"><h2>Game Pass Ultimate</h2><span>Trial $185 · Personal $280 · en código</span></div>
-   <div class="grid g4 gp-grid">{#each gp as item}<Card {item} {onopen}/>{/each}</div>
+   <div class="grid g4 gp-grid">{#each gp as item}<Card {item} {onopen} {onbuy}/>{/each}</div>
   </section>{/if}
   <div class="tools results-head" bind:this={gridEl}>
    <span class="count">{#if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos · 50 por página{:else}Juegos en código{/if}</span>
@@ -109,8 +109,8 @@ supa('vg_xbox_games','select=image&status=eq.active&image=not.is.null&order=orde
     <button class:on={list} onclick={()=>list=true} aria-label="Lista" title="Lista">☰</button>
    </div>
   </div>
-  <div class="grid g4">{#each items as item (item.id)}<Card {item} {onopen} {list}/>{/each}</div>
-  {#if loading&&!items.length}<div class="grid g4" aria-busy="true" aria-label="Cargando juegos">{#each Array(8) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>
+  <div class="grid g6">{#each items as item (item.id)}<Card {item} {onopen} {onbuy} {list}/>{/each}</div>
+  {#if loading&&!items.length}<div class="grid g6" aria-busy="true" aria-label="Cargando juegos">{#each Array(8) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>
   {:else if !loading&&!items.length}<div class="empty">Sin resultados con esos filtros.</div>{/if}
   {#if total!=null}<Pager {page} {total} onpage={goPage}/>{/if}
  </div>

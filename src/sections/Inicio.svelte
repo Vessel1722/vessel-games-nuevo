@@ -1,6 +1,6 @@
 <script>
 import {supa,supaCount,countOnly,products,minPrice,money,img} from '../data.js';import {serviceImage} from '../service-images.js';import KCard from '../KCard.svelte';
-let {onopen,go}= $props();
+let {onopen,onbuy,go}= $props();
 /* Snapshot local: Inicio pinta al instante con la última copia buena
    (sin skeletons, sin contadores en — y sin Recomendado vacío) y los
    datos reales refrescan encima en segundo plano. */
@@ -33,7 +33,7 @@ onMount(()=>{const f=()=>cur++;addEventListener('currency',f);return()=>removeEv
    es solo esta oferta; en Software sigue su precio de catálogo. */
 const hero=[
  {id:'hero-gta-vi',title:'Grand Theft Auto VI',sub:'Xbox Series X|S · SE ENTREGA EN CÓDIGO',price:1350,list:1499,image:'/gta-vi-hero.jpg',tag:'SE ENTREGA EN CÓDIGO',categoryLabel:'Xbox',delivery:'Se entrega en código',watermark:true,bare:true},
- {id:'hero-office',title:'Office 365 · 12 meses',sub:'Precio especial solo en esta oferta',price:120,list:285,image:'/office-hero.webp',tag:'OFERTA',categoryLabel:'Software',delivery:'Entrega digital',watermark:true,bare:true}];
+ {id:'hero-office',title:'Office 365 · 12 meses',sub:'Precio especial solo en esta oferta',price:120,list:285,image:'/servicios/software-office-365.webp',tag:'OFERTA',categoryLabel:'Software',delivery:'Entrega digital',watermark:true,bare:true}];
 /* Carrusel estilo Kinguin (muestra aprobada 2026-12-20): las láminas
    salen de las fuentes reales — oferta hero vigente, conteo real de
    Xbox Cuentas con ejemplos de la fila, y precios Game Pass de la API.
@@ -43,8 +43,13 @@ let gpTrial=$derived(gp.find(x=>x.id==='gp-trial')?.price||0),gpPersonal=$derive
 let slides=$derived.by(()=>{const s=[
  {key:'gta',img:'/gta-vi-hero.jpg',kick:'Xbox · Se entrega en código',title:'Grand Theft Auto <span class="hl">VI</span>',
   desc:'Xbox Series X|S en código, para tu propia cuenta. Precio de oferta frente al oficial de Xbox.',price:1350,list:1499,cta:'Ver promoción',act:()=>onopen(hero[0])},
- {key:'office',img:'/office-hero.webp',kick:'Software · Oferta especial',title:'Office 365 · <span class="hl">12 meses</span>',
-  desc:'Word, Excel, PowerPoint y 1 TB en OneDrive. Precio especial solo en esta oferta del inicio.',price:120,list:285,cta:'Ver promoción',act:()=>onopen(hero[1])}];
+ /* Lámina Office con la imagen ACTUAL estilo G (frente v13): la
+    anterior (/office-hero.webp) era la ilustración vieja y su propio
+    «Office 365» impreso se encimaba con el título de la lámina. La
+    imagen G ya trae título y subtítulo impresos, así que la lámina
+    va «bare»: sin kick/título/descripción encima, solo precio y CTA. */
+ {key:'office',img:'/servicios/software-office-365.webp',bare:true,
+  price:120,list:285,cta:'Ver promoción',act:()=>onopen(hero[1])}];
  if(cuentasTotal)s.push({key:'cuentas',img:cuentas[0]?.image||'',kick:'Xbox Cuentas · Cuenta nueva',
   title:cuentasTotal.toLocaleString('es-MX')+' juegos <span class="hl">bajo el precio</span> de México',
   desc:cuentas.length?cuentas.slice(0,2).map(x=>x.title+' a '+money(x.price)).join(', ')+' y miles más en cuenta nueva.':'Miles de juegos en cuenta nueva, por debajo del precio oficial de México.',
@@ -186,12 +191,14 @@ let todoVessel=$derived([
     onmouseenter={()=>paused=true} onmouseleave={()=>paused=false}
     ontouchstart={swipeStart} ontouchend={swipeEnd}>
     {#key carr}{#if slides[carr]}{@const s = slides[carr]}
-    <article class="k-slide">
+    <article class="k-slide" class:bare={s.bare}>
      {#if s.img}<img class="k-bgimg" src={s.img} alt="">{/if}
      <div class="k-slide-txt">
+      {#if !s.bare}
       <span class="k-kick anim d1">{s.kick}</span>
       <h3 class="anim d2">{@html s.title}</h3>
       <p class="anim d3">{s.desc}</p>
+      {/if}
       {#if s.price}{#key cur}<div class="k-slide-price anim d3"><span class="amt">{money(s.price)}</span>{#if s.list}<s>{money(s.list)}</s>{/if}</div>{/key}{/if}
       <button class="k-cta anim d4" onclick={s.act}>{s.cta}</button>
      </div>
@@ -208,7 +215,7 @@ let todoVessel=$derived([
     {/if}
    </div>
    {#if recoPool.length}<div class="k-reco" aria-label="Productos recomendados">
-    {#each recoPool as item (item.id)}<KCard {item} {onopen} small/>{/each}
+    {#each recoPool as item (item.id)}<KCard {item} {onopen} {onbuy} small/>{/each}
    </div>{/if}
   </div>
  </div>
@@ -229,7 +236,7 @@ let todoVessel=$derived([
    </div>
   </div>
   <div class="k-grid">
-   {#each destacadosVis as item (item.id)}<KCard {item} {onopen}/>{/each}
+   {#each destacadosVis as item (item.id)}<KCard {item} {onopen} {onbuy} dense/>{/each}
   </div>
   {#if !destacadosVis.length}<div class="k-noresults">No encontramos productos en esta categoría.</div>{/if}
  </section>{/if}
@@ -241,7 +248,7 @@ let todoVessel=$derived([
    <button class="k-more" onclick={()=>go('xbox')}>Ver todos los códigos</button>
   </div>
   <div class="k-grid">
-   {#each ofertas as item (item.id)}<KCard {item} {onopen}/>{/each}
+   {#each ofertas as item (item.id)}<KCard {item} {onopen} {onbuy} dense/>{/each}
   </div>
  </section>{/if}
 
@@ -271,7 +278,7 @@ let todoVessel=$derived([
    <p>en código · precios vigentes de la tienda</p>
   </div>
   <div class="k-grid gp">
-   {#each gp as item (item.id)}<KCard {item} {onopen}/>{/each}
+   {#each gp as item (item.id)}<KCard {item} {onopen} {onbuy}/>{/each}
   </div>
  </section>{/if}
 
@@ -417,6 +424,12 @@ let todoVessel=$derived([
 @keyframes kkenburns{from{transform:scale(1.12)}to{transform:scale(1)}}
 .k-slide::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,8,20,.82) 0%,rgba(8,8,20,.45) 46%,rgba(8,8,20,0) 75%)}
 .k-slide-txt{position:absolute;z-index:3;left:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:34px;max-width:520px;color:#fff}
+/* Lámina «bare» (Office, frente v13): la imagen G ya trae el título
+   impreso; el texto de la lámina se reduce a precio + CTA anclados
+   abajo, con un velo inferior más fuerte para que se lean sin
+   encimarse con el arte. */
+.k-slide.bare::after{background:linear-gradient(0deg,rgba(8,8,20,.9) 0%,rgba(8,8,20,.5) 30%,rgba(8,8,20,0) 55%)}
+.k-slide.bare .k-slide-txt{justify-content:flex-end;max-width:100%}
 .k-kick{display:inline-flex;align-self:flex-start;background:var(--mint);color:#191900;font-weight:900;font-size:12px;letter-spacing:.08em;text-transform:uppercase;border-radius:6px;padding:6px 12px;margin-bottom:14px}
 .k-slide-txt h3{margin:0;font-size:clamp(30px,4.4vw,50px);font-weight:900;font-style:italic;line-height:.98;text-transform:uppercase}
 .k-slide-txt h3 :global(.hl){color:var(--mint)}
@@ -458,9 +471,16 @@ let todoVessel=$derived([
 .k-chip{border:2px solid transparent;background:var(--ks);border-radius:999px;font-weight:900;font-size:13px;padding:10px 18px;color:#b9b9c6;box-shadow:0 2px 10px rgba(0,0,0,.35);transition:all .2s;cursor:pointer}
 .k-chip:hover{color:var(--kps)}
 .k-chip.on{color:var(--kps);border-color:var(--kp);background:rgba(139,92,246,.12)}
-.k-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+/* Frente v13: rejillas de juegos a 6 por fila en PC (tarjetas más
+   chicas, como pidió Miguel); 4 entre 1081 y 1280px, y los cortes
+   de 1080/760 de abajo siguen igual. Game Pass conserva su rejilla
+   propia de 4 con tarjetas a doble ancho (2 por fila). */
+.k-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
 .k-grid.gp{grid-template-columns:repeat(4,1fr)}
 .k-grid.gp>*{grid-column:span 2}
+@media(min-width:1081px) and (max-width:1280px){
+ .k-grid{grid-template-columns:repeat(4,1fr)}
+}
 .k-noresults{background:var(--ks);border-radius:14px;padding:26px;text-align:center;font-weight:800;color:var(--kmut)}
 /* Filas Xbox Cuentas */
 .k-rows{display:flex;flex-direction:column;gap:12px}
