@@ -1,4 +1,4 @@
-<script>import {money,img,isFav,toggleFav} from './data.js';import {onMount} from 'svelte';let {item,onopen,list=false,compact=false}= $props();
+<script>import {money,img,isFav,toggleFav} from './data.js';import {onMount} from 'svelte';let {item,onopen,onbuy,list=false,compact=false}= $props();
 let fav=$state(isFav(item.id)),cur=$state(0);
 /* Listeners con limpieza: antes cada tarjeta (50 por página) dejaba 2
    listeners globales vivos para siempre al cambiar de página/sección. */
@@ -42,6 +42,7 @@ function copyLink(){const url=location.origin+location.pathname+'#'+(item.sec||l
   {#if item.tags?.length}<div class="card-tags">{#each item.tags as t}<span>{t}</span>{/each}</div>{/if}
   {#key cur}<div class="price">{#if item.from}<span class="from">DESDE</span>{/if}<span class="amt">{money(item.price)}</span>{#if showDisc}<s>{money(item.list)}</s>{/if}</div>{/key}
   <button class="add buy" disabled={item.soldout} onclick={()=>onopen?.({...item,title})}>{cta}</button>
+  {#if onbuy&&!item.soldout&&!item.cuenta&&!item.options?.length}<button class="add buynow" onclick={()=>onbuy?.({...item,title})}>⚡ Compra directa</button>{/if}
   {#if item.copyLink}<button class="card-copy" onclick={copyLink}>{copied?'✓ Enlace copiado':'Copiar enlace'}</button>{/if}
  </div>
 </article>

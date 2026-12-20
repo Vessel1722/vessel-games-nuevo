@@ -8,6 +8,11 @@ const secs=[['inicio','TODOS','⌂'],['coins','COINS','🪙'],['fortnite','FORTN
 const valid=new Set([...secs.map(x=>x[0]),'cuenta','panel']);
 const savedUser=(()=>{try{return JSON.parse(localStorage.getItem('vg_nuevo_user')||'null')}catch{return null}})();
 let sec=$state(valid.has(hashParts().sec)?hashParts().sec:(legacySection(location.search)||'inicio')),Comp=$state(Inicio),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),showAuth=$state(false),showAccount=$state(false),showCheckout=$state(false),showAdmin=$state(false),auth=$state(savedUser?.id?{user:{id:savedUser.id,email:savedUser.email||''},profile:{name:savedUser.name||''},admin:!!savedUser.admin,ready:false}:{user:null,profile:null,admin:false,ready:false}),AuthModal=$state(null),Account=$state(null),Checkout=$state(null),Admin=$state(null),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),appError=$state(''),searchEl,authPromise=null;
+/* Compra directa (frente v13): cuando trae productos, el checkout
+   corre SOLO con ellos y el carrito guardado del cliente no se toca
+   (Checkout recibe buynow y no llama clearCart). null = checkout
+   normal desde el carrito. */
+let buyItems=$state(null);
 /* El cliente solo ve el mensaje limpio en español; el detalle técnico
    va a la consola. Antes se pegaba e.message crudo al aviso y al entrar
    a la cuenta salía «…(Failed to fetch dynamically imported module:
@@ -72,7 +77,18 @@ else if('requestIdleCallback'in window)requestIdleCallback(()=>ensureAuth().catc
 else setTimeout(()=>ensureAuth().catch(e=>console.error('Auth init',e)),1800);
 async function openAuth(){try{AuthModal=(await dyn(import('./AuthModal.svelte'))).default;showAuth=true}catch(e){showError(e,'No se pudo abrir el acceso. Recarga la página e intenta de nuevo.');throw e}}
 async function openAccount(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}try{Account=(await dyn(import('./Account.svelte'))).default;showAccount=true}catch(e){showError(e,'No se pudo abrir tu cuenta. Intenta de nuevo.');throw e}}
-async function openCheckout(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión. Puedes entrar desde el checkout.')}try{Checkout=(await dyn(import('./Checkout.svelte'))).default;showCart=false;showCheckout=true;track('checkout_open',{section:sec})}catch(e){showError(e,'No se pudo abrir el pago. Tu carrito sigue guardado; intenta de nuevo.');throw e}}
+async function openCheckout(buy=null){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión. Puedes entrar desde el checkout.')}try{Checkout=(await dyn(import('./Checkout.svelte'))).default;buyItems=buy;showCart=false;showCheckout=true;track('checkout_open',{section:sec})}catch(e){showError(e,'No se pudo abrir el pago. Tu carrito sigue guardado; intenta de nuevo.');throw e}}
+/* Compra directa desde una tarjeta: compra inmediata de UN producto
+   ya definido (sin variantes por elegir). Las tarjetas con opciones
+   pasan por el modal, que tiene su propio «Comprar ahora». Xbox
+   Cuentas NUNCA entra aquí: sus tarjetas no reciben onbuy y el
+   modal lo bloquea con detail.cuenta (se compra en combo). */
+function buyNow(item){if(!item||item.soldout||item.cuenta||item.options?.length)return;openCheckout([item])}
+function buySelected(){
+ if(!detail||detail.soldout||detail.cuenta)return;
+ if(detail.options?.length){if(!selOpt)return;const it={...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+selOpt.name,price:selOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill};detail=null;openCheckout([it])}
+ else{const it=detail;detail=null;openCheckout([it])}
+}
 async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>appError='',6000);await load('cuenta');return}try{Admin=(await dyn(import('./Admin.svelte'))).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
 addEventListener('cart',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs)}});
 addEventListener('favs',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs)}});
@@ -157,7 +173,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 </header>
 <nav class="chips nav-pill" aria-label="Secciones">{#each secs as [id,label,icon]}<button class:on={sec===id} onclick={()=>load(id)}><span aria-hidden="true">{icon}</span>{label}</button>{/each}</nav>
 {#if appError}<div class="app-error" role="alert"><span>{appError}</span><button onclick={()=>appError=''} aria-label="Cerrar aviso">×</button></div>{/if}
-<main>{#if Comp}{#key sec}<Comp {...(props[sec]||{})} onopen={open} go={load}/>{/key}{:else}<div class="grid g6" aria-busy="true">{#each Array(6) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>{/if}</main>
+<main>{#if Comp}{#key sec}<Comp {...(props[sec]||{})} onopen={open} onbuy={buyNow} go={load}/>{/key}{:else}<div class="grid g6" aria-busy="true">{#each Array(6) as _}<div class="card skeleton"><div class="cover"></div><div class="body"><span class="sk-line"></span><span class="sk-line short"></span></div></div>{/each}</div>{/if}</main>
 <details class="conditions" id="condiciones-servicio">
  <summary class="conditions-head"><span><span class="conditions-title">Condiciones del servicio</span>
  <span class="conditions-sub">Información clara para comprar sin confusiones. Revisa estos puntos antes de realizar tu pago.</span></span>
@@ -212,6 +228,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#if detail.image}<div class="pm-img" class:service={detail.watermark} class:game={!detail.watermark}><img src={img(detail.image,640)} alt={modalTitle}></div>{:else}<div class="pm-img noimg">VESSEL<br>GAMES</div>{/if}
 <div class="pm-pricebox"><span class="pm-pk">Precio final</span><span class="pm-price">{money(modalPrice)}</span>{#if modalList}<s class="pm-list">{money(modalList)}</s>{/if}</div>
 <button class="add buy pm-add" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>
+{#if !detail.cuenta}<button class="add buynow pm-buy" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={buySelected}>⚡ Comprar ahora</button>{/if}
 {#if detail.soldout}<p class="note">Sin existencia por el momento.</p>{/if}
 <p class="pm-pay"><b>Pago seguro</b> · BBVA · Spin by OXXO · Binance Pay<br>Precio final en MXN, sin cargos escondidos.</p>
 </aside>
@@ -231,17 +248,17 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#if detail.cuenta}<p class="note">Compra mínima $200 MXN en juegos en cuenta nueva. Se entrega en cuenta nueva, solo para ti.</p>{/if}
 <div class="pm-trust"><span><b>✓</b> Compra protegida</span><span><b>✓</b> Precio final en MXN</span><span><b>✓</b> Soporte por chat</span></div>
 </div>
-<div class="pm-bar"><div class="pm-bar-price"><span>Precio final</span><b>{money(modalPrice)}</b></div><button class="add buy" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button></div>
+<div class="pm-bar"><div class="pm-bar-price"><span>Precio final</span><b>{money(modalPrice)}</b></div><button class="add buy" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>{#if !detail.cuenta}<button class="add buynow" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={buySelected}>⚡ Comprar</button>{/if}</div>
 </div></div>{/if}
 {#if toast}<button class="toast" onclick={()=>{toast='';showCart=true}}>{toast} · Ver carrito</button>{/if}
 {#if showCart}<div class="overlay" style="place-items:stretch"><aside class="drawer"><button class="x" onclick={()=>showCart=false}>×</button><h2>Tu carrito</h2>
 {#each items as x}<div class="row"><span>{x.title}<br><b>{money(x.price)}</b></span><button onclick={()=>removeCart(x.id)}>Quitar</button></div>{:else}<p>Tu carrito está vacío.</p>{/each}
 {#if cuentaTotal>0&&cuentaTotal<200}<p class="note">Compra mínima $200 MXN solo en cuenta nueva: llevas {money(cuentaTotal)}, te faltan {money(200-cuentaTotal)}.</p>{/if}
-<p style="font-size:19px">Total <b>{money(total)}</b></p><button class="add buy" disabled={!items.length||(cuentaTotal>0&&cuentaTotal<200)} onclick={openCheckout}>Ir a pagar</button></aside></div>{/if}
+<p style="font-size:19px">Total <b>{money(total)}</b></p><button class="add buy" disabled={!items.length||(cuentaTotal>0&&cuentaTotal<200)} onclick={()=>openCheckout()}>Ir a pagar</button></aside></div>{/if}
 
-{#if showAuth&&AuthModal}<AuthModal next={sec==='panel'?'panel':'cuenta'} onclose={()=>{showAuth=false;if(!auth.user&&(sec==='cuenta'||sec==='panel'))load('inicio')}} ondone={async()=>{showAuth=false;try{await ensureAuth()}catch(e){console.error('Post-login',e)}if(auth.user)load(sec==='panel'?'panel':'cuenta');else{appError='La sesión no se confirmó. Intenta entrar de nuevo.';setTimeout(()=>appError='',6000)}}}/>{/if}
+{#if showAuth&&AuthModal}<AuthModal next={sec==='panel'?'panel':'cuenta'} onclose={()=>{showAuth=false;buyItems=null;if(!auth.user&&(sec==='cuenta'||sec==='panel'))load('inicio')}} ondone={async()=>{showAuth=false;try{await ensureAuth()}catch(e){console.error('Post-login',e)}if(auth.user){if(buyItems)openCheckout(buyItems);else load(sec==='panel'?'panel':'cuenta')}else{appError='La sesión no se confirmó. Intenta entrar de nuevo.';setTimeout(()=>appError='',6000)}}}/>{/if}
 {#if showAccount&&Account}<Account user={auth.user} profile={auth.profile} admin={auth.admin} onclose={()=>load('inicio')} onopen={x=>{showAccount=false;open(x)}} onadmin={()=>load('panel')} onlogin={openAuth} recovery={auth.recovery}/>{/if}
-{#if showCheckout&&Checkout}<Checkout {items} user={auth.user} profile={auth.profile} onclose={()=>{showCheckout=false;if(auth.user)load('cuenta')}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>track('order_created',{section:sec})}/>{/if}
+{#if showCheckout&&Checkout}<Checkout items={buyItems||items} buynow={!!buyItems} user={auth.user} profile={auth.profile} onclose={()=>{showCheckout=false;buyItems=null;if(auth.user)load('cuenta')}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>track('order_created',{section:sec})}/>{/if}
 {#if showAdmin&&Admin}<Admin user={auth.user} profile={auth.profile} onclose={()=>load('inicio')}/>{/if}
 <!-- v4: sin botón flotante de admin (tapaba tarjetas/precios); el acceso
      al panel queda solo en Mi cuenta (Account: «Panel admin»). -->

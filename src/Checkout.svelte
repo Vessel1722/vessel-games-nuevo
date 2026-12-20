@@ -1,7 +1,7 @@
 <script>
 import {money,clearCart,supa} from './data.js';
 import {sb,rpc,cleanPhone} from './auth.js';
-let {items,user,profile,onclose,onlogin,ondone}=$props();
+let {items,user,profile,onclose,onlogin,ondone,buynow=false}=$props();
 let step=$state(1),methods=$state([]),method=$state(null),name=$state(profile?.name||''),phone=$state(profile?.phone||''),delivery=$state(''),proof=$state(null),proofUrl=$state(''),busy=$state(false),err=$state(''),order=$state(null),copied=$state('');
 let total=$derived(items.reduce((a,x)=>a+ +x.price,0));
 let cuenta=$derived(items.filter(x=>x.cuenta).reduce((a,x)=>a+ +x.price,0));
@@ -48,7 +48,11 @@ async function submit(){
   }
   order=Array.isArray(created)?created[0]:created;
   try{await rpc('vg_live_chat_send_v10fixed',{p_thread_type:'order',p_thread_ref:String(order.id),p_sender_role:'system',p_sender_name:'Vessel Games',p_sender_phone:null,p_message:'Pedido recibido.\n'+orderItems.map(x=>'• '+x.title+' — '+money(x.price)).join('\n')+'\nTotal: '+money(total)+'\nMétodo: '+method.etiqueta,p_attachment_url:null})}catch{}
-  clearCart();step=4;ondone?.(order);
+  /* Compra directa (buynow): el pedido es SOLO este producto y el
+     carrito guardado del cliente NO se toca. Solo el checkout que
+     viene del carrito lo vacía al confirmar, como siempre. */
+  if(!buynow)clearCart();
+  step=4;ondone?.(order);
  }catch(e){err=e.message||'No se pudo crear el pedido.'}
  busy=false;
 }
@@ -86,6 +90,7 @@ const needsData=()=>items.some(x=>/free fire|mobile legends|redes|actas|coins|di
 {#each items as x}<div class="row"><span>{x.title}{#if x.cuenta}<br><small>Cuenta nueva</small>{/if}</span><b>{money(x.price)}</b></div>{/each}
 {#if cuenta>0}<p class="desc">Cuenta nueva: {money(cuenta)} de $200 MXN mínimo.</p>{/if}
 <p class="summary-total">Total <b>{money(total)}</b></p><p class="desc">Precios finales en MXN. Sin cargos escondidos.</p>
+{#if buynow}<p class="desc">⚡ Compra directa: este pedido va solo, sin tocar lo que tengas guardado en tu carrito.</p>{/if}
 </aside></div>
 {:else}<div class="success"><div class="success-ico">✓</div><h3>¡Pedido recibido!</h3>
 <p>Tu pedido <b>#{order?.id}</b> quedó pendiente de verificación de pago. Te avisamos en el chat de entrega de Mi cuenta.</p>

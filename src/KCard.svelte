@@ -7,7 +7,7 @@
    Solo se usa en Inicio; las demás secciones siguen con Card.svelte. */
 import {money,img} from './data.js';
 import {onMount} from 'svelte';
-let {item,onopen,small=false}=$props();
+let {item,onopen,onbuy,small=false,dense=false}=$props();
 let cur=$state(0);
 onMount(()=>{const c=()=>cur++;addEventListener('currency',c);return()=>removeEventListener('currency',c)});
 function cleanTitle(t){let x=String(t||'').replace(/\s*[—-]\s*Standard( Edition)?$/i,'').trim();
@@ -26,7 +26,7 @@ let plat=$derived.by(()=>{const a=[];
  return a.slice(0,2)});
 function open(){if(!item.soldout)onopen?.({...item,title})}
 </script>
-<article class="kcard" class:small class:soldout={item.soldout}>
+<article class="kcard" class:small class:dense class:soldout={item.soldout}>
  <button class="kcover" onclick={open} aria-label={title} disabled={item.soldout}>
   <span class="kblur" style="--kimg:url('{img(item.image,320)}')"></span>
   {#if item.image}<img loading="lazy" decoding="async" src={img(item.image,640)} alt={title} onerror={e=>{e.currentTarget.src=item.fallbackImage||'/logo-vessel.webp'}}>{:else}<span class="knoimg">VESSEL<br>GAMES</span>{/if}
@@ -40,6 +40,9 @@ function open(){if(!item.soldout)onopen?.({...item,title})}
  {#key cur}<div class="kprice">
   <span class="kold">{#if disc>=1}<s>{money(item.list)}</s>{/if}</span>
   <span class="know">{#if item.from}<small>desde</small>{/if}{money(item.price)}</span>
+  {#if onbuy&&!item.soldout&&!item.cuenta&&!item.options?.length}<button class="kbuy" onclick={()=>onbuy?.({...item,title})} aria-label="Compra directa de {title}" title="Compra directa">
+   <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>
+  </button>{/if}
   <button class="kadd" onclick={open} disabled={item.soldout} aria-label="Ver {title}">
    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
   </button>
@@ -72,6 +75,18 @@ function open(){if(!item.soldout)onopen?.({...item,title})}
 .kadd{border:0;background:var(--kp);color:#fff;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;transition:background .2s,transform .2s;flex:none;cursor:pointer}
 .kadd:hover:not(:disabled){background:var(--kp2);transform:scale(1.12) rotate(90deg)}
 .kadd:disabled{opacity:.4;cursor:default}
+.kbuy{border:1.5px solid var(--mint);background:#0b2f2b;color:var(--mint);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;cursor:pointer;transition:transform .2s,background .2s}
+.kbuy:hover{background:#11443c;transform:scale(1.12)}
+/* Modo «dense» (frente v13): en las rejillas de 6 por fila las
+   tarjetas quedan de ~200-230px y la barra lleva 4 elementos (precio
+   anterior, precio, ⚡ y +); con el precio anterior visible el texto
+   se encimaba. La barra usa el tratamiento compacto: el descuento
+   sigue en el badge -% de la portada y el «desde» va apilado. Game
+   Pass NO usa dense: sus tarjetas son anchas y conservan el tachado. */
+.kcard.dense .kprice{padding:8px 10px}
+.kcard.dense .kold{display:none}
+.kcard.dense .know{display:flex;flex-direction:column;line-height:1.1}
+.kcard.dense .know small{margin:0 0 1px}
 .kcard.small .kbody h4{font-size:13px}
 .kcard.small .know{font-size:16.5px}
 .kcard.small .kcover{aspect-ratio:4/3}

@@ -996,3 +996,25 @@ aside.side .side-done{display:none}
  .secc-savebtn{flex:1;min-width:0;max-width:none}
  .secc-vprice input{width:82px}
 }
+
+/* ===== Frente v13 (2026-12-20) =====
+   Compra directa: botón secundario en menta (tarjetas, modal y barra
+   móvil) que abre el checkout SOLO con ese producto, sin tocar el
+   carrito guardado. Paquetes de COINS: el paquete pasa a contenedor
+   con botón principal (agregar) y botón ⚡ (compra directa). */
+.add.buynow{background:#10121c;border:1.5px solid var(--mint);color:var(--mint)}
+.add.buynow:hover{background:#0b2f2b}
+.card .add.buynow{margin-top:8px}
+.pm-left .pm-buy{margin-top:2px}
+.g-pack{cursor:default}
+.g-pack-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:0;color:#fff;font:inherit;text-align:left;cursor:pointer;padding:0}
+.g-pack-main:disabled{opacity:.55;cursor:not-allowed}
+.g-pack-buy{flex:none;width:42px;height:42px;border-radius:50%;border:1.5px solid var(--mint);background:#0b2f2b;color:var(--mint);font-size:17px;line-height:1;cursor:pointer}
+.g-pack-buy:hover{background:#11443c}
+.g-pack-buy:disabled{opacity:.45;cursor:not-allowed}
+/* Tableta (761–980px): con el sidebar visible, 4 columnas quedan
+   demasiado angostas; g5/g6 bajan a 3 en ese rango (en ≤760 ya
+   mandan las reglas de 2 columnas y en ≥981 las de escritorio). */
+@media(min-width:761px) and (max-width:980px){
+ .grid.g5,.grid.g6{grid-template-columns:repeat(3,1fr)}
+}
