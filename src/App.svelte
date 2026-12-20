@@ -81,6 +81,8 @@ addEventListener('cart',()=>items=[...cart]);
 addEventListener('favs',()=>favCount=favs.length);
 addEventListener('currency',e=>cur=e.detail);
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchEl?.focus();searchEl?.select()}});
+let showTop=$state(false);
+addEventListener('scroll',()=>{showTop=scrollY>600},{passive:true});
 const props={
 streaming:{cat:'streaming',sec:'streaming',pill:'STREAMING',icon:'🍿',title:'Streaming',sub:'Perfiles y cuentas completas de entretenimiento, en la misma ficha y con entrega rápida.',line:'Netflix · MAX · Disney+ · Prime Video · Spotify · Crunchyroll · Apple TV · YouTube Premium',benefits:['Entrega inmediata','Garantía del servicio'],color:'#ef4444',img:'/pose-streaming.webp'},
 software:{cat:'software',sec:'software',pill:'SOFTWARE',icon:'💻',title:'Software',sub:'Office, IA, VPN, edición y herramientas digitales.',line:'Office 365 · ChatGPT · Canva · Adobe · CCleaner',benefits:['Entrega inmediata','Activación guiada'],color:'#60a5fa',img:'/pose-software.webp'},
@@ -193,13 +195,13 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
  <div class="footer-bottom"><span>© {year} Vessel Games. Todos los derechos reservados.</span><span>·</span>
  <span>Productos digitales · Sin devoluciones una vez entregados y activados.</span></div>
 </footer>
-<button class="to-top" onclick={()=>window.scrollTo({top:0,behavior:'smooth'})} aria-label="Volver arriba" title="Volver arriba">↑</button>
+{#if showTop}<button class="to-top" onclick={()=>window.scrollTo({top:0,behavior:'smooth'})} aria-label="Volver arriba" title="Volver arriba">↑</button>{/if}
 <nav class="bottomnav">
- <button class:on={sec==='inicio'} onclick={()=>load('inicio')}><span>⌂</span>Inicio</button>
- <button class:on={sec==='xbox'} onclick={()=>load('xbox')}><span>🎮</span>Xbox</button>
- <button class:on={sec==='cuentas'} onclick={()=>load('cuentas')}><span>👤</span>Cuentas</button>
- <button onclick={()=>showCart=true}><span>🛒</span>Carrito{#if items.length} ({items.length}){/if}</button>
- <button class:on={sec==='cuenta'} onclick={()=>load('cuenta')}><span>◉</span>{auth.user?'Mi cuenta':'Entrar'}</button>
+ <button class:on={sec==='inicio'} onclick={()=>load('inicio')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 9.8V20h13V9.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Inicio</button>
+ <button class:on={sec==='xbox'} onclick={()=>load('xbox')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 8h11A4.5 4.5 0 0 1 22 12.5v2A3.5 3.5 0 0 1 18.5 18c-1 0-1.9-.4-2.6-1.1L14.5 15.5h-5L8.1 16.9A3.5 3.5 0 0 1 5.5 18 3.5 3.5 0 0 1 2 14.5v-2A4.5 4.5 0 0 1 6.5 8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 11v4M5.5 13h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="11.5" r="1.1" fill="currentColor"/><circle cx="18" cy="14" r="1.1" fill="currentColor"/></svg>Xbox</button>
+ <button class:on={sec==='cuentas'} onclick={()=>load('cuentas')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Cuentas</button>
+ <button onclick={()=>showCart=true}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2A2 2 0 0 0 9.4 17h7.9a2 2 0 0 0 2-1.6L20.5 8H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20.4" r="1.6" fill="currentColor"/><circle cx="17.5" cy="20.4" r="1.6" fill="currentColor"/></svg>Carrito{#if items.length}<em>{items.length}</em>{/if}</button>
+ <button class:on={sec==='cuenta'} onclick={()=>load('cuenta')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.6 18.4c1.2-2.2 3-3.3 5.4-3.3s4.2 1.1 5.4 3.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{auth.user?'Mi cuenta':'Entrar'}</button>
 </nav>
 {#if showFavs}<div class="overlay" style="place-items:stretch"><aside class="drawer"><button class="x" onclick={()=>showFavs=false}>×</button><h2>Favoritos</h2>
 {#each favs as f}<div class="row fav-row">{#if f.image}<img src={img(f.image,120)} alt="">{/if}<span>{f.title}<br>{#if f.price}<b>{money(f.price)}</b>{/if}</span><span><button onclick={()=>{showFavs=false;open(f)}}>Ver</button><button onclick={()=>toggleFav(f)}>Quitar</button></span></div>

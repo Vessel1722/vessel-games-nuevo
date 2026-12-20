@@ -882,3 +882,42 @@ footer .logo .logo-mark{width:82px;height:66px}
  .pk-num::before{content:attr(data-l);display:block;color:var(--mut);font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
  .pk-btn{grid-column:1/-1}
 }
+
+/* ═══ Adaptación móvil v12 · filtros plegables y proporciones tipo app ═══ */
+/* Ajustes vs la base pedida: el botón «Ver resultados» se selecciona
+   como `aside.side .side-done` porque la regla genérica
+   `aside.side button` (especificidad mayor) lo mostraría en escritorio
+   y le quitaría el degradado en móvil; la insignia del carrito va
+   absoluta sobre el icono para no apilarse en la columna de la barra.
+   `.conditions-grid` ya queda en 1fr a ≤760 (regla previa), por eso
+   no se repite aquí. */
+.side-toggle{display:none}
+aside.side .side-done{display:none}
+@media(max-width:760px){
+ .side-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:#0d0f18;border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:#fff;font-weight:900;font-size:15px;cursor:pointer}
+ .side-toggle em{font-style:normal;background:var(--pur);color:#fff;border-radius:99px;padding:1px 8px;font-size:12px;margin-left:6px}
+ .side-toggle .st-chev{color:var(--mint);font-size:14px}
+ aside.side{display:none}
+ aside.side.open{display:flex}
+ aside.side .side-done{display:flex;align-items:center;justify-content:center;width:100%;margin-top:10px;background:linear-gradient(90deg,var(--pur),#0d9488);color:#fff;border:0;border-radius:10px;padding:12px;font-weight:900;font-size:14.5px;cursor:pointer}
+ aside.side .side-note{display:none}
+ .section-main .banner{min-height:0;padding:14px 2px 10px;gap:10px}
+ .banner h1{font-size:27px;gap:10px}
+ .banner-icon{width:42px;height:42px;font-size:20px;border-radius:12px}
+ .banner p{font-size:15px;line-height:1.45;margin:10px 0 6px}
+ .banner-line{font-size:13.5px}
+ .sec-pill{font-size:10.5px;padding:5px 11px;margin-bottom:10px}
+ .banner-pose{width:92px;height:122px}
+ .banner-meta{margin-top:10px;gap:7px}
+ .banner-meta>span,.copybtn{font-size:12.5px}
+ .conditions-head{flex-direction:column;gap:10px}
+ .conditions h2{font-size:23px}
+ .conditions-head p{font-size:14.5px;line-height:1.5}
+ .tokens-block h2{font-size:24px}
+ .tokens-block p{font-size:15px}
+ .to-top{width:44px;height:44px;font-size:19px;right:14px;bottom:calc(88px + env(safe-area-inset-bottom))}
+ .bottomnav button svg{width:22px;height:22px}
+ .bottomnav button{font-size:10.5px;gap:3px;position:relative}
+ .bottomnav button em{position:absolute;top:0;right:calc(50% - 23px);font-style:normal;background:var(--pur);color:#fff;border-radius:99px;font-size:10px;padding:0 5px;font-weight:900;line-height:1.5}
+ h2.sec{font-size:22px;margin:26px 0 12px}
+}

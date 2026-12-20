@@ -15,6 +15,11 @@ export function getJSON(url,opts){
  return job.finally(()=>pending.delete(url));
 }
 export const supa=(t,q='')=>getJSON(`${SUPA}/rest/v1/${t}?${q}`,{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
+/* Un reintento automático (600 ms) para la llamada principal de
+   products(): la red puede fallar de forma intermitente y la sección
+   quedaba en error aunque el segundo intento sí pasaba. Si el
+   reintento también falla, rechaza igual que antes. */
+async function supaRetry(t,q){try{return await supa(t,q)}catch(e){await new Promise(r=>setTimeout(r,600));return supa(t,q)}}
 export const minPrice=p=>{const a=(p.options||[]).map(o=>+o.price).filter(x=>x>0);return a.length?Math.min(...a):0};
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const soldoutStock=s=>/soldout|sin existencia|agotado/i.test(String(s||''))||String(s).trim()==='0';
@@ -29,7 +34,7 @@ const EXTRAS={
 export async function products(cat){
  const adminCats={streaming:['Streaming','Cuentas'],software:['Software'],gaming:['Gaming'],redes:['Redes']}[cat]||[];
  const [db,admin]=await Promise.all([
-  supa('products',`select=id,title,category,image,options,badge,description,stock,active,sort_order&category=eq.${cat}&order=sort_order.asc,id.asc&limit=300`),
+  supaRetry('products',`select=id,title,category,image,options,badge,description,stock,active,sort_order&category=eq.${cat}&order=sort_order.asc,id.asc&limit=300`),
   adminCats.length?supa('products_admin',`select=product_id,title,category,image,options,badge,stock&category=in.(${adminCats.join(',')})&limit=300`).catch(()=>[]):[]]);
  const byTitle=new Map(db.map(p=>[norm(p.title),p]));
  for(const a of admin){const p=byTitle.get(norm(a.title))||db.find(x=>norm(a.title).includes(norm(x.title))||norm(x.title).includes(norm(a.title)));
