@@ -427,9 +427,18 @@ let todoVessel=$derived([
 /* Lámina «bare» (Office, frente v13): la imagen G ya trae el título
    impreso; el texto de la lámina se reduce a precio + CTA anclados
    abajo, con un velo inferior más fuerte para que se lean sin
-   encimarse con el arte. */
+   encimarse con el arte. La imagen también trae impreso su pie
+   «Entrega digital · Precio final en MXN» en la franja inferior
+   (~10% del alto, pegado al borde): el bloque de precio + CTA sube
+   con padding-bottom mayor (76px en vez de 34px) para terminar
+   siempre por encima de ese pie y de los puntos de navegación,
+   sin taparlo ni encimarse con él. Solo aplica a láminas bare. */
 .k-slide.bare::after{background:linear-gradient(0deg,rgba(8,8,20,.9) 0%,rgba(8,8,20,.5) 30%,rgba(8,8,20,0) 55%)}
-.k-slide.bare .k-slide-txt{justify-content:flex-end;max-width:100%}
+.k-slide.bare .k-slide-txt{justify-content:flex-end;max-width:100%;padding-bottom:76px}
+/* Solo mientras la lámina bare está activa, los puntos de
+   navegación suben a 54px para no cruzar el pie impreso de la
+   imagen; en las demás láminas quedan en su sitio de siempre. */
+.k-carousel:has(.k-slide.bare) .k-dots{bottom:54px}
 .k-kick{display:inline-flex;align-self:flex-start;background:var(--mint);color:#191900;font-weight:900;font-size:12px;letter-spacing:.08em;text-transform:uppercase;border-radius:6px;padding:6px 12px;margin-bottom:14px}
 .k-slide-txt h3{margin:0;font-size:clamp(30px,4.4vw,50px);font-weight:900;font-style:italic;line-height:.98;text-transform:uppercase}
 .k-slide-txt h3 :global(.hl){color:var(--mint)}
