@@ -1,5 +1,5 @@
 <script>
-import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav} from './data.js';
+import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs} from './data.js';
 import {hashParts,legacySection} from './urlstate.js';
 import {dyn,isChunkError,reloadOnce} from './chunkreload.js';
 import {track} from './analytics.js';
@@ -82,7 +82,19 @@ async function load(s){
    sin tocar otros parámetros como ?ref= de referidos. */
 if(legacySection(location.search)){const q=new URLSearchParams(location.search);q.delete('seccion');const qs=q.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+'#'+sec)}
 load(sec);
-async function ensureAuth(){const m=await import('./auth.js');if(!authPromise){authPromise=(async()=>{m.onAuth(async st=>{auth=st;if(st.user){const meta=st.user.user_metadata||{};if(meta.vg_cart?.length)setCart([...cart,...meta.vg_cart]);if(meta.vg_favorites?.length)setFavs([...favs,...meta.vg_favorites]);m.syncUserData(cart,favs)}});await m.initAuth()})().catch(e=>{authPromise=null;throw e})}await authPromise;return m}
+async function ensureAuth(){const m=await import('./auth.js');if(!authPromise){authPromise=(async()=>{m.onAuth(async st=>{auth=st;if(st.user){const meta=st.user.user_metadata||{};const sc=m.parseSynced(meta.vg_cart),sf=m.parseSynced(meta.vg_favorites);
+/* Gana la copia con el sello (ts) MÁS NUEVO, completa, NUNCA unión:
+   la unión de antes revivía lo quitado en cuanto el servidor u otra
+   sesión traía su copia vieja (bug v24). Dispositivo nuevo (local
+   vacío y sin sello) adopta la del servidor; legado local sin sello
+   se sella como el más nuevo para que sus bajas manden. */
+if(sc.items.length&&cartTs===0&&!cart.length)setCart(sc.items,sc.ts);
+else if(sc.ts>cartTs)setCart(sc.items,sc.ts);
+else if(cartTs===0&&cart.length)setCart(cart);
+if(sf.items.length&&favsTs===0&&!favs.length)setFavs(sf.items,sf.ts);
+else if(sf.ts>favsTs)setFavs(sf.items,sf.ts);
+else if(favsTs===0&&favs.length)setFavs(favs);
+m.syncUserData(cart,favs,cartTs,favsTs)}});await m.initAuth()})().catch(e=>{authPromise=null;throw e})}await authPromise;return m}
 const needsAuthNow=sec==='cuenta'||sec==='panel'||!!savedUser?.id||(()=>{try{return sessionStorage.getItem('vg_auth_callback_pending')==='1'||!!localStorage.getItem('vg_sb_auth')}catch{return false}})();
 if(needsAuthNow)ensureAuth().catch(e=>showError(e,'No se pudo completar el acceso. Entra con tu correo y contraseña.'));
 else if('requestIdleCallback'in window)requestIdleCallback(()=>ensureAuth().catch(e=>console.error('Auth init',e)),{timeout:3500});
@@ -104,8 +116,8 @@ function buySelected(){
  else{const it=detail;detail=null;openCheckout([it])}
 }
 async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>appError='',6000);await load('cuenta');return}try{Admin=(await dyn(import('./Admin.svelte'))).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
-addEventListener('cart',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs)}});
-addEventListener('favs',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs)}});
+addEventListener('cart',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs,cartTs,favsTs)}});
+addEventListener('favs',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs,cartTs,favsTs)}});
 addEventListener('hashchange',()=>{const s=hashParts().sec;if(valid.has(s)&&(s!==sec||s==='cuenta'||s==='panel'))load(s)});
 addEventListener('cart',()=>items=[...cart]);
 addEventListener('favs',()=>favCount=favs.length);

@@ -156,10 +156,38 @@ export async function saveProfile({name,phone}){
  await c.auth.updateUser({data:{name:payload.name,phone}});
  profile={...profile,...payload};localStorage.setItem('vg_nuevo_user',JSON.stringify({id:current.id,name:profile.name,email:current.email,admin}));emit();return profile;
 }
-let syncT;
-export function syncUserData(cart,favs){
- if(!current)return;clearTimeout(syncT);
- syncT=setTimeout(async()=>{try{const c=await sb();await c.auth.updateUser({data:{vg_cart:cart.slice(0,30),vg_favorites:favs.slice(0,60)}})}catch{}},700);
+/* Copia sincronizada: el formato nuevo es {ts, items}; el viejo era
+   el arreglo pelón (sin sello = ts 0). parseSynced acepta ambos. */
+export function parseSynced(v){
+ if(Array.isArray(v))return{ts:0,items:v};
+ if(v&&Array.isArray(v.items))return{ts:+v.ts||0,items:v.items};
+ return{ts:0,items:[]};
+}
+let syncT,syncPayload=null,lastSentKey='';
+export function syncUserData(cart,favs,cartTs=0,favsTs=0){
+ if(!current)return;
+ syncPayload={vg_cart:{ts:+cartTs||0,items:cart.slice(0,30)},vg_favorites:{ts:+favsTs||0,items:favs.slice(0,60)}};
+ clearTimeout(syncT);syncT=setTimeout(flushSync,700);
+}
+async function flushSync(){
+ const p=syncPayload;if(!p)return;syncPayload=null;
+ const key=JSON.stringify(p);if(key===lastSentKey)return;lastSentKey=key;
+ try{const c=await sb();await c.auth.updateUser({data:p})}catch{}
+}
+/* Si la pestaña se cierra u oculta con una baja recién hecha y el
+   debounce aún no salía, el envío pendiente se intenta con keepalive:
+   que quitar un artículo no dependa de que la pestaña siga abierta. */
+if(typeof window!=='undefined'&&!window.__vgSyncPagehide){
+ window.__vgSyncPagehide=1;
+ addEventListener('pagehide',()=>{
+  const p=syncPayload;if(!p)return;syncPayload=null;
+  const key=JSON.stringify(p);if(key===lastSentKey)return;lastSentKey=key;
+  sb().then(async c=>{
+   const {data}=await c.auth.getSession();const t=data?.session?.access_token;if(!t)return;
+   const base=SUPA.startsWith('/')?location.origin+SUPA:SUPA;
+   fetch(base+'/auth/v1/user',{method:'PUT',keepalive:true,headers:{apikey:ANON,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({data:p})}).catch(()=>{});
+  }).catch(()=>{});
+ });
 }
 export async function rpc(name,args={}){const c=await sb();const {data,error}=await c.rpc(name,args);if(error)throw error;return data}
 export async function table(name){const c=await sb();return c.from(name)}

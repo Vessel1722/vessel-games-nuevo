@@ -130,14 +130,25 @@ const slim=x=>({id:x.id,slug:x.slug||(/^(cod|cta)-/.test(x.id)?x.id.replace(/^(c
    no cargaba (pantalla en blanco). Ahora se arranca vacío. */
 const safeParse=(raw,fallback)=>{try{const v=JSON.parse(raw);return v??fallback}catch{return fallback}};
 export let cart=safeParse(localStorage.getItem('vg_nuevo_cart'),[]);
-export const saveCart=()=>{localStorage.setItem('vg_nuevo_cart',JSON.stringify(cart));dispatchEvent(new CustomEvent('cart'))};
+/* Sello de tiempo de la última mutación LOCAL del carrito. La
+   sincronización con la cuenta compara sellos y gana la copia más
+   nueva COMPLETA (ver App.svelte/auth.js): antes se fusionaba por
+   unión y cualquier copia vieja revivía lo que el cliente ya había
+   quitado (bug v24: el Warzone de $295 «volvía solo» al carrito). */
+export let cartTs=+(localStorage.getItem('vg_nuevo_cart_ts')||0)||0;
+const persistCart=()=>{try{localStorage.setItem('vg_nuevo_cart',JSON.stringify(cart));localStorage.setItem('vg_nuevo_cart_ts',String(cartTs))}catch{}};
+export const saveCart=()=>{cartTs=Date.now();persistCart();dispatchEvent(new CustomEvent('cart'))};
 export function addCart(item){if(item.soldout)return;if(!cart.find(x=>x.id===item.id))cart.push(slim(item));saveCart()}
 export function removeCart(id){cart=cart.filter(x=>x.id!==id);saveCart()}
 export function clearCart(){cart=[];saveCart()}
-export function setCart(items){const seen=new Set();cart=(items||[]).filter(x=>x&&x.id&&!seen.has(x.id)&&seen.add(x.id)).map(slim);saveCart()}
+/* setCart con ts = restaurar la copia del servidor SIN re-sellarla
+   como nueva; sin ts = mutación local (se sella con Date.now()). */
+export function setCart(items,ts){const seen=new Set();cart=(items||[]).filter(x=>x&&x.id&&!seen.has(x.id)&&seen.add(x.id)).map(slim);cartTs=ts!=null?(+ts||0):Date.now();persistCart();dispatchEvent(new CustomEvent('cart'))}
 export let favs=safeParse(localStorage.getItem('vg_nuevo_favs'),[]).map(x=>typeof x==='string'?{id:x,title:x}:slim(x));
+export let favsTs=+(localStorage.getItem('vg_nuevo_favs_ts')||0)||0;
+const persistFavs=()=>{try{localStorage.setItem('vg_nuevo_favs',JSON.stringify(favs));localStorage.setItem('vg_nuevo_favs_ts',String(favsTs))}catch{}};
 export const isFav=id=>favs.some(x=>x.id===id);
-export function toggleFav(item){const id=typeof item==='string'?item:item.id;favs=isFav(id)?favs.filter(x=>x.id!==id):[...favs,typeof item==='string'?{id,title:id}:slim(item)];localStorage.setItem('vg_nuevo_favs',JSON.stringify(favs));dispatchEvent(new CustomEvent('favs'));return isFav(id)}
-export function setFavs(items){const seen=new Set();favs=(items||[]).filter(x=>x&&x.id&&!seen.has(x.id)&&seen.add(x.id)).map(x=>typeof x==='string'?{id:x,title:x}:slim(x));localStorage.setItem('vg_nuevo_favs',JSON.stringify(favs));dispatchEvent(new CustomEvent('favs'))}
+export function toggleFav(item){const id=typeof item==='string'?item:item.id;favs=isFav(id)?favs.filter(x=>x.id!==id):[...favs,typeof item==='string'?{id,title:id}:slim(item)];favsTs=Date.now();persistFavs();dispatchEvent(new CustomEvent('favs'));return isFav(id)}
+export function setFavs(items,ts){const seen=new Set();favs=(items||[]).filter(x=>x&&x.id&&!seen.has(x.id)&&seen.add(x.id)).map(x=>typeof x==='string'?{id:x,title:x}:slim(x));favsTs=ts!=null?(+ts||0):Date.now();persistFavs();dispatchEvent(new CustomEvent('favs'))}
 export async function supaCount(t,q){const r=await fetch(`${SUPA}/rest/v1/${t}?${q}`,{headers:{apikey:ANON,Authorization:'Bearer '+ANON,Prefer:'count=exact'}});const total=+((r.headers.get('content-range')||'').split('/')[1]||0);return{rows:await r.json(),total}}
 export async function countOnly(t,q){try{const r=await fetch(`${SUPA}/rest/v1/${t}?select=slug&limit=1&${q}`,{headers:{apikey:ANON,Authorization:'Bearer '+ANON,Prefer:'count=exact'}});return +((r.headers.get('content-range')||'').split('/')[1]||0)}catch{return 0}}
