@@ -1,5 +1,6 @@
 <script>
-import {supaCount,products} from '../data.js';
+import {supaCount,products,supa} from '../data.js';
+import {ACTAS_GRUPOS} from '../actas-data.js';
 import Card from '../Card.svelte';
 import {serviceImage,serviceFallback} from '../service-images.js';
 import {hashParts} from '../urlstate.js';
@@ -42,6 +43,21 @@ function mapProd(p,cat,label,i){const opts=(p.options||[]).filter(o=>o.price>0);
   tags:cat==='redes'?[]:variants,badge:p.soldout?'Agotado':(p.badge||'Disponible'),
   fit:'contain',soldout:p.soldout,order:i,cta:'Ver opciones'}}
 const PCATS=[['gaming','COINS','coins'],['streaming','Streaming','streaming'],['software','Software','software'],['redes','Redes','redes']];
+const normQ=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+/* Actas Gob (127 trámites) no vive en products: mismo mapeo y mismos
+   ids (acta-<índice global>) que la sección, con el precio editable
+   de vg_actas_precios mandando sobre el base, igual que allá. */
+function actasGroup(needle,overrides){
+ let i=-1;const items=[];
+ for(const g of ACTAS_GRUPOS)for(const x of g.items){i++;
+  if(!normQ(x.n).includes(needle))continue;
+  const precio=overrides[x.n.toUpperCase()]??x.p;
+  items.push({id:'acta-'+i,title:x.n,price:precio||0,tag:'Actas Gob',categoryLabel:g.label,
+   delivery:'Entrega digital · 3 a 8 horas hábiles',region:'México',
+   desc:precio?'Trámite oficial sin salir de casa. Revisa que tus datos estén exactos antes de pagar.':'Precio por confirmar en el chat de tu cuenta',
+   image:'/servicios/actas-'+g.id+'.webp',fallbackImage:'/servicios/actas-actas.webp',watermark:true,fit:'contain',badge:precio?'Disponible':'Por confirmar',
+   tags:[g.label],soldout:!precio,cta:precio?'Comprar':'Precio por confirmar',order:i})}
+ return items.length?{key:'actas',label:'Actas Gob',secLabel:'Actas Gob',sec:'actas',grid:'g4',total:items.length,items}:null}
 async function run(){
  const my=++seq,s=q.trim();
  groups=[];
@@ -58,12 +74,15 @@ async function run(){
  if(cod.status==='fulfilled'&&cod.value.rows.length)out.push({key:'cod',label:'Xbox One / Series — Código',secLabel:'Xbox One / Series',sec:'xbox',grid:'g6',total:cod.value.total,items:cod.value.rows.map(mapCod)});
  if(cta.status==='fulfilled'&&cta.value.rows.length)out.push({key:'cta',label:'Xbox Cuentas — Cuenta nueva',secLabel:'Xbox Cuentas',sec:'cuentas',grid:'g6',total:cta.value.total,items:cta.value.rows.map(mapCta)});
  groups=out;loading=false;
- const prods=await Promise.allSettled(PCATS.map(([cat])=>products(cat)));
+ const [prods,actPrecios]=await Promise.all([Promise.allSettled(PCATS.map(([cat])=>products(cat))),
+  supa('vg_actas_precios','select=tramite,precio&limit=300').catch(()=>[])]);
  if(my!==seq)return;
  const extra=[];
  prods.forEach((r,i)=>{if(r.status!=='fulfilled')return;const [cat,label,sec]=PCATS[i];
   const rows=r.value.filter(p=>String(p.title||'').toLowerCase().includes(needle));
   if(rows.length)extra.push({key:cat,label,secLabel:label,sec,grid:'g5',total:rows.length,items:rows.map((p,j)=>mapProd(p,cat,label,j))})});
+ const ov={};for(const r of actPrecios||[])if(r.precio>0)ov[String(r.tramite).toUpperCase()]=r.precio;
+ const ag=actasGroup(normQ(s),ov);if(ag)extra.push(ag);
  groups=[...out,...extra];
 }
 function verTodos(g){

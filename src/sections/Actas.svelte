@@ -1,7 +1,15 @@
 <script>
 import {supa} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
 import {ACTAS_GRUPOS,ACTAS_TOTAL} from '../actas-data.js';
-let {onopen,onbuy}= $props();let q=$state(''),grupo=$state(''),items=$state([]),preset=$state(0),sort=$state('rec');
+import {hashParts} from '../urlstate.js';
+let {onopen,onbuy}= $props();
+/* Llegada desde el buscador general (#actas?q=curp): la q siembra el
+   buscador de la sección, como ya hacen Xbox/Cuentas/Productos. Si el
+   cliente busca otro trámite estando ya aquí, el hash cambia solo en
+   la q y se re-aplica sin remontar. */
+const qParam=()=>{const h=hashParts();return h.sec==='actas'?(h.params.get('q')||''):''};
+let q=$state(qParam()),grupo=$state(''),items=$state([]),preset=$state(0),sort=$state('rec');
+addEventListener('hashchange',()=>{const n=qParam();if(n&&n!==q)q=n});
 let fOpen=$state(false);let fAct=$derived(((grupo)?1:0)+(preset?1:0)+(sort!=='rec'?1:0));
 /* 127 trámites como Prueba1; vg_actas_precios (editable en panel)
    manda sobre el precio base cuando trae fila para ese trámite. */
@@ -22,7 +30,8 @@ supa('vg_actas_precios','select=tramite,precio&limit=300').then(d=>{
 /* Al escribir en el buscador se busca en TODOS los trámites (127):
    antes el grupo elegido (Actas = 4) limitaba la búsqueda y «CURP»
    daba 0 resultados aunque sí existe el trámite. */
-let view=$derived(items.filter(x=>((q||!grupo||x.grupoId===grupo))&&(!q||x.title.toLowerCase().includes(q.toLowerCase()))&&(!preset||(x.price>0&&x.price<=preset)))
+const normQ=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+let view=$derived(items.filter(x=>((q||!grupo||x.grupoId===grupo))&&(!q||normQ(x.title).includes(normQ(q)))&&(!preset||(x.price>0&&x.price<=preset)))
  .sort((a,b)=>sort==='menor'?(a.price||1e9)-(b.price||1e9):sort==='mayor'?b.price-a.price:sort==='nombre'?a.title.localeCompare(b.title):a.order-b.order));
 function limpiar(){q='';grupo='';preset=0;sort='rec'}
 </script>
