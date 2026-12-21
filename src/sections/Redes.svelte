@@ -34,7 +34,14 @@ let {onopen,onbuy,title='Redes',sub='',line='',benefits=[],color='#ec4899',img:b
    información. El bloque va dentro de la lista con scroll para
    que el panel conserve su tope de 340px. */
 let items=$state([]),err=$state(''),loaded=$state(false),cur=$state(0);
-let q=$state(''),svcCounts=$state({});
+let q=$state(''),svcCounts=$state({}),typeCounts=$state({});
+/* Barra lateral de filtros (pedido de Miguel, v29): plataformas y
+   tipos de servicio con conteos reales de SERVICIOS, con el mismo
+   patrón de las demás secciones (.layout + aside.side + toggle
+   «Filtros» plegable en móvil). Se combinan entre sí y con el
+   buscador. */
+let plat=$state(''),tipo=$state(''),fOpen=$state(false);
+let fAct=$derived((plat?1:0)+(tipo?1:0));
 let openId=$state(''),addedKey=$state('');let addedT;
 onMount(()=>{const f=()=>cur++;addEventListener('currency',f);return()=>removeEventListener('currency',f)});
 const PLAT_COLOR={Instagram:'#e1306c',TikTok:'#fe2c55',Facebook:'#1877f2',YouTube:'#ff0033',Spotify:'#1db954',X:'#f7f5ff',Twitch:'#a970ff',Telegram:'#229ed9',Kick:'#53fc18'};
@@ -85,11 +92,20 @@ $effect(()=>{loaded=false;items=[];err='';openId='';
    data.js para Redes: filas vigentes de products (activas, id>=224),
    antes de la fusión en 46 tarjetas. */
 supa('products','select=id,title,active&category=eq.redes&limit=300').then(rows=>{
- const m={};for(const p of rows||[]){if(p.active===false||!(Number(p.id)>=224))continue;
-  const pl=platformOf(p.title);m[pl]=(m[pl]||0)+1}
- svcCounts=m}).catch(()=>{});
+ const m={},tm={};for(const p of rows||[]){if(p.active===false||!(Number(p.id)>=224))continue;
+  const pl=platformOf(p.title);m[pl]=(m[pl]||0)+1;
+  const tp=typeOf(p.title);tm[tp]=(tm[tp]||0)+1}
+ svcCounts=m;typeCounts=tm}).catch(()=>{});
 let totalSvc=$derived(Object.values(svcCounts).reduce((a,b)=>a+b,0));
-let view=$derived(!q?items:items.filter(x=>(x.title+' '+x.platform+' '+(x.desc||'')).toLowerCase().includes(q.toLowerCase())));
+/* Orden de la barra: primero las plataformas/tipos conocidos en su
+   orden de tienda; cualquier otro que traigan los datos va después,
+   tal cual. Solo se listan los que tienen servicios. */
+const PLAT_ORDER=['Instagram','TikTok','Facebook','YouTube','Spotify','X','Twitch','Telegram','Kick'];
+const TYPE_ORDER=['Seguidores','Likes','Vistas','Comentarios','Guardados y más'];
+let platList=$derived([...PLAT_ORDER.filter(p=>svcCounts[p]),...Object.keys(svcCounts).filter(p=>!PLAT_ORDER.includes(p))]);
+let typeList=$derived([...TYPE_ORDER.filter(t=>typeCounts[t]),...Object.keys(typeCounts).filter(t=>!TYPE_ORDER.includes(t))]);
+let view=$derived(items.filter(x=>(!plat||x.platform===plat)&&(!tipo||x.type===tipo)&&(!q||(x.title+' '+x.platform+' '+(x.desc||'')).toLowerCase().includes(q.toLowerCase()))));
+function limpiar(){q='';plat='';tipo=''}
 /* --- Variante «desde» y grupos ----------------------------------- */
 /* Los botones de la tarjeta actúan sobre la variante del precio
    «desde» (la más barata), como en la Card de la tienda. */
@@ -143,14 +159,27 @@ function addOpt(item,o){if(!o||item.soldout)return;
 function toggle(item){openId=openId===item.id?'':item.id}
 </script>
 <div class="rk-wrap">
+ <div class="layout section-layout">
+  <button class="side-toggle" aria-expanded={fOpen} onclick={()=>fOpen=!fOpen}><span>🔎 Filtros{#if fAct}<em>{fAct}</em>{/if}</span><span class="st-chev">{fOpen?'▴':'▾'}</span></button>
+  <aside class="side rk-side" class:open={fOpen}>
+   <h3>Plataforma</h3>
+   <button class:on={!plat} onclick={()=>plat=''}><span>Todas</span>{#if totalSvc}<em>{totalSvc}</em>{/if}</button>
+   {#each platList as p}<button class:on={plat===p} onclick={()=>plat=p}><span>{p}</span><em>{svcCounts[p]||0}</em></button>{/each}
+   <h3>Tipo de servicio</h3>
+   <button class:on={!tipo} onclick={()=>tipo=''}><span>Todos</span>{#if totalSvc}<em>{totalSvc}</em>{/if}</button>
+   {#each typeList as t}<button class:on={tipo===t} onclick={()=>tipo=t}><span>{t}</span><em>{typeCounts[t]||0}</em></button>{/each}
+   <button class="clear" onclick={limpiar}>Limpiar filtros</button>
+   <button class="side-done" onclick={()=>fOpen=false}>Ver resultados</button>
+  </aside>
+  <div class="section-main">
  <Banner {title} {sub} {line} {benefits} {color} img={bannerImg} {sec} {icon} {pill} wide covers={items.slice(0,3).map(x=>x.image)} />
  <div class="tools results-head">
-  <span class="count">{#if loaded}<b>{items.length}</b> paquetes{#if totalSvc} · <b>{totalSvc}</b> servicios{/if}{#if q} · <b>{view.length}</b> con tu búsqueda{/if}{:else}Redes{/if}</span>
+  <span class="count">{#if loaded}<b>{items.length}</b> paquetes{#if totalSvc} · <b>{totalSvc}</b> servicios{/if}{#if view.length!==items.length} · <b>{view.length}</b> en pantalla{/if}{:else}Redes{/if}</span>
   <input placeholder="Buscar en Redes…" bind:value={q} aria-label="Buscar servicio en Redes">
  </div>
  {#if err}<p class="err">{err}</p>
  {:else if !loaded}<div class="rk-grid" aria-busy="true" aria-label="Cargando servicios">{#each Array(8) as _}<div class="rk-card rk-sk"><div class="rk-sk-img"></div><div class="rk-sk-line"></div><div class="rk-sk-line short"></div><div class="rk-sk-line"></div></div>{/each}</div>
- {:else if !view.length}<div class="empty"><p>No encontré servicios con esa búsqueda.</p><button class="cta" onclick={()=>q=''}>Limpiar búsqueda</button></div>
+ {:else if !view.length}<div class="empty"><p>No encontré servicios con esos filtros.</p><button class="cta" onclick={limpiar}>Limpiar filtros</button></div>
  {:else}
  <div class="rk-grid">
   {#each view as item (item.id)}
@@ -221,6 +250,8 @@ function toggle(item){openId=openId===item.id?'':item.id}
   {/each}
  </div>
  {/if}
+  </div>
+ </div>
 </div>
 <style>
 /* Diseño K «Neón gaming» + K1 «tarjeta expandible» con el
@@ -233,6 +264,10 @@ function toggle(item){openId=openId===item.id?'':item.id}
    escalones para que la tarjeta nunca se aplaste: 4 en PC ancha
    (desde 1500px, donde la tarjeta queda de ~340px o más), 3 en
    pantallas medianas, 2 en tablet y 1 en móvil (como ya estaba). */
+/* Barra lateral de filtros con el patrón de la tienda (app.css:
+   .layout/.side/.side-toggle); el acento activo se tiñe con el rosa
+   de la sección Redes (K-B) vía la variable --pur local. */
+.rk-side{--pur:#ec4899}
 .rk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;align-items:start}
 @media(max-width:1499px){.rk-grid{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:1144px){.rk-grid{grid-template-columns:repeat(2,1fr)}}
@@ -278,7 +313,7 @@ function toggle(item){openId=openId===item.id?'':item.id}
 .rk-pcount{font-size:12px;font-weight:700;color:#a8b3cf;letter-spacing:.6px;text-transform:uppercase}
 .rk-pclose{margin-left:auto;background:#20243c;border:1px solid #ffffff30;color:#fff;width:36px;height:36px;border-radius:50%;font-size:14px;font-weight:800;cursor:pointer;flex:none;line-height:1;display:grid;place-items:center;box-shadow:0 8px 20px #0008}
 .rk-pclose:hover{background:#2e3352;border-color:var(--pur,#8b5cf6)}
-.rk-list{overflow-y:auto;min-height:0;flex:1;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--ac) rgba(255,255,255,.07)}
+.rk-list{overflow-y:auto;overflow-x:clip;min-height:0;flex:1;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--ac) rgba(255,255,255,.07)}
 .rk-list::-webkit-scrollbar{width:10px}
 .rk-list::-webkit-scrollbar-track{background:rgba(255,255,255,.05);border-radius:8px}
 .rk-list::-webkit-scrollbar-thumb{background:var(--ac);border-radius:8px;border:2px solid rgba(4,4,10,.55)}
@@ -296,13 +331,23 @@ function toggle(item){openId=openId===item.id?'':item.id}
 .rk-info-meta span{font-size:12.5px;color:#dfe5f8}
 .rk-info-meta b{color:#a8b3cf;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-right:6px}
 .rk-ghead{position:sticky;top:0;z-index:1;padding:7px 4px 5px;font-size:11.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#a8b3cf;background:#0d0a16}
-.rk-vrow{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+/* v29: la fila de variante va en flex con WRAP y sin posiciones que
+   puedan colisionar. La cantidad tiene una base mínima real (8em) y
+   crece; precios y botones NO se encogen (flex:none, nowrap). Si el
+   ancho no alcanza para todo en un renglón, los botones bajan a su
+   propio renglón (alineados a la derecha) ANTES de que algo se
+   encime, y la cantidad parte en dos líneas dentro de su caja —
+   jamás se pinta encima del precio. Antes la fila era de un solo
+   renglón sin wrap: la cantidad se quedaba sin ancho, su palabra más
+   larga se pintaba sobre el precio, los botones se salían del panel
+   y la lista ganaba scroll horizontal (captura de Miguel). */
+.rk-vrow{display:flex;flex-wrap:wrap;align-items:center;gap:7px 10px;padding:9px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
 .rk-vrow:last-child{border-bottom:none}
-.rk-vq{flex:1;font-size:15px;font-weight:700;color:#f7f5ff;min-width:0}
-.rk-vpr{display:inline-flex;align-items:baseline;gap:7px;flex:none}
+.rk-vq{flex:1 1 8em;min-width:0;font-size:15px;font-weight:700;color:#f7f5ff;line-height:1.3;overflow-wrap:anywhere}
+.rk-vpr{display:inline-flex;align-items:baseline;gap:7px;flex:none;white-space:nowrap}
 .rk-vpr s{color:#77809e;font-size:12.5px;font-weight:400}
 .rk-vpr b{font-size:16.5px;font-weight:800;color:var(--ac)}
-.rk-vbtns{display:inline-flex;gap:7px;flex:none}
+.rk-vbtns{display:inline-flex;gap:7px;flex:none;margin-left:auto}
 .rk-vbuy{background:rgba(255,255,255,.06);color:#f7f5ff;font-weight:800;font-size:13.5px;padding:7px 15px;border:1px solid rgba(255,255,255,.25);border-radius:10px;cursor:pointer}
 .rk-vbuy:hover:not(:disabled){border-color:rgba(255,255,255,.45)}
 .rk-vbuy:disabled{background:#2a2f47;color:#8b93b8;cursor:default;box-shadow:none;border-color:transparent}
@@ -316,7 +361,7 @@ function toggle(item){openId=openId===item.id?'':item.id}
    para que la cantidad se lea completa sin que la palabra más
    larga se salga de su fila. */
 @media(max-width:800px),(min-width:1500px){
- .rk-vrow{gap:8px}
+ .rk-vrow{gap:6px 8px}
  .rk-vq{font-size:14px}
  .rk-vbuy{padding:8px 11px;font-size:13px}
  .rk-vadd{width:30px;height:30px}
