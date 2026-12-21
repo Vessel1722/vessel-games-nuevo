@@ -1247,3 +1247,20 @@ aside.side .side-done{display:none}
     bloque de ayuda ocupa todo el ancho bajo las píldoras. */
  .account-side .side-bottom{grid-column:1/-1;padding-top:12px}
 }
+
+/* ===== Hero móvil v22: carrusel a la medida del teléfono ===== */
+@media(max-width:760px){
+ .k-hero-grid .k-carousel{min-height:350px}
+ .k-hero-grid .k-slide-txt{padding:22px 22px 58px}
+ .k-hero-grid .k-slide-txt h3{font-size:25px}
+ .k-hero-grid .k-slide-txt p{margin:10px 0 12px;font-size:14.5px}
+ .k-hero-grid .k-slide-price{margin-bottom:14px}
+ /* Lámina con arte impreso (Office): en móvil el arte se muestra
+    COMPLETO a lo ancho (sin recorte) y el precio + botón viven en
+    la franja oscura inferior, sin encimarse con el texto del arte. */
+ .k-hero-grid .k-slide.bare{background:#0c0d16}
+ .k-hero-grid .k-slide.bare .k-bgimg{height:auto;aspect-ratio:1200/750;max-height:74%;bottom:auto;object-position:center top}
+ .k-hero-grid .k-slide.bare .k-slide-txt{padding:0 22px 18px}
+ .k-hero-grid .k-slide.bare .k-slide-price .amt{font-size:27px}
+ .k-hero-grid .k-slide.bare .k-slide-price s{font-size:16px}
+}
