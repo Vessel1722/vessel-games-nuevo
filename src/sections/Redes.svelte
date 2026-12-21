@@ -1,6 +1,7 @@
 <script>
 import {products,supa,money,img,addCart} from '../data.js';
 import {serviceImage,serviceFallback} from '../service-images.js';
+import {hashParts} from '../urlstate.js';
 import Banner from '../Banner.svelte';
 import {onMount} from 'svelte';
 let {onopen,onbuy,title='Redes',sub='',line='',benefits=[],color='#ec4899',img:bannerImg='/pose-redes.webp',sec='redes',icon='📱',pill='REDES'}= $props();
@@ -34,7 +35,11 @@ let {onopen,onbuy,title='Redes',sub='',line='',benefits=[],color='#ec4899',img:b
    información. El bloque va dentro de la lista con scroll para
    que el panel conserve su tope de 340px. */
 let items=$state([]),err=$state(''),loaded=$state(false),cur=$state(0);
-let q=$state(''),svcCounts=$state({}),typeCounts=$state({});
+/* Búsqueda aplicada al llegar con link (#redes?q=seguidores): la
+   vista «Ver todos» del buscador general enlaza con la q en la
+   URL, como en Xbox y Cuentas (v31). */
+const qParam=(()=>{const h=hashParts();return h.sec==='redes'?(h.params.get('q')||''):''})();
+let q=$state(qParam),svcCounts=$state({}),typeCounts=$state({});
 /* Barra lateral de filtros (pedido de Miguel, v29): plataformas y
    tipos de servicio con conteos reales de SERVICIOS, con el mismo
    patrón de las demás secciones (.layout + aside.side + toggle

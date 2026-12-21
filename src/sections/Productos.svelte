@@ -1,11 +1,18 @@
 <script>
 import {products} from '../data.js';import {serviceImage,serviceFallback} from '../service-images.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
+import {hashParts} from '../urlstate.js';
 let {cat,title,sub,line,benefits,color,img,onopen,onbuy,sec='',icon='◆'}= $props();
+/* Búsqueda aplicada al llegar con link (#streaming?q=netflix): la
+   vista «Ver todos» del buscador general enlaza a la sección con
+   la q en la URL, como ya hacían Xbox y Cuentas (v31). Se captura
+   al montar (cada sección es una instancia nueva por {#key sec})
+   y el $effect la siembra en vez de arrancar en blanco. */
+const qParam=(()=>{const h=hashParts();return (h.sec===sec||h.sec===cat)?(h.params.get('q')||''):''})();
 let q=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),serv=$state(''),list=$state(false),items=$state([]),err=$state(''),loaded=$state(false);
 let fOpen=$state(false);let fAct=$derived((serv?1:0)+(preset?1:0)+(((min!==''&&min!=null)||(max!==''&&max!=null))?1:0)+(sort!=='rec'?1:0));
 const base=t=>{const x=t.replace(/^(Perfil|Cuenta)\s+/i,'').split(/[ ·—-]/)[0];return x==='IG'?'Instagram':x};
 const catLabel={streaming:'Streaming',software:'Software',redes:'Redes'}[cat]||title;
-$effect(()=>{loaded=false;items=[];serv='';q='';min='';max='';preset=0;sort='rec';err='';
+$effect(()=>{loaded=false;items=[];serv='';q=qParam;min='';max='';preset=0;sort='rec';err='';
  products(cat).then(d=>{
   /* Agrupado como la actual: UNA tarjeta por producto (Streaming 16,
      Software 16). Las variantes viven en la ficha (options).
