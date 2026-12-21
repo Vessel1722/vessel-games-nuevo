@@ -228,7 +228,14 @@ function toggle(item){openId=openId===item.id?'':item.id}
    velo de color), color de plataforma solo en el borde fino, el
    chip y los precios; botones neutros oscuros y brillo apenas
    perceptible. Panel de opciones con tope de alto y scroll propio. */
-.rk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr));gap:22px;align-items:start}
+/* v28: 4 servicios por línea en PC (pedido de Miguel: con 3 las
+   tarjetas se veían muy grandes). La rejilla baja de columnas por
+   escalones para que la tarjeta nunca se aplaste: 4 en PC ancha
+   (desde 1500px, donde la tarjeta queda de ~340px o más), 3 en
+   pantallas medianas, 2 en tablet y 1 en móvil (como ya estaba). */
+.rk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;align-items:start}
+@media(max-width:1499px){.rk-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:1144px){.rk-grid{grid-template-columns:repeat(2,1fr)}}
 .rk-card{position:relative;background:rgba(255,255,255,.028);border:1px solid var(--ac);border-radius:20px;overflow:hidden;box-shadow:0 0 12px var(--gl)}
 .rk-card.open{box-shadow:0 0 18px var(--gl)}
 .rk-card.soldout{opacity:.75}
@@ -303,12 +310,24 @@ function toggle(item){openId=openId===item.id?'':item.id}
 .rk-vadd:hover:not(:disabled){border-color:rgba(255,255,255,.45)}
 .rk-vadd:disabled{opacity:.55;cursor:default}
 .rk-pfoot{flex:none;color:#77809e;font-size:12.5px;padding-top:7px}
+/* v28: filas del panel compactas cuando la tarjeta es angosta
+   (la rejilla de 4 en PC, o 2 columnas en pantallas chicas): los
+   botones y la letra bajan un punto, como ya pasaba en móvil,
+   para que la cantidad se lea completa sin que la palabra más
+   larga se salga de su fila. */
+@media(max-width:800px),(min-width:1500px){
+ .rk-vrow{gap:8px}
+ .rk-vq{font-size:14px}
+ .rk-vbuy{padding:8px 11px;font-size:13px}
+ .rk-vadd{width:30px;height:30px}
+}
 .rk-sk{padding:0;border-color:#262b40;box-shadow:none}
 .rk-sk-img{height:168px;background:#171a2c}
 .rk-sk-line{height:13px;border-radius:6px;background:#171a2c;margin:14px 18px 0}
 .rk-sk-line.short{width:45%}
 .rk-sk-line:last-child{margin-bottom:18px}
 @media(max-width:760px){
+ .rk-grid{grid-template-columns:1fr}
  .rk-cover{height:150px}
  .rk-body{padding:14px 14px 16px}
  .rk-body h3{font-size:18.5px}
