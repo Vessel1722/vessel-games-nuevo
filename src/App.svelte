@@ -126,7 +126,7 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()===
 let showTop=$state(false);
 addEventListener('scroll',()=>{showTop=scrollY>600},{passive:true});
 const props={
-streaming:{cat:'streaming',sec:'streaming',pill:'STREAMING',icon:'🍿',title:'Streaming',sub:'Perfiles y cuentas completas de entretenimiento, en la misma ficha y con entrega rápida.',line:'Netflix · MAX · Disney+ · Prime Video · Spotify · Crunchyroll · Apple TV · YouTube Premium',benefits:['Entrega inmediata','Garantía del servicio'],color:'#ef4444',img:'/pose-streaming.webp'},
+streaming:{cat:'streaming',sec:'streaming',pill:'STREAMING',icon:'🍿',title:'Streaming',sub:'Perfiles y cuentas completas de entretenimiento, en la misma ficha y con entrega rápida.',line:'Netflix · MAX · Disney+ · Prime Video · Spotify · Crunchyroll · Apple TV · YouTube Premium',benefits:['Entrega inmediata','Garantía del servicio'],color:'#ef4444',img:'/pose-streaming-claro.webp'},
 software:{cat:'software',sec:'software',pill:'SOFTWARE',icon:'💻',title:'Software',sub:'Office, IA, VPN, edición y herramientas digitales.',line:'Office 365 · ChatGPT · Canva · Adobe · CCleaner',benefits:['Entrega inmediata','Activación guiada'],color:'#60a5fa',img:'/pose-software.webp'},
 redes:{cat:'redes',sec:'redes',pill:'REDES',icon:'📱',title:'Redes',sub:'Seguidores, likes, vistas y comentarios para hacer crecer tus cuentas.',line:'Instagram · TikTok · Facebook · YouTube · X · Spotify',benefits:['Entrega automática','Refill 10 días'],color:'#ec4899',img:'/pose-redes.webp'}};
 let overlayOpen=$derived(showAdmin||showAccount||showAuth||showCheckout||showCart||showFavs||!!detail);
