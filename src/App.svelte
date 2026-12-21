@@ -5,7 +5,7 @@ import {dyn,isChunkError,reloadOnce} from './chunkreload.js';
 import {track} from './analytics.js';
 import Inicio from './sections/Inicio.svelte';
 const secs=[['inicio','TODOS','⌂'],['coins','COINS','🪙'],['fortnite','FORTNITE','🎯'],['xbox','XBOX ONE / SERIES','🎮'],['cuentas','XBOX CUENTAS','👤'],['streaming','STREAMING','🍿'],['software','SOFTWARE','💻'],['actas','ACTAS GOB','📄'],['redes','REDES','📱']];
-const valid=new Set([...secs.map(x=>x[0]),'cuenta','panel']);
+const valid=new Set([...secs.map(x=>x[0]),'cuenta','panel','buscar']);
 const savedUser=(()=>{try{return JSON.parse(localStorage.getItem('vg_nuevo_user')||'null')}catch{return null}})();
 let sec=$state(valid.has(hashParts().sec)?hashParts().sec:(legacySection(location.search)||'inicio')),Comp=$state(Inicio),showCart=$state(false),showFavs=$state(false),detail=$state(null),items=$state([...cart]),selOpt=$state(null),showAuth=$state(false),showAccount=$state(false),showCheckout=$state(false),showAdmin=$state(false),auth=$state(savedUser?.id?{user:{id:savedUser.id,email:savedUser.email||''},profile:{name:savedUser.name||''},admin:!!savedUser.admin,ready:false}:{user:null,profile:null,admin:false,ready:false}),AuthModal=$state(null),Account=$state(null),Checkout=$state(null),Admin=$state(null),cur=$state(currency()),favCount=$state(favs.length),toast=$state(''),appError=$state(''),searchEl,authPromise=null;
 /* Compra directa (frente v13): cuando trae productos, el checkout
@@ -71,6 +71,7 @@ async function load(s){
   /* Redes tiene su propio componente desde el diseño G «Panel con
      filtros» (v15); Productos.svelte queda para Streaming/Software. */
   else if(s==='redes')NewComp=(await dyn(import('./sections/Redes.svelte'))).default;
+  else if(s==='buscar')NewComp=(await dyn(import('./sections/Busqueda.svelte'))).default;
   else NewComp=(await dyn(import('./sections/Productos.svelte'))).default;
  }catch(e){if(my!==loadSeq)return;if(isChunkError(e)&&reloadOnce())return;showError(e,'No se pudo cargar la sección. Intenta de nuevo.');return}
  if(my!==loadSeq)return;
@@ -164,6 +165,13 @@ function buscar(){clearTimeout(t);if(q.trim().length<2){res=null;return}
    supa('vg_xbox_tr',`select=slug,title,venta_mxn,image,platform&status=eq.active&title=ilike.*${s}*&order=venta_mxn.asc&limit=6`),
    supa('products',`select=id,title,category,image,options&active=eq.true&title=ilike.*${s}*&limit=6`)]);
   res={cod:cod.status==='fulfilled'?cod.value:[],cta:cta.status==='fulfilled'?cta.value:[],prod:prod.status==='fulfilled'?prod.value:[]}},300)}
+/* «Ver todos» del buscador (pedido de Miguel, 2026-12-21): el
+   desplegable solo dejaba elegir UN resultado; esta acción abre
+   la vista completa (#buscar?q=...) con todas las coincidencias
+   y precios. Enter sin elegir un resultado hace lo mismo. Si ya
+   se está en la vista con otra búsqueda, el cambio de hash la
+   re-aplica (la vista escucha su propio hashchange). */
+function verTodos(){const s=q.trim();if(s.length<2)return;res=null;searchEl?.blur();location.hash='buscar?q='+encodeURIComponent(s)}
 const year=new Date().getFullYear();
 function openConditions(){const d=document.getElementById('condiciones-servicio');if(d){d.open=true;d.scrollIntoView({behavior:'smooth'})}}
 </script>
@@ -173,13 +181,13 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
   <span class="logo-txt"><span class="name">VESSEL <b>GAMES</b></span><small>TU PRÓXIMA PARTIDA EMPIEZA AQUÍ</small></span>
  </button>
  <div class="search"><svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.8-3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-  <input bind:this={searchEl} placeholder="Buscar juegos, cuentas, software, monedas..." bind:value={q} oninput={buscar} onfocus={buscar}>
+  <input bind:this={searchEl} placeholder="Buscar juegos, cuentas, software, monedas..." bind:value={q} oninput={buscar} onfocus={buscar} onkeydown={e=>{if(e.key==='Enter'){e.preventDefault();verTodos()}}}>
   <kbd>Ctrl K</kbd>
   {#if res}<div class="results">
    {#if res.cod.length}<h4>XBOX ONE / SERIES — CÓDIGO</h4>{#each res.cod as x}<button onclick={()=>{res=null;open({id:'cod-'+x.slug,title:x.title,price:x.price,list:x.precio_lista,image:x.image,tag:'Xbox',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.platform})}}><span>{x.title}</span><b>{money(x.price)}</b></button>{/each}{/if}
    {#if res.cta.length}<h4>XBOX CUENTAS — CUENTA NUEVA</h4>{#each res.cta as x}<button onclick={()=>{res=null;open({id:'cta-'+x.slug,title:x.title,price:x.venta_mxn,from:true,image:x.image,tag:'Xbox Cuentas',categoryLabel:'Xbox Cuentas',delivery:'Se entrega en cuenta nueva',region:x.platform,desc:x.platform,cuenta:true})}}><span>{x.title}</span><b>DESDE {money(x.venta_mxn)}</b></button>{/each}{/if}
    {#if res.prod.length}<h4>PRODUCTOS</h4>{#each res.prod as x}<button onclick={()=>{res=null;load(x.category==='gaming'?'coins':x.category)}}><span>{x.title}</span><b>Ver</b></button>{/each}{/if}
-   {#if !res.cod.length&&!res.cta.length&&!res.prod.length}<p class="no-results">Sin resultados para “{q}”</p>{/if}
+   {#if res.cod.length||res.cta.length||res.prod.length}<button class="ver-todos" onclick={verTodos}><span>Ver todos los resultados para “{q}”</span><b>→</b></button>{:else}<p class="no-results">Sin resultados para “{q}”</p>{/if}
   </div>{/if}
  </div>
  <div class="head-actions">

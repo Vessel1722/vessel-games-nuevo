@@ -22,6 +22,12 @@ header{position:sticky;top:0;z-index:30;height:68px;display:flex;align-items:cen
 .results h4{margin:0;padding:12px 16px 6px;font-size:11px;letter-spacing:.14em;color:var(--mint)}
 .results button{display:flex;justify-content:space-between;gap:14px;width:100%;text-align:left;background:none;border:0;padding:10px 16px;color:#fff}
 .results button:hover{background:#1d2033}.results b{color:var(--cyan);white-space:nowrap}.results span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* «Ver todos los resultados» fijo al pie del desplegable del
+   buscador (v31): siempre visible aunque la lista tenga scroll,
+   para llegar a la vista completa #buscar?q=... */
+.results .ver-todos{position:sticky;bottom:0;justify-content:center;gap:10px;background:var(--pur);color:#fff;font-weight:850;padding:13px 16px;border-top:1px solid #ffffff2a}
+.results .ver-todos:hover{background:#7c4dff}
+.results .ver-todos b{color:#fff}
 .head-actions{display:flex;align-items:center;gap:14px;flex:none}
 .social-circles{display:flex;gap:8px}
 .social-circles a{width:34px;height:34px;border-radius:50%;border:1px solid #ffffff2a;display:grid;place-items:center;text-decoration:none;font-weight:900;font-size:15px;background:#10121c}
