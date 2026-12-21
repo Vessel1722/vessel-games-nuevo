@@ -193,7 +193,10 @@ footer{border-top:1px solid #22f1d122;background:linear-gradient(180deg,#ffffff0
 .modal .mbody{padding:28px}.modal h2{margin:8px 0;font-size:29px;line-height:1.15}
 .modal small{color:#c084fc;font-weight:950;text-transform:uppercase}
 .modal .desc{color:var(--mut);line-height:1.55}
-.x{position:absolute;right:12px;top:10px;z-index:2;background:#0009;border:0;border-radius:50%;width:38px;height:38px;color:#fff;font-size:24px}
+.x{position:absolute;top:14px;right:14px;z-index:30;width:42px;height:42px;border-radius:50%;border:1px solid #ffffff30;background:#20243c;color:#fff;font-size:24px;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 8px 20px #0008}
+.x:hover{background:#2e3352;border-color:var(--pur)}
+.x:active{transform:scale(.95)}
+.x:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 .opt{display:block;width:100%;margin:9px 0;background:#171a29;color:#fff;border:1px solid var(--line);border-radius:12px;padding:13px;text-align:left;font-weight:800}
 .opt.on{border-color:var(--mint);background:#0b2f2b}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,94vw);background:#11131f;border-left:1px solid var(--line);z-index:51;padding:26px;overflow:auto;box-shadow:-24px 0 60px #000a}
@@ -553,6 +556,34 @@ html.modal-open,body.modal-open{overflow:hidden!important;overscroll-behavior:no
  .account-side nav{margin-top:10px;padding-bottom:4px}
  .account-main{padding:18px 14px 28px}
 }
+/* ===== v22: la X de cerrar, consistente en TODAS las ventanas =====
+   Antes era un círculo oscuro (#0009, 38px) absoluto dentro de cada
+   ventana: quedaba medio cortado en la esquina, encima de la barra de
+   scroll y en checkout/carrito/favoritos se iba con el contenido al
+   scrollear. Ahora: mismo botón en todas (base .x) y en las ventanas
+   que scrollean por dentro la X se queda fija sin tapar la barra. */
+/* Cuenta/Admin: la barra de .account-main vive en el borde derecho del
+   panel; la X se mueve a la izquierda de la barra (solo PC, en móvil la
+   barra es flotante y no ocupa espacio). */
+@media(min-width:901px){.account .x{right:30px}}
+/* Checkout y cajones (carrito/favoritos): la ventana scrollea entera;
+   la X va sticky en flujo (margin-left:auto la manda a la derecha y el
+   margen inferior negativo le quita su hueco) para que nunca se vaya
+   con el scroll ni quede bajo la barra. */
+.checkout .x{position:sticky;top:14px;margin-left:auto;margin-bottom:-42px}
+.drawer .x{position:sticky;top:12px;margin-left:auto;margin-bottom:-42px}
+/* Ficha de producto: la columna derecha scrollea hasta el borde; la X
+   se separa de su barra y el título le deja su espacio. */
+.pmodal .x{right:26px}
+.pmodal .pm-right h2{padding-right:78px}
+@media(max-width:760px){.pmodal .x{right:14px}.pmodal .pm-right h2{padding-right:64px}}
+/* Auth: ya no scrollea la ventana entera, solo el formulario; la X
+   queda fija en la esquina y el panel de marca siempre visible. */
+.auth-modal{overflow:hidden;grid-template-rows:minmax(0,1fr)}
+.auth-modal .mbody{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.auth-modal .auth-brand{min-height:0;overflow:hidden}
+@media(max-width:900px){.auth-modal{grid-template-rows:auto minmax(0,1fr)}}
+
 /* Logo principal: marco roto + letras horizontales como vesselgames.xyz */
 .logo{gap:9px}
 .logo .logo-mark{width:76px;height:62px;object-fit:contain;object-position:center;filter:drop-shadow(0 4px 10px #8b5cf688)}
@@ -1145,10 +1176,13 @@ aside.side .side-done{display:none}
 .quick-tile b{font-size:14.5px}
 .quick-tile small{color:#9aa3b8;font-size:12.5px}
 .help-card{margin-top:16px;background:#10121c;border:1px solid var(--line);border-radius:14px;padding:15px 16px;display:flex;gap:12px;align-items:center}
-.help-card div{flex:1;display:grid;gap:2px}
+.help-card div{flex:1;min-width:0;display:grid;gap:2px}
 .help-card b{font-size:15px}
-.help-card small{color:#c9cede;font-size:13px}
-.help-card .add{flex:none}
+.help-card small{color:#c9cede;font-size:13px;line-height:1.45}
+/* El .add global trae width:100%: en la tarjeta exprimía el texto a una
+   columna de una palabra y el botón se salía por la derecha (v22). */
+.help-card .add{flex:none;width:auto;padding:11px 24px}
+@media(max-width:480px){.help-card{flex-wrap:wrap}.help-card .add{width:100%}}
 
 /* ===== COINS v21: paquetes sin corte lateral ===== */
 @media(max-width:900px){.g-packs{grid-template-columns:repeat(2,minmax(0,1fr))}}
