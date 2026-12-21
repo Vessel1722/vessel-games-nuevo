@@ -1,8 +1,9 @@
 <script>
 import {products,supa,money,img,addCart} from '../data.js';
 import {serviceImage,serviceFallback} from '../service-images.js';
+import Banner from '../Banner.svelte';
 import {onMount} from 'svelte';
-let {onopen,onbuy}= $props();
+let {onopen,onbuy,title='Redes',sub='',line='',benefits=[],color='#ec4899',img:bannerImg='/pose-redes.webp',sec='redes',icon='📱',pill='REDES'}= $props();
 /* Sección Redes — diseño K «Neón gaming» con despliegue K1 «tarjeta
    expandible» (elegidos por Miguel el 2026-12-20; mockups en
    redes-disenos-3/propuesta-k y propuesta-k1). Rejilla de tarjetas
@@ -23,7 +24,15 @@ let {onopen,onbuy}= $props();
    una sección de opciones larguísima.
    Los datos son los mismos de la tienda: products('redes') con su
    fusión real (46 tarjetas / 52 servicios); Streaming y Software
-   siguen en Productos.svelte. */
+   siguen en Productos.svelte.
+   v21: la sección ya trae las dos piezas que le faltaban contra el
+   resto de la tienda — el Banner de sección con Vesselito (las
+   props ya las mandaba App y aquí no se pintaban) y, dentro del
+   panel K1, el bloque de información del servicio (descripción
+   real + qué incluye: entrega, región y refill) con el Vesselito,
+   como la tarjeta estándar muestra su descripción y la ficha su
+   información. El bloque va dentro de la lista con scroll para
+   que el panel conserve su tope de 340px. */
 let items=$state([]),err=$state(''),loaded=$state(false),cur=$state(0);
 let q=$state(''),svcCounts=$state({});
 let openId=$state(''),addedKey=$state('');let addedT;
@@ -111,6 +120,15 @@ function rowLabel(item,o){let n=String(o.name||'');
 function refillLine(item){const r=String(item.refill||'');
  if(r&&!/no indicado/i.test(r))return r;
  return (item.options||[]).some(o=>/^Refill/.test(String(o.refill||'')))?'Refill disponible':'Sin refill'}
+/* Descripción del servicio para el bloque de información del panel:
+   la real que ya trae el producto (data.js la arma limpia para el
+   cliente: «Seguidores para tu cuenta · Refill 10 días»; en las
+   fusionadas, «Elige cantidad y tipo · refill según la variante
+   elegida»). Si un servicio no trajera texto, se construye con el
+   mismo formato desde sus campos reales (servicio + refill), nunca
+   con la descripción interna del proveedor. */
+function infoDesc(item){const d=String(item.desc||'').trim();
+ return d||unitOf(item)+' para tu cuenta · '+refillLine(item)}
 /* Item resuelto SIN options, con el mismo armado que la ficha al
    comprar una variante (App.buyNow solo acepta artículos ya
    resueltos; con options el «Comprar» no tendría efecto). */
@@ -125,6 +143,7 @@ function addOpt(item,o){if(!o||item.soldout)return;
 function toggle(item){openId=openId===item.id?'':item.id}
 </script>
 <div class="rk-wrap">
+ <Banner {title} {sub} {line} {benefits} {color} img={bannerImg} {sec} {icon} {pill} wide covers={items.slice(0,3).map(x=>x.image)} />
  <div class="tools results-head">
   <span class="count">{#if loaded}<b>{items.length}</b> paquetes{#if totalSvc} · <b>{totalSvc}</b> servicios{/if}{#if q} · <b>{view.length}</b> con tu búsqueda{/if}{:else}Redes{/if}</span>
   <input placeholder="Buscar en Redes…" bind:value={q} aria-label="Buscar servicio en Redes">
@@ -170,6 +189,16 @@ function toggle(item){openId=openId===item.id?'':item.id}
       <button type="button" class="rk-pclose" onclick={()=>toggle(item)} aria-label="Cerrar opciones de {item.title}">✕</button>
      </div>
      <div class="rk-list" tabindex="0" aria-label="Opciones de {item.title}">
+      <div class="rk-info">
+       <img class="rk-info-vess" src="/vesselito-control.webp" alt="Vesselito" loading="lazy" width="72" height="80">
+       <span class="rk-info-lab">Información</span>
+       <p class="rk-info-desc">{infoDesc(item)}</p>
+       <div class="rk-info-meta">
+        <span><b>Entrega</b>{item.delivery}</span>
+        <span><b>Región</b>{item.region}</span>
+        <span><b>Refill</b>{refillLine(item)}</span>
+       </div>
+      </div>
       {#each groupsOf(item) as g}
        {#if g.name}<div class="rk-ghead">{g.name}</div>{/if}
        {#each g.opts as o}
@@ -245,6 +274,19 @@ function toggle(item){openId=openId===item.id?'':item.id}
 .rk-list::-webkit-scrollbar{width:10px}
 .rk-list::-webkit-scrollbar-track{background:rgba(255,255,255,.05);border-radius:8px}
 .rk-list::-webkit-scrollbar-thumb{background:var(--ac);border-radius:8px;border:2px solid rgba(4,4,10,.55)}
+/* Bloque de información del servicio dentro del panel: la pieza que
+   Redes no traía (las demás secciones muestran descripción y qué
+   incluye en su tarjeta/ficha). Va al inicio de la lista con scroll,
+   así el panel conserva su tope de 340px. Estilo K-B: fondo neutro,
+   sin tinte de plataforma; Vesselito pequeño y discreto junto al
+   texto, sin caja, como la marca de agua aprobada. */
+.rk-info{position:relative;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);border-radius:12px;padding:11px 13px 12px;margin:2px 0 10px;overflow:hidden}
+.rk-info-vess{float:right;width:56px;height:62px;object-fit:contain;margin:0 0 4px 10px;filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}
+.rk-info-lab{display:block;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#77809e;margin-bottom:4px}
+.rk-info-desc{margin:0;font-size:14px;line-height:1.5;color:#dfe5f8}
+.rk-info-meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:9px;clear:both}
+.rk-info-meta span{font-size:12.5px;color:#dfe5f8}
+.rk-info-meta b{color:#a8b3cf;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-right:6px}
 .rk-ghead{position:sticky;top:0;z-index:1;padding:7px 4px 5px;font-size:11.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#a8b3cf;background:#0d0a16}
 .rk-vrow{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
 .rk-vrow:last-child{border-bottom:none}
