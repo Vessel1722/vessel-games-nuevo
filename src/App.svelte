@@ -1,5 +1,5 @@
 <script>
-import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs} from './data.js';
+import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs,cartGone,favsGone,cartState,favsState,mergeSynced} from './data.js';
 import {hashParts,legacySection} from './urlstate.js';
 import {dyn,isChunkError,reloadOnce} from './chunkreload.js';
 import {track} from './analytics.js';
@@ -82,19 +82,19 @@ async function load(s){
    sin tocar otros parámetros como ?ref= de referidos. */
 if(legacySection(location.search)){const q=new URLSearchParams(location.search);q.delete('seccion');const qs=q.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+'#'+sec)}
 load(sec);
-async function ensureAuth(){const m=await import('./auth.js');if(!authPromise){authPromise=(async()=>{m.onAuth(async st=>{auth=st;if(st.user){const meta=st.user.user_metadata||{};const sc=m.parseSynced(meta.vg_cart),sf=m.parseSynced(meta.vg_favorites);
-/* Gana la copia con el sello (ts) MÁS NUEVO, completa, NUNCA unión:
-   la unión de antes revivía lo quitado en cuanto el servidor u otra
-   sesión traía su copia vieja (bug v24). Dispositivo nuevo (local
-   vacío y sin sello) adopta la del servidor; legado local sin sello
-   se sella como el más nuevo para que sus bajas manden. */
-if(sc.items.length&&cartTs===0&&!cart.length)setCart(sc.items,sc.ts);
-else if(sc.ts>cartTs)setCart(sc.items,sc.ts);
-else if(cartTs===0&&cart.length)setCart(cart);
-if(sf.items.length&&favsTs===0&&!favs.length)setFavs(sf.items,sf.ts);
-else if(sf.ts>favsTs)setFavs(sf.items,sf.ts);
-else if(favsTs===0&&favs.length)setFavs(favs);
-m.syncUserData(cart,favs,cartTs,favsTs)}});await m.initAuth()})().catch(e=>{authPromise=null;throw e})}await authPromise;return m}
+async function ensureAuth(){const m=await import('./auth.js');if(!authPromise){authPromise=(async()=>{m.onAuth(async st=>{auth=st;if(st.user){const meta=st.user.user_metadata||{};
+/* Fusión v25 POR ARTÍCULO con lápidas (data.js mergeSynced): la de
+   v24 —copia completa con el ts mayor— falló en producción porque un
+   dispositivo con la copia vieja la re-sellaba entera al agregar
+   cualquier cosa y «ganaba», reviviendo lo quitado en el otro. Ahora
+   cada baja deja lápida y ningún re-sello la deshace; la unión por
+   artículo es segura porque las lápidas filtran lo quitado. OJO: el
+   user_metadata de la sesión puede venir viejo (se refresca con la
+   renovación del token); la reconciliación fuerte contra el servidor
+   ocurre en cada subida (flushSync relee con getUser). */
+const mc=mergeSynced(cartState(),m.parseSynced(meta.vg_cart));setCart(mc.items,mc.ts,mc.gone);
+const mf=mergeSynced(favsState(),m.parseSynced(meta.vg_favorites));setFavs(mf.items,mf.ts,mf.gone);
+m.syncUserData(cart,favs,cartTs,favsTs,cartGone,favsGone)}});await m.initAuth()})().catch(e=>{authPromise=null;throw e})}await authPromise;return m}
 const needsAuthNow=sec==='cuenta'||sec==='panel'||!!savedUser?.id||(()=>{try{return sessionStorage.getItem('vg_auth_callback_pending')==='1'||!!localStorage.getItem('vg_sb_auth')}catch{return false}})();
 if(needsAuthNow)ensureAuth().catch(e=>showError(e,'No se pudo completar el acceso. Entra con tu correo y contraseña.'));
 else if('requestIdleCallback'in window)requestIdleCallback(()=>ensureAuth().catch(e=>console.error('Auth init',e)),{timeout:3500});
@@ -116,8 +116,8 @@ function buySelected(){
  else{const it=detail;detail=null;openCheckout([it])}
 }
 async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>appError='',6000);await load('cuenta');return}try{Admin=(await dyn(import('./Admin.svelte'))).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
-addEventListener('cart',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs,cartTs,favsTs)}});
-addEventListener('favs',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs,cartTs,favsTs)}});
+addEventListener('cart',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs,cartTs,favsTs,cartGone,favsGone)}});
+addEventListener('favs',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs,cartTs,favsTs,cartGone,favsGone)}});
 addEventListener('hashchange',()=>{const s=hashParts().sec;if(valid.has(s)&&(s!==sec||s==='cuenta'||s==='panel'))load(s)});
 addEventListener('cart',()=>items=[...cart]);
 addEventListener('favs',()=>favCount=favs.length);

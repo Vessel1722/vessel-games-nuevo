@@ -124,31 +124,99 @@ export async function products(cat){
  }
  return cat==='software'?out:out.sort((a,b)=>(a.sort_order??99)-(b.sort_order??99)||a.id-b.id);
 }
-const slim=x=>({id:x.id,slug:x.slug||(/^(cod|cta)-/.test(x.id)?x.id.replace(/^(cod|cta)-/,''):''),title:x.title,price:+x.price||0,list:x.list||null,image:x.image||'',tag:x.tag||'',categoryLabel:x.categoryLabel||'',delivery:x.delivery||'',region:x.region||'',desc:x.desc||'',cuenta:!!x.cuenta,from:!!x.from,fit:x.fit||'',watermark:!!x.watermark,fallbackImage:x.fallbackImage||'',options:x.options||undefined});
+const slim=x=>({id:x.id,slug:x.slug||(/^(cod|cta)-/.test(x.id)?x.id.replace(/^(cod|cta)-/,''):''),title:x.title,price:+x.price||0,list:x.list||null,image:x.image||'',tag:x.tag||'',categoryLabel:x.categoryLabel||'',delivery:x.delivery||'',region:x.region||'',desc:x.desc||'',cuenta:!!x.cuenta,from:!!x.from,fit:x.fit||'',watermark:!!x.watermark,fallbackImage:x.fallbackImage||'',options:x.options||undefined,_a:+x._a||0});
 /* JSON de localStorage con red: si el carrito/favoritos guardados se
    corrompen, antes el JSON.parse tronaba el módulo entero y la tienda
    no cargaba (pantalla en blanco). Ahora se arranca vacío. */
 const safeParse=(raw,fallback)=>{try{const v=JSON.parse(raw);return v??fallback}catch{return fallback}};
 export let cart=safeParse(localStorage.getItem('vg_nuevo_cart'),[]);
-/* Sello de tiempo de la última mutación LOCAL del carrito. La
-   sincronización con la cuenta compara sellos y gana la copia más
-   nueva COMPLETA (ver App.svelte/auth.js): antes se fusionaba por
-   unión y cualquier copia vieja revivía lo que el cliente ya había
-   quitado (bug v24: el Warzone de $295 «volvía solo» al carrito). */
+/* Sincronización v25 (reintento del bug v24, contra el backend real).
+   La v24 comparaba COPIAS completas por sello (ts) y ganaba la más
+   nueva, pero en producción falló igual: un dispositivo con la copia
+   vieja (el teléfono) re-subía su copia SIN leer la del servidor
+   —incluso al alternar un favorito— y al agregar algo la re-sellaba
+   con ts nuevo: la copia vieja «ganaba» y lo quitado en el otro
+   dispositivo revivía al refrescarse la sesión. Ahora la fusión es
+   POR ARTÍCULO: cada artículo trae su propio sello (_a = cuándo entró
+   a esa copia) y cada baja deja una LÁPIDA (gone: id → ts de la baja)
+   que viaja con la copia. Una baja ya no la deshace ningún re-sello:
+   el artículo solo vuelve si se re-agrega DESPUÉS de la lápida.
+   Además flushSync (auth.js) relee el servidor antes de escribir y
+   reconcilia, así un dispositivo viejo se cura en vez de pisar. */
 export let cartTs=+(localStorage.getItem('vg_nuevo_cart_ts')||0)||0;
-const persistCart=()=>{try{localStorage.setItem('vg_nuevo_cart',JSON.stringify(cart));localStorage.setItem('vg_nuevo_cart_ts',String(cartTs))}catch{}};
-export const saveCart=()=>{cartTs=Date.now();persistCart();dispatchEvent(new CustomEvent('cart'))};
-export function addCart(item){if(item.soldout)return;if(!cart.find(x=>x.id===item.id))cart.push(slim(item));saveCart()}
-export function removeCart(id){cart=cart.filter(x=>x.id!==id);saveCart()}
-export function clearCart(){cart=[];saveCart()}
-/* setCart con ts = restaurar la copia del servidor SIN re-sellarla
-   como nueva; sin ts = mutación local (se sella con Date.now()). */
-export function setCart(items,ts){const seen=new Set();cart=(items||[]).filter(x=>x&&x.id&&!seen.has(x.id)&&seen.add(x.id)).map(slim);cartTs=ts!=null?(+ts||0):Date.now();persistCart();dispatchEvent(new CustomEvent('cart'))}
+const asObj=v=>(v&&typeof v==='object'&&!Array.isArray(v))?v:{};
+const pruneGone=g=>{const cut=Date.now()-180*24*3600*1000;const ks=Object.keys(g||{}).filter(k=>+g[k]>cut).sort((a,b)=>g[b]-g[a]).slice(0,300);const o={};for(const k of ks)o[k]=+g[k];return o};
+export let cartGone=asObj(safeParse(localStorage.getItem('vg_nuevo_cart_gone'),null));
+/* Copia «legada» = viene de antes de v25 (sin lápidas guardadas): sus
+   artículos reciben como _a el sello de la copia, la mejor estimación
+   posible, y la fusión aplica la regla de recencia para ese lado. */
+export let cartLegacy=localStorage.getItem('vg_nuevo_cart_gone')===null;
+if(cartLegacy)for(const x of cart)if(x&&x.id&&!x._a)x._a=cartTs;
+const persistCart=()=>{try{localStorage.setItem('vg_nuevo_cart',JSON.stringify(cart));localStorage.setItem('vg_nuevo_cart_ts',String(cartTs));localStorage.setItem('vg_nuevo_cart_gone',JSON.stringify(cartGone))}catch{}};
+export const saveCart=()=>{cartTs=Date.now();cartGone=pruneGone(cartGone);persistCart();dispatchEvent(new CustomEvent('cart'))};
+export function addCart(item){if(item.soldout)return;if(!cart.find(x=>x.id===item.id)){const it=slim(item);it._a=Date.now();cart.push(it)}delete cartGone[item.id];saveCart()}
+export function removeCart(id){cartGone[id]=Date.now();cart=cart.filter(x=>x.id!==id);saveCart()}
+export function clearCart(){const t=Date.now();for(const x of cart)cartGone[x.id]=t;cart=[];saveCart()}
+/* setCart con ts = restaurar una copia SIN re-sellarla como nueva;
+   sin ts = mutación local (se sella con Date.now()). Con gone, la
+   copia ya es formato v25 y deja de contar como legada. */
+export function setCart(items,ts,gone){const seen=new Set();cart=(items||[]).filter(x=>x&&x.id&&!seen.has(x.id)&&seen.add(x.id)).map(slim);cartTs=ts!=null?(+ts||0):Date.now();if(gone!=null){cartGone=asObj(gone);cartLegacy=false}cartGone=pruneGone(cartGone);persistCart();dispatchEvent(new CustomEvent('cart'))}
 export let favs=safeParse(localStorage.getItem('vg_nuevo_favs'),[]).map(x=>typeof x==='string'?{id:x,title:x}:slim(x));
 export let favsTs=+(localStorage.getItem('vg_nuevo_favs_ts')||0)||0;
-const persistFavs=()=>{try{localStorage.setItem('vg_nuevo_favs',JSON.stringify(favs));localStorage.setItem('vg_nuevo_favs_ts',String(favsTs))}catch{}};
+export let favsGone=asObj(safeParse(localStorage.getItem('vg_nuevo_favs_gone'),null));
+export let favsLegacy=localStorage.getItem('vg_nuevo_favs_gone')===null;
+if(favsLegacy)for(const x of favs)if(x&&x.id&&!x._a)x._a=favsTs;
+const persistFavs=()=>{try{localStorage.setItem('vg_nuevo_favs',JSON.stringify(favs));localStorage.setItem('vg_nuevo_favs_ts',String(favsTs));localStorage.setItem('vg_nuevo_favs_gone',JSON.stringify(favsGone))}catch{}};
 export const isFav=id=>favs.some(x=>x.id===id);
-export function toggleFav(item){const id=typeof item==='string'?item:item.id;favs=isFav(id)?favs.filter(x=>x.id!==id):[...favs,typeof item==='string'?{id,title:id}:slim(item)];favsTs=Date.now();persistFavs();dispatchEvent(new CustomEvent('favs'));return isFav(id)}
-export function setFavs(items,ts){const seen=new Set();favs=(items||[]).filter(x=>x&&x.id&&!seen.has(x.id)&&seen.add(x.id)).map(x=>typeof x==='string'?{id:x,title:x}:slim(x));favsTs=ts!=null?(+ts||0):Date.now();persistFavs();dispatchEvent(new CustomEvent('favs'))}
+export function toggleFav(item){const id=typeof item==='string'?item:item.id;if(isFav(id)){favsGone[id]=Date.now();favs=favs.filter(x=>x.id!==id)}else{const it=typeof item==='string'?{id,title:id,_a:Date.now()}:slim(item);it._a=Date.now();favs=[...favs,it];delete favsGone[id]}favsTs=Date.now();favsGone=pruneGone(favsGone);persistFavs();dispatchEvent(new CustomEvent('favs'));return isFav(id)}
+export function setFavs(items,ts,gone){const seen=new Set();favs=(items||[]).filter(x=>x&&x.id&&!seen.has(x.id)&&seen.add(x.id)).map(x=>typeof x==='string'?{id:x,title:x}:slim(x));favsTs=ts!=null?(+ts||0):Date.now();if(gone!=null){favsGone=asObj(gone);favsLegacy=false}favsGone=pruneGone(favsGone);persistFavs();dispatchEvent(new CustomEvent('favs'))}
+export const cartState=()=>({items:cart,ts:cartTs,gone:cartGone,legacy:cartLegacy});
+export const favsState=()=>({items:favs,ts:favsTs,gone:favsGone,legacy:favsLegacy});
+/* Fusión de dos copias (local y servidor) POR ARTÍCULO:
+   - Las lápidas se unen por id con el ts mayor.
+   - Si AMBAS copias son legadas (mundo previo a v25, sin lápidas ni
+     _a confiables) se mantiene la regla v24: gana la copia completa
+     con ts mayor; un lado vacío adopta al otro.
+   - Por artículo gana la entrada con _a mayor; se descarta si su _a
+     no supera la lápida de su id (la baja manda), o si viene de una
+     copia legada y la otra copia —ya v25 y con ts mayor que su _a—
+     ya no lo trae (esa copia lo quitó deliberadamente). */
+export function mergeSynced(a,b){
+ /* Local legado SIN sello (ts 0) pero con artículos: es el estado
+    vivo de ESTE dispositivo (el caso exacto de Miguel al llegar el
+    arreglo: ya había quitado el Warzone con la tienda vieja y su
+    copia local no traía ts). Se sella como el más nuevo al primer
+    contacto, como hacía la v24; si no, la relectura de flushSync lo
+    fusionaría por artículo contra la copia vieja del servidor y lo
+    quitado reviviría. Un local VACÍO no se sella: adopta la del
+    servidor (dispositivo nuevo). Esto SOLO aplica al lado local. */
+ if(a.legacy&&!a.ts&&a.items.length){const now=Date.now();a={...a,ts:now,items:a.items.map(x=>(+x._a||0)?x:{...x,_a:now})}}
+ const gone={};
+ for(const s of [a,b])for(const k in (s.gone||{}))gone[k]=Math.max(gone[k]||0,+(s.gone[k]||0)||0);
+ if(a.legacy&&b.legacy){
+  const win=!a.items.length?b:!b.items.length?a:(b.ts>a.ts?b:a);
+  return {items:win.items.slice(),ts:Math.max(a.ts||0,b.ts||0),gone};
+ }
+ const byId=new Map();
+ const consider=(side,other)=>{for(const it of (side.items||[])){if(!it||!it.id)continue;const prev=byId.get(it.id);if(!prev||(+it._a||0)>(+prev.it._a||0))byId.set(it.id,{it,from:side,other})}};
+ consider(a,b);consider(b,a);
+ const out=[];
+ for(const [id,rec] of byId){
+  const g=gone[id]||0;
+  if(g&&(+rec.it._a||0)<=g)continue;
+  if(rec.from.legacy&&!rec.other.legacy&&(rec.other.ts||0)>(+rec.it._a||0)&&!(rec.other.items||[]).some(x=>x.id===id))continue;
+  out.push(rec.it);
+ }
+ return {items:out,ts:Math.max(a.ts||0,b.ts||0),gone};
+}
+/* Reconcilia el estado LOCAL contra la copia ACTUAL del servidor
+   (recién leída con getUser) y devuelve el payload ya curado para
+   subir: es la pieza que impide que un dispositivo viejo pise el
+   servidor con su copia (auth.js la llama antes de cada subida). */
+export function reconcileLocalWith(rc,rf){
+ const mc=mergeSynced(cartState(),rc);setCart(mc.items,mc.ts,mc.gone);
+ const mf=mergeSynced(favsState(),rf);setFavs(mf.items,mf.ts,mf.gone);
+ return {vg_cart:{ts:cartTs,items:cart.slice(),gone:cartGone},vg_favorites:{ts:favsTs,items:favs.slice(),gone:favsGone}};
+}
 export async function supaCount(t,q){const r=await fetch(`${SUPA}/rest/v1/${t}?${q}`,{headers:{apikey:ANON,Authorization:'Bearer '+ANON,Prefer:'count=exact'}});const total=+((r.headers.get('content-range')||'').split('/')[1]||0);return{rows:await r.json(),total}}
 export async function countOnly(t,q){try{const r=await fetch(`${SUPA}/rest/v1/${t}?select=slug&limit=1&${q}`,{headers:{apikey:ANON,Authorization:'Bearer '+ANON,Prefer:'count=exact'}});return +((r.headers.get('content-range')||'').split('/')[1]||0)}catch{return 0}}

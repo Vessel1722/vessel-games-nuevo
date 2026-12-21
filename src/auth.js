@@ -1,4 +1,5 @@
 import {SUPA,ANON} from './config.js';
+import {reconcileLocalWith} from './data.js';
 let clientP=null,current=null,profile=null,admin=false,ready=false,authError='',recovery=false,initP=null,pendingCallback=null,authSeq=0;
 const NEXT_KEY='vg_auth_next',PENDING_KEY='vg_auth_callback_pending';
 const safeNext=v=>v==='panel'?'panel':'cuenta';
@@ -156,23 +157,52 @@ export async function saveProfile({name,phone}){
  await c.auth.updateUser({data:{name:payload.name,phone}});
  profile={...profile,...payload};localStorage.setItem('vg_nuevo_user',JSON.stringify({id:current.id,name:profile.name,email:current.email,admin}));emit();return profile;
 }
-/* Copia sincronizada: el formato nuevo es {ts, items}; el viejo era
-   el arreglo pelón (sin sello = ts 0). parseSynced acepta ambos. */
+/* Copia sincronizada v25: {ts, items, gone}. items trae el sello
+   por artículo (_a) y gone las lápidas de las bajas (ver data.js).
+   Formatos viejos: v24 {ts, items} y el arreglo pelón original se
+   aceptan y se marcan legacy (sin _a propio: vale el ts de la copia;
+   el arreglo pelón = ts 0). */
 export function parseSynced(v){
- if(Array.isArray(v))return{ts:0,items:v};
- if(v&&Array.isArray(v.items))return{ts:+v.ts||0,items:v.items};
- return{ts:0,items:[]};
+ if(Array.isArray(v))return{ts:0,items:v.map(x=>({...x,_a:0})),gone:{},legacy:true};
+ if(v&&Array.isArray(v.items)){const ts=+v.ts||0;return{ts,items:v.items.map(x=>({...x,_a:x&&x._a!=null?(+x._a||0):ts})),gone:(v.gone&&typeof v.gone==='object'&&!Array.isArray(v.gone))?v.gone:{},legacy:!('gone' in v)}}
+ return{ts:0,items:[],gone:{},legacy:true};
 }
 let syncT,syncPayload=null,lastSentKey='';
-export function syncUserData(cart,favs,cartTs=0,favsTs=0){
+export function syncUserData(cart,favs,cartTs=0,favsTs=0,cartGone={},favsGone={}){
  if(!current)return;
- syncPayload={vg_cart:{ts:+cartTs||0,items:cart.slice(0,30)},vg_favorites:{ts:+favsTs||0,items:favs.slice(0,60)}};
+ syncPayload={vg_cart:{ts:+cartTs||0,items:cart.slice(0,30),gone:cartGone||{}},vg_favorites:{ts:+favsTs||0,items:favs.slice(0,60),gone:favsGone||{}}};
  clearTimeout(syncT);syncT=setTimeout(flushSync,700);
 }
 async function flushSync(){
  const p=syncPayload;if(!p)return;syncPayload=null;
- const key=JSON.stringify(p);if(key===lastSentKey)return;lastSentKey=key;
- try{const c=await sb();await c.auth.updateUser({data:p})}catch{}
+ let finalP=p;
+ try{
+  const c=await sb();
+  /* Relectura ANTES de escribir (reintento v24): se trae la copia
+     ACTUAL del servidor con getUser y se reconcilia contra la local.
+     Sin esto, un dispositivo con la copia vieja pisaba el servidor
+     con la suya —incluso al alternar un favorito, sin tocar el
+     carrito— y lo quitado en otro dispositivo volvía primero al
+     servidor y luego, re-sellado, a todas las sesiones. */
+  try{
+   const {data}=await c.auth.getUser();
+   const meta=data?.user?.user_metadata||{};
+   finalP=reconcileLocalWith(parseSynced(meta.vg_cart),parseSynced(meta.vg_favorites));
+  }catch{}
+  const key=JSON.stringify(finalP);
+  if(key===lastSentKey)return;
+  const {error}=await c.auth.updateUser({data:finalP});
+  if(error)throw error;
+  /* La marca de «ya enviado» se pone SOLO tras el éxito: en v24 se
+     ponía antes de enviar y el error se tragaba, así que una subida
+     fallida (red, candado de auth) no se reintentaba nunca en la
+     sesión y el servidor se quedaba con la copia vieja. */
+  lastSentKey=key;
+ }catch{
+  /* Sin marcar como enviado: se re-encola una vez a los segundos
+     por si no llega otro evento que lo reintente. */
+  if(!syncPayload){syncPayload=finalP;clearTimeout(syncT);syncT=setTimeout(flushSync,4000)}
+ }
 }
 /* Si la pestaña se cierra u oculta con una baja recién hecha y el
    debounce aún no salía, el envío pendiente se intenta con keepalive:
