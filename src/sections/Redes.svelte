@@ -269,7 +269,8 @@ function toggle(item){openId=openId===item.id?'':item.id}
 .rk-phead{display:flex;align-items:center;gap:10px;flex:none;padding-bottom:6px}
 .rk-ptitle{font-size:15.5px;font-weight:800}
 .rk-pcount{font-size:12px;font-weight:700;color:#a8b3cf;letter-spacing:.6px;text-transform:uppercase}
-.rk-pclose{margin-left:auto;background:rgba(4,4,10,.6);border:1px solid rgba(255,255,255,.3);color:#fff;width:30px;height:30px;border-radius:50%;font-size:13px;font-weight:800;cursor:pointer;flex:none;line-height:1}
+.rk-pclose{margin-left:auto;background:#20243c;border:1px solid #ffffff30;color:#fff;width:36px;height:36px;border-radius:50%;font-size:14px;font-weight:800;cursor:pointer;flex:none;line-height:1;display:grid;place-items:center;box-shadow:0 8px 20px #0008}
+.rk-pclose:hover{background:#2e3352;border-color:var(--pur,#8b5cf6)}
 .rk-list{overflow-y:auto;min-height:0;flex:1;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--ac) rgba(255,255,255,.07)}
 .rk-list::-webkit-scrollbar{width:10px}
 .rk-list::-webkit-scrollbar-track{background:rgba(255,255,255,.05);border-radius:8px}
