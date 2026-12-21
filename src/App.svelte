@@ -158,13 +158,21 @@ function addOption(o){
  confirmAdd({...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+o.name,price:o.price,title:detail.title+' — '+o.name,desc:String(o.description||detail.desc||'').replace(/\s*·\s*/g,' · '),refill:o.refill||detail.refill||''});
 }
 let q=$state(''),res=$state(null),t;
+const normQ=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function buscar(){clearTimeout(t);if(q.trim().length<2){res=null;return}
  t=setTimeout(async()=>{const s=encodeURIComponent(q.trim());
-  const [cod,cta,prod]=await Promise.allSettled([
+  const [cod,cta,prod,act]=await Promise.allSettled([
    supa('vg_xbox_games',`select=slug,title,price,precio_lista,image,platform&status=eq.active&title=ilike.*${s}*&order=price.asc&limit=6`),
    supa('vg_xbox_tr',`select=slug,title,venta_mxn,image,platform&status=eq.active&title=ilike.*${s}*&order=venta_mxn.asc&limit=6`),
-   supa('products',`select=id,title,category,image,options&active=eq.true&title=ilike.*${s}*&limit=6`)]);
-  res={cod:cod.status==='fulfilled'?cod.value:[],cta:cta.status==='fulfilled'?cta.value:[],prod:prod.status==='fulfilled'?prod.value:[]}},300)}
+   supa('products',`select=id,title,category,image,options&active=eq.true&title=ilike.*${s}*&limit=6`),
+   /* Actas Gob no vive en products (lista local de 127 trámites):
+      sin esto, buscar «curp» en el encabezado daba «Sin resultados»
+      aunque el trámite existe. Import dinámico: el chunk solo baja
+      cuando el cliente busca. Sin precio en el desplegable (el precio
+      editable del panel manda y aquí no se lee); la ficha de la vista
+      completa sí lo trae. */
+   import('./actas-data.js').then(m=>m.ACTAS_GRUPOS.flatMap(g=>g.items.map(x=>x.n)).filter(n=>normQ(n).includes(normQ(q.trim()))).slice(0,6))]);
+  res={cod:cod.status==='fulfilled'?cod.value:[],cta:cta.status==='fulfilled'?cta.value:[],prod:prod.status==='fulfilled'?prod.value:[],actas:act.status==='fulfilled'?act.value:[]}},300)}
 /* «Ver todos» del buscador (pedido de Miguel, 2026-12-21): el
    desplegable solo dejaba elegir UN resultado; esta acción abre
    la vista completa (#buscar?q=...) con todas las coincidencias
@@ -187,7 +195,8 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
    {#if res.cod.length}<h4>XBOX ONE / SERIES — CÓDIGO</h4>{#each res.cod as x}<button onclick={()=>{res=null;open({id:'cod-'+x.slug,title:x.title,price:x.price,list:x.precio_lista,image:x.image,tag:'Xbox',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.platform})}}><span>{x.title}</span><b>{money(x.price)}</b></button>{/each}{/if}
    {#if res.cta.length}<h4>XBOX CUENTAS — CUENTA NUEVA</h4>{#each res.cta as x}<button onclick={()=>{res=null;open({id:'cta-'+x.slug,title:x.title,price:x.venta_mxn,from:true,image:x.image,tag:'Xbox Cuentas',categoryLabel:'Xbox Cuentas',delivery:'Se entrega en cuenta nueva',region:x.platform,desc:x.platform,cuenta:true})}}><span>{x.title}</span><b>DESDE {money(x.venta_mxn)}</b></button>{/each}{/if}
    {#if res.prod.length}<h4>PRODUCTOS</h4>{#each res.prod as x}<button onclick={()=>{res=null;load(x.category==='gaming'?'coins':x.category)}}><span>{x.title}</span><b>Ver</b></button>{/each}{/if}
-   {#if res.cod.length||res.cta.length||res.prod.length}<button class="ver-todos" onclick={verTodos}><span>Ver todos los resultados para “{q}”</span><b>→</b></button>{:else}<p class="no-results">Sin resultados para “{q}”</p>{/if}
+   {#if res.actas?.length}<h4>ACTAS GOB</h4>{#each res.actas as x}<button onclick={()=>{res=null;location.hash='actas?q='+encodeURIComponent(x)}}><span>{x}</span><b>Ver</b></button>{/each}{/if}
+   {#if res.cod.length||res.cta.length||res.prod.length||res.actas?.length}<button class="ver-todos" onclick={verTodos}><span>Ver todos los resultados para “{q}”</span><b>→</b></button>{:else}<p class="no-results">Sin resultados para “{q}”</p>{/if}
   </div>{/if}
  </div>
  <div class="head-actions">
