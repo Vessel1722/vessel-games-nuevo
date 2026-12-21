@@ -1200,3 +1200,36 @@ aside.side .side-done{display:none}
  .g-pack-txt{flex:1;min-width:120px}
  .g-pack-btn{order:3;flex:1 1 100%;margin-left:0;margin-top:9px;text-align:center;padding:11px}
 }
+
+/* ===== Ayuda directa v23: tarjeta «¿Necesitas ayuda?» en el lateral
+   de Mi cuenta (opción B de Miguel): el menú queda igual y hasta abajo,
+   sobre «Cerrar sesión», va la tarjeta con borde morado y los botones
+   de WhatsApp y Telegram. El botón de Telegram solo se pinta cuando
+   TELEGRAM_URL (Account.svelte) trae el enlace de Miguel. ===== */
+.account-side .side-bottom{display:flex;flex-direction:column;gap:12px;padding-top:18px}
+@media(min-width:901px){
+ /* El lateral pasa a columna flex solo en la cuenta del cliente (el
+    panel admin conserva su flujo) para empujar el bloque al fondo,
+    como en el mockup aprobado. */
+ .account:not(.admin) .account-side{display:flex;flex-direction:column}
+ .account:not(.admin) .account-side .side-bottom{margin-top:auto}
+}
+.account-side .side-logout{display:flex;justify-content:space-between;align-items:center;width:100%;background:#151827;color:#fff;border:1px solid transparent;border-radius:11px;padding:12px 14px;text-align:left;font-weight:850;cursor:pointer}
+.help-direct{background:linear-gradient(160deg,#1e1548,#110d28);border:1px solid var(--pur);border-radius:16px;padding:16px}
+.help-direct b{font-size:19px;line-height:1.2}
+.help-direct p{color:var(--mut);font-size:13.5px;line-height:1.45;margin:6px 0 14px}
+/* En el lateral de PC (270px) los botones van apilados a todo el ancho:
+   lado a lado el texto se recortaba («WhatsAp…»). En móvil la tarjeta
+   ocupa todo el ancho y sí caben lado a lado, como el mockup. */
+.help-direct-btns{display:flex;flex-direction:column;gap:10px}
+@media(max-width:900px){.help-direct-btns{flex-direction:row}}
+.hd-btn{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 8px;border-radius:12px;font-weight:850;font-size:15px;text-decoration:none}
+.hd-btn svg{width:21px;height:21px;fill:currentColor;flex:none}
+.hd-btn:hover{filter:brightness(1.08)}
+.hd-wa{background:#25d366;color:#052e16}
+.hd-tg{background:#229ed9;color:#04222e}
+@media(max-width:900px){
+ /* En móvil el lateral es rejilla (avatar/nombre/correo/píldoras): el
+    bloque de ayuda ocupa todo el ancho bajo las píldoras. */
+ .account-side .side-bottom{grid-column:1/-1;padding-top:12px}
+}
