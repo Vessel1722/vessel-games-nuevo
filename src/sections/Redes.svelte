@@ -105,6 +105,18 @@ const TYPE_ORDER=['Seguidores','Likes','Vistas','Comentarios','Guardados y más'
 let platList=$derived([...PLAT_ORDER.filter(p=>svcCounts[p]),...Object.keys(svcCounts).filter(p=>!PLAT_ORDER.includes(p))]);
 let typeList=$derived([...TYPE_ORDER.filter(t=>typeCounts[t]),...Object.keys(typeCounts).filter(t=>!TYPE_ORDER.includes(t))]);
 let view=$derived(items.filter(x=>(!plat||x.platform===plat)&&(!tipo||x.type===tipo)&&(!q||(x.title+' '+x.platform+' '+(x.desc||'')).toLowerCase().includes(q.toLowerCase()))));
+/* Portadas del banner (v30): una por plataforma — Instagram, TikTok
+   y Facebook (o YouTube) — tomadas de servicios reales de cada una.
+   Antes salían las 3 primeras tarjetas tal cual y las 3 eran de
+   Instagram: el banner no enseñaba la variedad de redes que hay. */
+const COVER_PLATS=['Instagram','TikTok','Facebook','YouTube'];
+let bannerCovers=$derived.by(()=>{const picked=[];
+ for(const p of COVER_PLATS){const it=items.find(x=>x.platform===p);
+  if(it&&!picked.includes(it.image))picked.push(it.image);
+  if(picked.length>=3)break}
+ for(const x of items){if(picked.length>=3)break;
+  if(x.image&&!picked.includes(x.image))picked.push(x.image)}
+ return picked});
 function limpiar(){q='';plat='';tipo=''}
 /* --- Variante «desde» y grupos ----------------------------------- */
 /* Los botones de la tarjeta actúan sobre la variante del precio
@@ -172,7 +184,30 @@ function toggle(item){openId=openId===item.id?'':item.id}
    <button class="side-done" onclick={()=>fOpen=false}>Ver resultados</button>
   </aside>
   <div class="section-main">
- <Banner {title} {sub} {line} {benefits} {color} img={bannerImg} {sec} {icon} {pill} wide covers={items.slice(0,3).map(x=>x.image)} />
+ <Banner {title} {sub} {line} {benefits} {color} img={bannerImg} {sec} {icon} {pill} wide covers={bannerCovers} />
+ <!-- Aviso de términos (v30): el mismo aviso de la tienda anterior,
+      redactado más claro y mejor presentado, SIN cambiar ninguna
+      regla. Va bajo el banner y antes de la rejilla, para que el
+      cliente lo lea antes de comprar. -->
+ <section class="rk-terms" aria-label="Términos y condiciones de servicios de redes">
+  <div class="rk-terms-head">
+   <span class="rk-terms-ico" aria-hidden="true">⚠</span>
+   <h2>Términos y condiciones de servicios de redes</h2>
+  </div>
+  <p class="rk-terms-intro">Antes de comprar servicios para redes sociales, revisa las condiciones de esta sección.</p>
+  <div class="rk-terms-box">
+   <h3>Condiciones principales</h3>
+   <ul>
+    <li><b>Garantía de 25 días:</b> aplica solo si se caen <b>todos</b> los seguidores de tu pedido.</li>
+    <li>Los servicios con bots pueden tener caídas y <b>no entran en la garantía</b>.</li>
+    <li><b>Sin reembolsos:</b> una vez que el servicio fue solicitado o ya inició, no se hacen reembolsos.</li>
+    <li>Si tu cuenta está <b>mal configurada</b> (privada o con datos incorrectos), el servicio puede detenerse y queda <b>sin garantía</b>.</li>
+    <li>El tiempo de entrega puede ser de <b>hasta 7 días</b>.</li>
+    <li>Todo uso de estos servicios es bajo <b>responsabilidad del comprador</b>.</li>
+    <li>Al comprar, <b>aceptas todos los términos y condiciones</b>.</li>
+   </ul>
+  </div>
+ </section>
  <div class="tools results-head">
   <span class="count">{#if loaded}<b>{items.length}</b> paquetes{#if totalSvc} · <b>{totalSvc}</b> servicios{/if}{#if view.length!==items.length} · <b>{view.length}</b> en pantalla{/if}{:else}Redes{/if}</span>
   <input placeholder="Buscar en Redes…" bind:value={q} aria-label="Buscar servicio en Redes">
@@ -268,6 +303,29 @@ function toggle(item){openId=openId===item.id?'':item.id}
    .layout/.side/.side-toggle); el acento activo se tiñe con el rosa
    de la sección Redes (K-B) vía la variable --pur local. */
 .rk-side{--pur:#ec4899}
+/* Aviso de términos (v30): caja de aviso bajo el banner, con el
+   acento ámbar clásico de advertencia sobre el tema oscuro de la
+   tienda y un sub-panel interior con las condiciones en lista.
+   Presentación mejorada contra la tienda anterior (título con
+   icono, intro de una línea y viñetas ◆ ámbar); el contenido es
+   el mismo, sin agregar ni quitar reglas. */
+.rk-terms{margin:18px 0 2px;border:1px solid rgba(245,184,61,.45);background:linear-gradient(180deg,rgba(245,184,61,.07),rgba(245,184,61,.02));border-radius:18px;padding:18px 20px 16px}
+.rk-terms-head{display:flex;align-items:center;gap:11px}
+.rk-terms-ico{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:rgba(245,184,61,.16);border:1px solid rgba(245,184,61,.55);font-size:17px;line-height:1}
+.rk-terms-head h2{margin:0;font-size:19.5px;font-weight:800;line-height:1.25;color:#fff}
+.rk-terms-intro{margin:9px 0 13px;color:#c3cbdf;font-size:14.5px;line-height:1.5}
+.rk-terms-box{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:14px 17px 13px}
+.rk-terms-box h3{margin:0 0 9px;font-size:14px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#ffc95e}
+.rk-terms-box ul{list-style:none;margin:0;padding:0}
+.rk-terms-box li{position:relative;padding:4.5px 0 4.5px 22px;font-size:14.5px;line-height:1.55;color:#dfe5f8}
+.rk-terms-box li::before{content:"◆";position:absolute;left:2px;top:5px;font-size:10px;color:#f5b83d}
+.rk-terms-box li b{color:#fff}
+@media(max-width:760px){
+ .rk-terms{padding:15px 14px 13px;border-radius:16px}
+ .rk-terms-head h2{font-size:16.5px}
+ .rk-terms-box{padding:12px 13px 10px}
+ .rk-terms-box li{font-size:13.8px}
+}
 .rk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;align-items:start}
 @media(max-width:1499px){.rk-grid{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:1144px){.rk-grid{grid-template-columns:repeat(2,1fr)}}
