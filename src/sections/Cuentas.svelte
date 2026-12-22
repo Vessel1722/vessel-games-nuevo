@@ -28,7 +28,7 @@ export function getGroupsCache(){return groupsCache}
 export function setGroupsCache(g){groupsCache=g}
 </script>
 <script>
-import {supa,supaCount} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
+import {supa,supaCount,warmSearchIndex,searchIndex,searchIndexReady,queryPlan,matchSearch,searchPrep} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
 import {hashParts,writeHash,shareUrl,copyText} from '../urlstate.js';import {onMount} from 'svelte';
 let {onopen,onbuy}= $props();
 let q=$state(''),plat=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),allTotal=$state(null),
@@ -99,7 +99,9 @@ function applyParams(){const {sec,params}=hashParts();if(sec!=='cuentas')return 
  return true}
 let copyT;async function copiar(){copied=await copyText(shareUrl('cuentas',currentParams()));clearTimeout(copyT);copyT=setTimeout(()=>copied=false,1800)}
 onMount(()=>{const h=()=>{if(applyParams())load(false)};addEventListener('hashchange',h);return()=>removeEventListener('hashchange',h)});
-async function load(reset=true){if(reset)page=0;loading=true;syncUrl();
+async function load(reset=true){if(reset)page=0;syncUrl();
+ if(q.trim())return loadSearch();
+ const my=++loadSeq;loading=true;
  /* Recomendado: desde $20, 360/Clásico primero en carruseles y sin
     bundles caros; en rejilla, mayor valor en México con precio bajo. */
  const ord=sort==='mayor'?'venta_mxn.desc,slug.asc':sort==='nombre'?'title.asc,slug.asc'
@@ -107,10 +109,45 @@ async function load(reset=true){if(reset)page=0;loading=true;syncUrl();
  const f=`select=slug,title,image,venta_mxn,mx,platform&${predicate()}&order=${ord}&limit=50&offset=`+(page*50);
  try{
   if(grouped&&!groups.length)await loadGroups();
-  const d=await supaCount('vg_xbox_tr',f);total=d.total;
+  const d=await supaCount('vg_xbox_tr',f);
+  if(my!==loadSeq)return;
+  total=d.total;
   items=d.rows.map(mapItem);
   if(!bannerCovers.length)bannerCovers=items.slice(0,3).map(x=>x.image);
- }catch(e){console.error(e)}finally{loading=false}}
+ }catch(e){console.error(e)}finally{if(my===loadSeq)loading=false}}
+/* Modo búsqueda (v43, pedido de Miguel: «aplícalo a todos los
+   buscadores»): con texto en la caja, la sección busca en el índice
+   local compartido del buscador general (data.js) — por palabras en
+   cualquier orden, sin acentos ni puntuación y con alias de jugador
+   («gta v», «pinata» sin acento) — sobre el catálogo completo de
+   cuentas (9,510), sin viaje al servidor por tecla. Plataforma,
+   precio y el orden elegido se aplican en local y la paginación de
+   50 es un corte local; al limpiar la caja vuelve la vista agrupada
+   y la paginación del servidor de siempre. Mientras el índice no
+   está listo manda el estado de carga: nunca «Sin resultados» en
+   falso. */
+let loadSeq=0;
+async function loadSearch(){const my=++loadSeq;loading=true;syncUrl();warmSearchIndex();
+ /* Si el índice aún no baja, fuera la página anterior: mostrar el
+    catálogo sin filtrar rotulado «con esos filtros» sería un falso
+    positivo; mandan los esqueletos de carga hasta que esté. */
+ if(!searchIndexReady()){items=[];total=null}
+ const idx=await searchIndex().catch(()=>null);
+ if(my!==loadSeq)return;
+ if(!idx){items=[];total=0;loading=false;return}
+ const plan=queryPlan(q);let rows=idx.cta.filter(r=>matchSearch(r,plan));
+ if(plat)rows=rows.filter(r=>r.platform===plat);
+ if(min)rows=rows.filter(r=>r.venta_mxn>=+min);
+ if(max)rows=rows.filter(r=>r.venta_mxn<=+max);
+ if(preset)rows=rows.filter(r=>r.venta_mxn<=preset);
+ if(sort==='menor')rows.sort((a,b)=>a.venta_mxn-b.venta_mxn||(a.slug<b.slug?-1:1));
+ else if(sort==='mayor')rows.sort((a,b)=>b.venta_mxn-a.venta_mxn||(a.slug<b.slug?-1:1));
+ else if(sort==='nombre')rows.sort((a,b)=>a._n.localeCompare(b._n)||(a.slug<b.slug?-1:1));
+ else rows.sort((a,b)=>((b.mx||0)-(a.mx||0))||a.venta_mxn-b.venta_mxn||(a.slug<b.slug?-1:1));
+ total=rows.length;
+ items=rows.slice(page*50,page*50+50).map(mapItem);
+ if(!bannerCovers.length)bannerCovers=items.slice(0,3).map(x=>x.image);
+ loading=false}
 function verTodos(v){plat=v;sort='rec';load();gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
 function goPage(n){page=n;load(false);gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
 let t;function later(){clearTimeout(t);t=setTimeout(()=>load(),150)}
