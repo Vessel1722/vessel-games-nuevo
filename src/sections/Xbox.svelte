@@ -1,5 +1,5 @@
 <script>
-import {supa,supaCount,countOnly,products,minPrice} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
+import {supa,supaCount,countOnly,products,minPrice,warmSearchIndex,searchIndex,searchIndexReady,queryPlan,matchSearch,searchPrep} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
 import {hashParts,writeHash,shareUrl,copyText} from '../urlstate.js';import {onMount} from 'svelte';
 let {onopen,onbuy}= $props();let q=$state(''),plat=$state(''),genre=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),items=$state([]),total=$state(null),loading=$state(true),list=$state(false),gridEl,counts=$state({}),genres=$state([]),gp=$state([]),bannerCovers=$state([]),copied=$state(false);
 let fOpen=$state(false);let fAct=$derived((plat?1:0)+(genre?1:0)+(preset?1:0)+(((min!==''&&min!=null)||(max!==''&&max!=null))?1:0)+(sort!=='rec'?1:0));
@@ -28,16 +28,54 @@ function applyParams(){const {sec,params}=hashParts();if(sec!=='xbox')return fal
  return true}
 let copyT;async function copiar(){copied=await copyText(shareUrl('xbox',currentParams()));clearTimeout(copyT);copyT=setTimeout(()=>copied=false,1800)}
 onMount(()=>{const h=()=>{if(applyParams())load(false)};addEventListener('hashchange',h);return()=>removeEventListener('hashchange',h)});
-async function load(reset=true){if(reset)page=0;loading=true;syncUrl();
+async function load(reset=true){if(reset)page=0;syncUrl();
+ if(q.trim())return loadSearch();
+ const my=++loadSeq;loading=true;
  let f=`select=slug,title,edicion,platform,price,precio_lista,image,generos&status=eq.active&order=${ORD[sort]}&limit=50&offset=`+(page*50);
  if(q)f+=`&title=ilike.*${encodeURIComponent(q)}*`;
  if(plat)f+=`&platform=eq.${encodeURIComponent(plat)}`;
  if(genre)f+=`&generos=ilike.*${encodeURIComponent(genre)}*`;
  if(min)f+=`&price=gte.${min}`;if(max)f+=`&price=lte.${max}`;if(preset)f+=`&price=lte.${preset}`;
- try{const d=await supaCount('vg_xbox_games',f);total=d.total;
+ try{const d=await supaCount('vg_xbox_games',f);
+  if(my!==loadSeq)return;
+  total=d.total;
   items=d.rows.map(x=>({id:'cod-'+x.slug,title:x.title,edition:x.edicion&&!/^standard/i.test(x.edicion)?x.edicion+' Edition':x.platform,image:x.image,price:x.price,list:x.precio_lista,
     tag:'Xbox · Código',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.generos||x.platform,sec:'xbox',copyLink:true,tags:[x.platform,'Código']}));
- }catch(e){console.error(e)}finally{loading=false}}
+ }catch(e){console.error(e)}finally{if(my===loadSeq)loading=false}}
+/* Modo búsqueda (v43, pedido de Miguel: «aplícalo a todos los
+   buscadores»): con texto en la caja, la sección busca en el índice
+   local compartido del buscador general (data.js) — por palabras en
+   cualquier orden, sin acentos ni puntuación y con alias de jugador
+   («gow», «rdr2», «fifa 26») — sin viaje al servidor por tecla.
+   Plataforma, género, precio y el orden elegido se aplican en local
+   sobre el mismo índice y la paginación de 50 es un corte local;
+   al limpiar la caja se vuelve a la paginación del servidor de
+   siempre. Mientras el índice no está listo manda el estado de
+   carga (esqueletos): nunca «Sin resultados» en falso. */
+let loadSeq=0;
+async function loadSearch(){const my=++loadSeq;loading=true;syncUrl();warmSearchIndex();
+ /* Si el índice aún no baja, fuera la página anterior: mostrar el
+    catálogo sin filtrar rotulado como resultado sería un falso
+    positivo; mandan los esqueletos de carga hasta que esté. */
+ if(!searchIndexReady()){items=[];total=null}
+ const idx=await searchIndex().catch(()=>null);
+ if(my!==loadSeq)return;
+ if(!idx){items=[];total=0;loading=false;return}
+ const plan=queryPlan(q);let rows=idx.cod.filter(r=>matchSearch(r,plan));
+ if(plat)rows=rows.filter(r=>r.platform===plat);
+ if(genre){const gn=searchPrep(genre)._n;rows=rows.filter(r=>searchPrep(r.generos||'')._n.includes(gn))}
+ if(min)rows=rows.filter(r=>r.price>=+min);
+ if(max)rows=rows.filter(r=>r.price<=+max);
+ if(preset)rows=rows.filter(r=>r.price<=preset);
+ const qn=searchPrep(q)._n;
+ if(sort==='menor')rows.sort((a,b)=>a.price-b.price||(a.slug<b.slug?-1:1));
+ else if(sort==='mayor')rows.sort((a,b)=>b.price-a.price||(a.slug<b.slug?-1:1));
+ else if(sort==='nombre')rows.sort((a,b)=>a._n.localeCompare(b._n)||(a.slug<b.slug?-1:1));
+ else rows.sort((a,b)=>((a._n===qn?0:1)-(b._n===qn?0:1))||a.price-b.price||(a.slug<b.slug?-1:1));
+ total=rows.length;
+ items=rows.slice(page*50,page*50+50).map(x=>({id:'cod-'+x.slug,title:x.title,edition:x.edicion&&!/^standard/i.test(x.edicion)?x.edicion+' Edition':x.platform,image:x.image,price:x.price,list:x.precio_lista,
+   tag:'Xbox · Código',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.generos||x.platform,sec:'xbox',copyLink:true,tags:[x.platform,'Código']}));
+ loading=false}
 function goPage(n){page=n;load(false);gridEl?.scrollIntoView({behavior:'smooth',block:'start'})}
 let t;function later(){clearTimeout(t);t=setTimeout(()=>load(),150)}
 function limpiar(){q='';plat='';genre='';min='';max='';preset=0;sort='rec';load()}
