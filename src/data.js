@@ -21,6 +21,68 @@ export const supa=(t,q='')=>getJSON(`${SUPA}/rest/v1/${t}?${q}`,{headers:{apikey
    reintento también falla, rechaza igual que antes. */
 async function supaRetry(t,q){try{return await supa(t,q)}catch(e){await new Promise(r=>setTimeout(r,600));return supa(t,q)}}
 export const minPrice=p=>{const a=(p.options||[]).map(o=>+o.price).filter(x=>x>0);return a.length?Math.min(...a):0};
+/* Cantidad personalizada de REDES (v41, pedido de Miguel 2026-12-21):
+   el cliente escribe la cantidad que quiera en la ficha y el precio
+   se calcula en vivo. LA REGLA VIVE SOLO AQUÍ: la ficha (App.svelte)
+   la usa para mostrar el total y el checkout (Checkout.svelte) la
+   usa para RECOMPUTAR el precio personalizado desde las variantes
+   guardadas y aceptarlo solo si coincide (falla cerrada).
+   · RANGO válido [mínimo, tope] (corrección de Miguel): el mínimo
+     es el paquete más chico del servicio (del grupo activo si la
+     ficha trae grupos) y el TOPE es la cantidad máxima que
+     SMMTurk permite en ESE servicio. El tope NO va hardcodeado:
+     viaja en los datos del producto (token «smm_max N» en la
+     descripción interna de products, junto al «SMMTURK: service
+     N» que ya trae el mapeo) y enrich() lo pasa a cada opción como
+     smmMax. Sin token (mapeo no poblado/no verificable), el tope
+     es el paquete más grande del grupo.
+   · Cantidad de una opción: su campo qty de la base; si falta, el
+     número inicial de su nombre ya fusionado («Estándar · 1,000
+     Likes» → 1000). Los servicios por tiempo («15 min en vivo»)
+     NO son cantidad cargable → null.
+   · Precio (regla final de Miguel, 2026-12-21): SIEMPRE la tasa
+     unitaria del paquete MÁS CHICO del servicio/grupo activo:
+     precio = cantidad × (precio del paquete chico ÷ cantidad del
+     paquete chico), redondeo hacia arriba a pesos enteros. Sin
+     atajo de paquete exacto: una cantidad igual a un paquete
+     grande cuesta a la tasa del chico (los paquetes quedan como
+     la mejor oferta). El piso es el precio del paquete chico y
+     se cumple solo, porque al mínimo la fórmula da ese precio. */
+export function optQty(o){
+ let n=String(o?.name||'');
+ if(o?.variant&&n.startsWith(o.variant+' · '))n=n.slice(o.variant.length+3);
+ const m=n.match(/^(\d[\d.,]*)\s*(.*)$/);
+ if(!m||/^min\b/i.test(m[2]||''))return null;
+ if(+o?.qty>0)return Math.floor(+o.qty);
+ const raw=m[1];
+ const v=/^\d{1,3}([.,]\d{3})+$/.test(raw)?parseInt(raw.replace(/[.,]/g,''),10):parseInt(raw.split(/[.,]/)[0],10);
+ return Number.isFinite(v)&&v>0?v:null}
+export function customQtyCtx(options,group=null){
+ const opts=(options||[]).filter(o=>o&&+o.price>0);
+ const sel=group==null?opts:opts.filter(o=>(o.variant||'')===group);
+ if(sel.length<2)return null;
+ const packs=[];
+ for(const o of sel){const q=optQty(o);if(!q)return null;
+  if(!packs.some(p=>p.qty===q))packs.push({qty:q,price:+o.price,opt:o})}
+ packs.sort((a,b)=>a.qty-b.qty);
+ if(packs.length<2)return null;
+ for(let i=1;i<packs.length;i++)if(packs[i].qty<=packs[i-1].qty)return null;
+ /* Tope: solo si TODAS las opciones del grupo traen smmMax
+    verificado manda SMMTurk (el menor, por si un grupo fusionado
+    mezclara servicios); si falta en alguna, manda el paquete más
+    grande. Si el tope quedara bajo el mínimo, no hay rango válido
+    y la ficha no ofrece cantidad personalizada. */
+ const caps=sel.map(o=>+o.smmMax>0?+o.smmMax:null);
+ const max=caps.every(c=>c)?Math.min(...caps):packs[packs.length-1].qty;
+ if(max<packs[0].qty)return null;
+ return{group:group||'',min:packs[0].qty,max,packs}}
+export function customQtyCalc(ctx,qty){
+ const packs=ctx?.packs;
+ const n=Math.floor(+qty);
+ if(!packs?.length||!Number.isFinite(n)||n<packs[0].qty||n>ctx.max)return null;
+ /* Regla final: manda SIEMPRE la tasa del paquete más chico. */
+ const base=packs[0];
+ return{price:Math.max(Math.ceil(base.price/base.qty*n),base.price),base}}
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const soldoutStock=s=>/soldout|sin existencia|agotado/i.test(String(s||''))||String(s).trim()==='0';
 const isSoldout=p=>soldoutStock(p.stock)||/agotado/i.test(String(p.badge||''));
@@ -85,13 +147,25 @@ export async function products(cat){
   const serviceOf=p=>p.title.replace(/^\S+\s+/,'')
    .replace(/\s+(refill\s*10\s*d[ií]as|barato|task)$/i,'').trim();
   const cleanDesc=p=>serviceOf(p)+' para tu cuenta · '+refillOf(p);
+  /* Mapeo SMMTurk del servicio, en la descripción interna de la
+     fila («SMMTURK: service N · rate …»): es el mapeo que la
+     tienda ya trae. El TOPE de la cantidad personalizada (v41)
+     viaja en la misma descripción como «smm_max N» (la cantidad
+     máxima que SMMTurk permite en ese servicio, verificada
+     contra su API) y pasa a cada opción como smmMax; sin token,
+     la opción queda sin tope verificado y manda el paquete más
+     grande (ver customQtyCtx en data.js). */
+  const smmOf=p=>{const d=String(p.description||'');
+   return{id:+((d.match(/SMMTURK:\s*service\s+(\d+)/i)||[])[1])||null,
+    max:+((d.match(/smm_max\s+(\d+)/i)||[])[1])||null}};
   const enrich=(p,variant='')=>{
    const refill=p.refill||refillOf(p);
+   const smm=smmOf(p);
    return (p.options||[]).filter(o=>o.price>0).map(o=>{
     const base=o.name.replace(/\s+refill\s*10\s*d[ií]as$/i,'')
      .replace(/\s+(barato|task)$/i,'');
     return {...o,name:variant?variant+' · '+base:base,
-     variant:variant||serviceOf(p),refill,
+     variant:variant||serviceOf(p),refill,smmId:smm.id,smmMax:smm.max,
      description:base+' · '+refill};
    });
   };
@@ -112,7 +186,12 @@ export async function products(cat){
    if(!card){card={...p,title:g.title,options:[],
     description:'Elige cantidad y tipo · refill según la variante elegida',refill:''};out.push(card)}
    const variant=g.variant(p.title);
-   for(const o of enrich(p,variant)){
+   /* Se enriquece desde la fila CRUDA de la base (db), no desde
+      la tarjeta ya mapeada: la mapeada trae la descripción
+      LIMPIA para el cliente y enrich perdería el mapeo SMMTurk
+      (smmId/smmMax del tope v41) que vive en la interna. */
+   const raw=db.find(x=>x.id===p.id)||p;
+   for(const o of enrich(raw,variant)){
     if(!card.options.some(x=>x.name===o.name&&x.price===o.price))card.options.push(o);
    }
    card.badge=card.options.some(o=>/^Refill/.test(o.refill))?'Refill disponible':'';
