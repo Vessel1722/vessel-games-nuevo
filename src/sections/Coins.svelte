@@ -145,10 +145,10 @@ function buyPack(it,i){
 .ff-pack.tag{background-image:url('/pildoras/marco-legendario-tag.webp')}
 .ff-main{position:absolute;inset:0;background:none;border:0;padding:0;cursor:pointer;color:#fff;font:inherit}
 .ff-main:disabled{opacity:.55;cursor:not-allowed}
-.ff-txt{position:absolute;left:17.5%;top:54.5%;transform:translateY(-50%);font-weight:800;font-size:4.9cqw;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.85);letter-spacing:.01em}
+.ff-txt{position:absolute;left:17.5%;top:54.5%;transform:translateY(-50%);font-weight:800;font-size:3.95cqw;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.85);letter-spacing:0}
 .ff-txt .ff-sep{opacity:.75}
 .ff-txt b{color:#ffcd3c}
-.ff-cta{position:absolute;left:73.8%;width:20.5%;top:55.5%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:3.8cqw;color:#231600;letter-spacing:.02em;white-space:nowrap}
+.ff-cta{position:absolute;left:73.8%;width:20.5%;top:55.5%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:3.15cqw;color:#231600;letter-spacing:0;white-space:nowrap}
 .ff-tag{position:absolute;left:59.8%;top:31.2%;transform:translate(-50%,-50%);font-weight:900;font-size:3.3cqw;color:#231600;letter-spacing:.05em;white-space:nowrap}
 .ff-buy{position:absolute;top:1%;right:.5%;width:9cqw;height:9cqw;min-width:26px;min-height:26px;border-radius:50%;border:1.5px solid #ffdf7e;background:linear-gradient(180deg,#ffe066,#e9a91f);color:#231600;font-size:4.2cqw;line-height:1;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5);z-index:2}
 .ff-buy:disabled{opacity:.55;cursor:not-allowed}
