@@ -70,6 +70,12 @@ function buyPack(it,i){
  const o=it.options[i];if(!o||it.soldout)return;
  onbuy?.({id:it.id+'-'+o.name,title:it.title+' — '+o.name,price:o.price,image:it.serviceImage,tag:'COINS',categoryLabel:'Coins',desc:it.sub});
 }
+/* Selector móvil (Idea D, elegida por Miguel 2026-12-21): en el
+   teléfono los paquetes se eligen en una rejilla y se compra desde
+   la barra inferior; sel guarda el índice elegido por moneda y por
+   defecto arranca en el recomendado. */
+let sel=$state({});
+function selIdx(it){const v=sel[it.id];return (v!=null&&it.options[v])?v:(it.rec>=0?it.rec:0)}
 </script>
 <div class="coins-g">
  <!-- v36: COINS abre con el MISMO Banner de las demás secciones (antes
@@ -111,12 +117,11 @@ function buyPack(it,i){
           leyendo de la base y editando en el panel. El marco con placa
           va solo en el paquete recomendado. -->
      <div class="ff-pack" class:tag={i===active.rec}>
-      <button class="ff-main" disabled={active.soldout} onclick={()=>recargar(active,i)} title="Agregar al carrito" aria-label="Agregar al carrito: {o.name}">
+      <button class="ff-main" disabled={active.soldout} onclick={()=>buyPack(active,i)} title="Comprar" aria-label="Comprar: {o.name}">
        <span class="ff-txt">{o.name} <span class="ff-sep">•</span> {#key cur}<b>{money(o.price).replace(/ (MXN|USD)$/,'')}</b>{/key}</span>
-       <span class="ff-cta">{addedKey===active.id+':'+i?'✓ AGREGADO':active.cta}</span>
+       <span class="ff-cta">{active.cta}</span>
        {#if i===active.rec}<span class="ff-tag">LEGENDARIO</span>{/if}
       </button>
-      {#if onbuy}<button class="ff-buy" disabled={active.soldout} onclick={()=>buyPack(active,i)} aria-label="Comprar {o.name}" title="Comprar">⚡</button>{/if}
      </div>
      {:else}
      <div class="g-pack" class:rec={i===active.rec}>
@@ -130,6 +135,24 @@ function buyPack(it,i){
      </div>
      {/if}
     {/each}
+   </div>
+   <!-- Selector móvil Idea D: solo se ve en el teléfono (CSS en
+        app.css); en PC se quedan las píldoras de siempre. -->
+   <div class="g-sel">
+    <div class="g-denoms">
+     {#each active.options as o,i}
+      <button class="g-den" class:on={i===selIdx(active)} disabled={active.soldout} onclick={()=>sel[active.id]=i} aria-pressed={i===selIdx(active)}>
+       {#if i===active.rec}<span class="g-den-rec">POPULAR</span>{/if}
+       <b>{active.icon} {o.name}</b>
+       {#key cur}<span class="g-den-pr">{money(o.price)}</span>{/key}
+      </button>
+     {/each}
+    </div>
+    <div class="g-buybar">
+     <div class="g-sum"><small>Paquete elegido</small><b>{active.options[selIdx(active)]?.name}</b> {#key cur}<span class="g-sum-pr">· {money(active.options[selIdx(active)]?.price||0)}</span>{/key}</div>
+     <button class="g-go" disabled={active.soldout} onclick={()=>recargar(active,selIdx(active))}>{addedKey===active.id+':'+selIdx(active)?'✓ AGREGADO':active.cta}</button>
+     {#if onbuy}<button class="g-selfast" disabled={active.soldout} onclick={()=>buyPack(active,selIdx(active))} aria-label="Comprar ahora" title="Comprar ahora">⚡</button>{/if}
+    </div>
    </div>
    <p class="g-note">Precio final en MXN · Sin cargos escondidos · Tu pedido se confirma en el chat de tu cuenta</p>
   </div>
@@ -149,7 +172,5 @@ function buyPack(it,i){
 .ff-txt .ff-sep{opacity:.75}
 .ff-txt b{color:#ffcd3c}
 .ff-cta{position:absolute;left:73.2%;width:20.3%;top:55.5%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:2.78cqw;color:#231600;letter-spacing:0;white-space:nowrap}
-.ff-tag{position:absolute;left:59.8%;top:31.2%;transform:translate(-50%,-50%);font-weight:900;font-size:3.05cqw;color:#231600;letter-spacing:.05em;white-space:nowrap}
-.ff-buy{position:absolute;top:1%;right:.5%;width:9cqw;height:9cqw;min-width:26px;min-height:26px;border-radius:50%;border:1.5px solid #ffdf7e;background:linear-gradient(180deg,#ffe066,#e9a91f);color:#231600;font-size:4.2cqw;line-height:1;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5);z-index:2}
-.ff-buy:disabled{opacity:.55;cursor:not-allowed}
+.ff-tag{position:absolute;left:59.4%;top:31.2%;transform:translate(-50%,-50%);font-weight:900;font-size:2.78cqw;color:#231600;letter-spacing:.05em;white-space:nowrap}
 </style>
