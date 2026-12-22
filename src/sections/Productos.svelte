@@ -1,5 +1,5 @@
 <script>
-import {products,minPrice} from '../data.js';import {serviceImage,serviceFallback} from '../service-images.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
+import {products,minPrice,searchPrep,queryPlan,matchSearch} from '../data.js';import {serviceImage,serviceFallback} from '../service-images.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
 import {hashParts} from '../urlstate.js';
 let {cat,title,sub,line,benefits,color,img,onopen,onbuy,sec='',icon='◆'}= $props();
 /* Búsqueda aplicada al llegar con link (#streaming?q=netflix): la
@@ -26,7 +26,7 @@ $effect(()=>{loaded=false;items=[];serv='';q=qParam;min='';max='';preset=0;sort=
   items=d.map((p,i)=>{const opts=(p.options||[]).filter(o=>o.price>0);
    const minOpt=opts.reduce((a,o)=>!a||o.price<a.price?o:a,null);
    const variants=[...new Set(opts.map(o=>o.name.split(/[·-]/)[0].trim()).filter(Boolean))].slice(0,3);
-   return{id:cat+'-'+p.id,title:p.title,service:base(p.title),image:serviceImage(cat,p.title),fallbackImage:serviceFallback(cat),watermark:true,
+   return{id:cat+'-'+p.id,title:p.title,service:base(p.title),_sp:searchPrep(p.title+' '+base(p.title)+' '+(p.description||'')),image:serviceImage(cat,p.title),fallbackImage:serviceFallback(cat),watermark:true,
     price:minPrice(p),list:minOpt?.old_price||null,from:opts.length>1,
     tag:catLabel,categoryLabel:catLabel,options:opts,desc:p.description,
     refill:p.refill||'',delivery:cat==='redes'?'Entrega a tu usuario o enlace':cat==='streaming'?'Perfil o cuenta · ver variantes':'Entrega digital · ver variantes',
@@ -36,7 +36,14 @@ $effect(()=>{loaded=false;items=[];serv='';q=qParam;min='';max='';preset=0;sort=
   loaded=true}).catch(e=>{console.error(e);err='No se pudo cargar la sección. Revisa tu conexión e intenta de nuevo.';loaded=true})});
 let servicios=$derived([...new Set(items.map(x=>x.service))]);
 let servCount=s=>items.filter(x=>x.service===s).length;
-let view=$derived(items.filter(x=>(!serv||x.service===serv)&&(!q||(x.title+' '+x.service+' '+(x.desc||'')).toLowerCase().includes(q.toLowerCase()))&&(!min||x.price>=+min)&&(!max||x.price<=+max)&&(!preset||x.price<=preset))
+/* Búsqueda v43: mismo sistema del buscador general (data.js) —
+   por palabras en cualquier orden, sin acentos ni puntuación —
+   sobre título, servicio y descripción ya cargados en local.
+   Antes era un includes() de la frase contigua tal cual, con
+   acentos: «disney» no encontraba «Disney+» si el orden o el
+   signo cambiaban. */
+let plan=$derived(q?queryPlan(q):null);
+let view=$derived(items.filter(x=>(!serv||x.service===serv)&&(!plan||!plan.groups.length||matchSearch(x._sp,plan))&&(!min||x.price>=+min)&&(!max||x.price<=+max)&&(!preset||x.price<=preset))
  .sort((a,b)=>sort==='menor'?a.price-b.price||a.order-b.order:sort==='mayor'?b.price-a.price||a.order-b.order:sort==='nombre'?a.title.localeCompare(b.title):a.order-b.order));
 function limpiar(){q='';min='';max='';preset=0;sort='rec';serv=''}
 /* Frente v13 (pedido de Miguel): Streaming y Software usaban una
