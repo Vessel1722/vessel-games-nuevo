@@ -142,6 +142,26 @@ let modalPrice=$derived(selOpt?.price??detail?.price??0);
    izquierda (old_price de la variante elegida o list del producto). */
 let modalList=$derived(detail?.options?.length?((selOpt?.old_price??0)>(selOpt?.price??0)?selOpt.old_price:null):((detail?.list??0)>(detail?.price??0)?detail.list:null));
 let varLabel=$derived(detail?.categoryLabel==='Redes'?'Elige la cantidad':'Elige tu opción');
+/* Variantes AGRUPADAS en la ficha: solo cuando las opciones traen
+   «variant» con 2+ valores distintos (Redes fusionadas: Estándar /
+   Refill 10 días / Económico…). Sin grupos, un solo bloque sin
+   encabezado, como siempre. Cada grupo va en su PROPIO contenedor
+   (.pm-vgroup): el encabezado sticky solo se empuja al terminar
+   su grupo si su bloque contenedor termina ahí — con todos los
+   encabezados como hijos directos de la lista se pegaban uno
+   ENCIMA de otro al hacer scroll (el defecto del panel K1 de
+   Redes, auditoría 2026-12-21; la lista completa vive ahora en
+   esta ficha y el arreglo se aplicó aquí). */
+let modalGroups=$derived.by(()=>{
+ const opts=detail?.options||[];
+ const vars=[...new Set(opts.map(o=>o.variant||''))];
+ if(vars.length<2)return[{name:'',opts}];
+ const out=[];for(const o of opts){const g=out.find(x=>x.name===(o.variant||''));
+  if(g)g.opts.push(o);else out.push({name:o.variant||'',opts:[o]})}
+ return out});
+/* Nombre de la variante dentro de su grupo: sin el prefijo
+   «Estándar · » (ya va en el encabezado del grupo). */
+const varName=(o,g)=>{let n=String(o.name||'');if(g&&n.startsWith(g+' · '))n=n.slice(g.length+3);return n};
 function open(x){detail=x;selOpt=(x.options||[]).find(o=>o.price===x.price)||x.options?.[0]||null}
 let toastT;function confirmAdd(item){addCart(item);detail=null;toast='✓ Agregado al carrito: '+item.title;clearTimeout(toastT);toastT=setTimeout(()=>toast='',3200)}
 /* Diseño B: el botón fijo de la izquierda (y la barra móvil) agrega la
@@ -283,11 +303,13 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
  {#if modalRefill}<span><b>Refill</b>{modalRefill}</span>{/if}
 </div>
 {#if detail.options?.length}<p class="pm-vlabel">{varLabel}</p>
-<div class="pm-vars">{#each detail.options as o}<div class="pm-var" class:on={selOpt===o} role="button" tabindex="0" aria-pressed={selOpt===o} onclick={()=>selOpt=o} onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selOpt=o}}}>
- <span class="pm-var-txt"><span class="pm-var-name">{o.name}</span>{#if o.refill}<span class="pm-var-sub">{o.refill}</span>{/if}</span>
+<div class="pm-vars">{#each modalGroups as g}<div class="pm-vgroup">
+{#if g.name}<div class="pm-vghead">{g.name}</div>{/if}
+{#each g.opts as o}<div class="pm-var" class:on={selOpt===o} role="button" tabindex="0" aria-pressed={selOpt===o} onclick={()=>selOpt=o} onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selOpt=o}}}>
+ <span class="pm-var-txt"><span class="pm-var-name">{varName(o,g.name)}</span>{#if o.refill}<span class="pm-var-sub">{o.refill}</span>{/if}</span>
  <span class="pm-var-price">{money(o.price)}</span>
  <span class="pm-plus" role="button" aria-label="Agregar {o.name} al carrito" onclick={e=>{e.stopPropagation();addOption(o)}}>{selOpt===o?'✓':'+'}</span>
-</div>{/each}</div>{/if}
+</div>{/each}</div>{/each}</div>{/if}
 {#if detail.cuenta}<p class="note">Compra mínima $200 MXN en juegos en cuenta nueva: agrégalo al carrito y completa los $200 con otros juegos de esta sección. Se entrega en cuenta nueva, solo para ti.</p>{/if}
 <div class="pm-trust"><span><b>✓</b> Compra protegida</span><span><b>✓</b> Precio final en MXN</span><span><b>✓</b> Soporte por chat</span></div>
 </div>

@@ -181,7 +181,7 @@ aside.side button.clear{background:none;border-color:var(--line);color:var(--min
 .conditions-grid b{display:block;margin-bottom:8px}
 .conditions-grid p{color:var(--mut);line-height:1.55;margin:0}
 .conditions-note{color:var(--mut);margin-top:16px}
-footer{border-top:1px solid #22f1d122;background:linear-gradient(180deg,#ffffff05,#ffffff01),#03050b;padding:36px 2.2vw 30px;color:var(--mut)}
+footer{border-top:1px solid #22f1d122;background:linear-gradient(180deg,#ffffff05,#ffffff01),#03050b;padding:36px 2.2vw 96px;color:var(--mut)}
 .footer-main{max-width:1560px;margin:auto;display:grid;grid-template-columns:1.3fr 1fr auto;gap:30px;align-items:start}
 .footer-brand p{line-height:1.55;max-width:520px}
 .footer-pay b{color:#fff;display:block;margin-bottom:12px}
@@ -393,6 +393,14 @@ img,video{max-width:100%}
 .copybtn:hover{border-color:var(--mint)}
 .edition{color:#d8b4fe;font-size:11.5px;font-weight:850;margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+/* Altura uniforme de la fila de píldoras en tarjetas de rejilla:
+   se reserva siempre el alto de DOS renglones de píldora. Si una
+   tarjeta necesita el segundo renglón («Xbox One / Series» +
+   «Código» en STAR WARS: Squadrons) y las demás no, su precio y
+   botones bajaban y la fila se desalineaba (auditoría 2026-12-21).
+   Con la reserva, precio y botones quedan a la misma altura en
+   toda la fila. La vista de lista no la necesita (fila ancha). */
+.card:not(.list) .card-tags{min-height:48px;align-content:flex-start}
 .card-tags span{background:#ffffff0d;border:1px solid #ffffff1c;color:#cfd6f2;border-radius:99px;padding:3px 8px;font-size:10px;font-weight:850}
 .card-copy{margin-top:8px;background:none;border:0;color:var(--mint);font-weight:850;font-size:12.5px;padding:2px;text-align:left}
 .card-copy:hover{text-decoration:underline;text-underline-offset:3px}
@@ -820,6 +828,13 @@ footer .logo .logo-mark{width:82px;height:66px}
 .pmodal .modal-meta{margin:2px 0}
 .pm-vlabel{font-size:12px;font-weight:800;letter-spacing:1.8px;color:var(--mut);text-transform:uppercase;margin:4px 0 0}
 .pm-vars{display:flex;flex-direction:column;gap:10px}
+/* Grupos de variantes en la ficha (Redes fusionadas): cada grupo
+   en su propio contenedor para que su encabezado sticky se
+   empuje al terminar el grupo y NUNCA se encime con el siguiente
+   al hacer scroll (fondo sólido del color del modal, z-index
+   sobre las filas). */
+.pm-vgroup{display:flex;flex-direction:column;gap:10px}
+.pm-vghead{position:sticky;top:0;z-index:2;background:#0c0f1d;padding:8px 2px 4px;font-size:11.5px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--mut)}
 .pm-var{display:flex;align-items:center;gap:14px;background:var(--panel2);border:1.5px solid var(--line);border-radius:13px;padding:14px 16px;cursor:pointer}
 .pm-var:hover{border-color:#3a4166}
 .pm-var:focus-visible{outline:2px solid var(--mint);outline-offset:2px}

@@ -38,38 +38,57 @@ async function loadLog(){
    tabla existe (SQL en panel-precios/crear-vg-precios-kinguin.sql);
    sin tabla, avisa y el botón cae a «Buscar en Kinguin» por nombre,
    igual que hacía repaso-auto.html. Nada de costos inventados. */
-let pkRows=$state([]),pkOff=$state(false),pkSinDatos=$state(false),pkConCosto=$state(0),pkFecha=$state(''),pkBusy=$state(false),pkCargado=$state(false),pkQ=$state(''),pkSoloBaratos=$state(false),pkSort=$state('ganancia');
+let pkRows=$state([]),pkOff=$state(false),pkSinDatos=$state(false),pkConCosto=$state(0),pkFecha=$state(''),pkBusy=$state(false),pkCargado=$state(false),pkQ=$state(''),pkSoloBaratos=$state(false),pkSort=$state('ganancia'),pkError=$state('');
+let pkSeq=0;
+/* Tope de espera por consulta: si el servidor o el cliente con
+   sesión no responden, la carga FALLA a la vista (error + botón de
+   reintentar) en vez de quedarse en «Cargando…» para siempre. */
+const pkTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('sin respuesta tras '+Math.round(ms/1000)+' s')),ms))]);
 async function loadPrecios(){
- pkBusy=true;pkOff=false;pkSinDatos=false;
+ const mySeq=++pkSeq;
+ pkBusy=true;pkOff=false;pkSinDatos=false;pkError='';
  try{
-  const c=await sb();
+  /* Los JUEGOS se leen por la REST pública (anon), igual que la
+     tienda: NO pasan por el cliente con sesión de supabase-js.
+     En producción (2026-12-21) la pestaña se quedó en «Cargando…»
+     con 0 juegos: la carga entera dependía de ese cliente y una
+     consulta suya puede quedarse esperando el candado de auth
+     (el deadlock documentado en auth.js) sin resolver ni fallar
+     nunca, y el estado quedaba en cargando para siempre. La lista
+     es pública (la tienda la lee con la misma llave anon), así
+     que sale por REST con paginación estable (orden + slug). */
   let games=[];
-  for(let from=0;;from+=1000){
-   const {data,error}=await c.from('vg_xbox_games').select('slug,title,image,price,precio_lista,platform,status').eq('status','active').order('orden').range(from,from+999);
-   if(error)throw error;
-   games=games.concat(data||[]);
-   if(!data||data.length<1000)break;
+  for(let from=0;from<10000;from+=1000){
+   const rows=await pkTimeout(supa('vg_xbox_games',`select=slug,title,image,price,precio_lista,platform,status&status=eq.active&order=orden.asc,slug.asc&limit=1000&offset=${from}`),20000);
+   games=games.concat(rows||[]);
+   if(!rows||rows.length<1000)break;
   }
+  if(mySeq!==pkSeq)return;
   const mapa=new Map();
   try{
    /* Paginado obligatorio: Supabase devuelve máximo 1,000 filas por
       consulta y la tabla trae ~4,683; sin esto solo casaban los
-      primeros 1,000 slugs (352 de 1,622 el 2026-12-20). */
+      primeros 1,000 slugs (352 de 1,622 el 2026-12-20). Los costos
+      SÍ van por el cliente con sesión (la tabla es solo-admin por
+      RLS), pero con tope de espera: si se cuelga, se avisa con
+      pkOff y la lista de juegos se muestra igual. */
+   const c=await sb();
    for(let from=0;;from+=1000){
-    const {data,error}=await c.from('vg_precios_kinguin').select('slug,costo_mxn,url_kinguin,kinguin_id,region,actualizado').order('slug').range(from,from+999);
+    const {data,error}=await pkTimeout(c.from('vg_precios_kinguin').select('slug,costo_mxn,url_kinguin,kinguin_id,region,actualizado').order('slug').range(from,from+999),25000);
     if(error)throw error;
     for(const r of data||[])mapa.set(r.slug,r);
     if(!data||data.length<1000)break;
    }
    if(!mapa.size)pkSinDatos=true;
   }catch{pkOff=true}
+  if(mySeq!==pkSeq)return;
   pkConCosto=0;pkFecha='';
   pkRows=games.map(g=>{const k=mapa.get(g.slug);const costo=k&&k.costo_mxn!=null?Number(k.costo_mxn):null;
    if(k){pkConCosto++;if(k.actualizado&&String(k.actualizado)>pkFecha)pkFecha=String(k.actualizado)}
    return {...g,costo,kgUrl:k?.url_kinguin||'',kgRegion:k?.region||'',ganancia:costo==null||Number.isNaN(costo)?null:Math.round((+g.price||0)-costo)}});
   pkCargado=true;
- }catch(e){err=e.message}
- pkBusy=false;
+ }catch(e){if(mySeq===pkSeq)pkError='No se pudo cargar la lista de juegos ('+(e.message||'error de red')+'). Revisa tu conexión y reintenta.'}
+ finally{if(mySeq===pkSeq)pkBusy=false}
 }
 const kgSearch=t=>'https://www.kinguin.net/listing?phrase='+encodeURIComponent(t||'')+'&platforms=10,20&hideUnavailable=1&active=1';
 let pkBaratos=$derived(pkRows.filter(r=>r.ganancia!=null&&r.ganancia>0&&+r.price<=300).length);
@@ -326,11 +345,12 @@ async function deleteRow(r){
  }catch(ex){err=ex.message}
  busy=false;
 }
+let anaLoaded=$state(false);
 async function loadAnalytics(){
- busy=true;err='';
+ busy=true;err='';anaLoaded=false;
  try{const c=await sb();const {data,error}=await c.from('vg_analytics_events').select('id,created_at,session_id,event_type,product_name,section,city,region,country').order('created_at',{ascending:false}).limit(5000);if(error)throw error;analytics=data||[]}
  catch(e){err=e.message}
- busy=false;
+ busy=false;anaLoaded=true;
 }
 const top=(key)=>{const m=new Map();for(const r of analytics){const v=r[key]||'Sin dato';m.set(v,(m.get(v)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1]).slice(0,12)};
 let visits=$derived(analytics.filter(r=>r.event_type==='page_view').length);
@@ -469,13 +489,14 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  </div>
 {:else if tab==='precios'}
  <h3>Precios Kinguin</h3><p class="tab-sub">Por juego: precio de Xbox, tu costo en Kinguin, en cuánto lo vendes y la ganancia. Xbox y tu precio salen de vg_xbox_games; el costo y el link directo, de la última corrida ESA cargada en vg_precios_kinguin.</p>
- {#if pkOff}<p class="desc pk-aviso">⚠ Todavía no hay costos Kinguin cargados: falta crear la tabla <b>vg_precios_kinguin</b> y subir la última corrida ESA (SQL y cargador listos en panel-precios/). Mientras tanto ves Xbox y tu precio reales, y el botón de cada juego lo busca en Kinguin por nombre.</p>
+ {#if pkError}<p class="desc pk-aviso">⚠ {pkError} <button class="viewbtn" onclick={loadPrecios}>Reintentar</button></p>
+ {:else if pkOff}<p class="desc pk-aviso">⚠ Todavía no hay costos Kinguin cargados: falta crear la tabla <b>vg_precios_kinguin</b> y subir la última corrida ESA (SQL y cargador listos en panel-precios/). Mientras tanto ves Xbox y tu precio reales, y el botón de cada juego lo busca en Kinguin por nombre.</p>
  {:else if pkSinDatos}<p class="desc pk-aviso">⚠ La tabla vg_precios_kinguin existe pero está vacía: falta cargar los datos de la última corrida ESA (cargador listo en panel-precios/).</p>
  {:else if pkCargado}<p class="desc">Costo Kinguin cargado en <b>{pkConCosto}</b> de {pkRows.length} juegos{#if pkFecha} · última corrida: {when(pkFecha)}{/if}. Sin costo cargado, la ganancia no se inventa: sale «—» y el botón busca el juego en Kinguin.</p>{/if}
  <div class="tools"><input bind:value={pkQ} placeholder="Buscar juego">
  <label class="sec-check pk-check"><input type="checkbox" bind:checked={pkSoloBaratos}> Solo baratos con ganancia (≤ $300) · {pkBaratos}</label>
  <select bind:value={pkSort}><option value="ganancia">Ganancia: mayor a menor</option><option value="precio">Tu precio: menor a mayor</option><option value="nombre">Nombre A–Z</option></select>
- <span class="count">{pkView.length} juegos</span></div>
+ <span class="count">{pkBusy&&!pkCargado?'Cargando…':pkView.length+' juegos'}</span></div>
  <div class="pk-head"><span></span><span>Juego</span><span class="pk-r">Xbox</span><span class="pk-r">Kinguin</span><span class="pk-r">Tu precio</span><span class="pk-r">Ganancia</span><span></span></div>
  {#each pkView.slice(0,300) as r (r.slug)}
   <div class="pk-row">
@@ -487,7 +508,7 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
    <span class="pk-num" data-l="Ganancia" class:pk-pos={r.ganancia>0} class:pk-neg={r.ganancia!=null&&r.ganancia<=0}>{r.ganancia!=null?(r.ganancia>0?'+':'')+money(r.ganancia):'—'}</span>
    {#if r.kgUrl}<a class="viewbtn pk-btn" href={r.kgUrl} target="_blank" rel="noopener">Ver en Kinguin</a>{:else}<a class="viewbtn pk-btn" href={kgSearch(r.title)} target="_blank" rel="noopener">Buscar en Kinguin</a>{/if}
   </div>
- {:else}<p class="desc">{pkBusy?'Cargando...':'Sin juegos con ese filtro.'}</p>{/each}
+ {:else}<p class="desc">{pkBusy?'Cargando...':pkError?'Sin datos: la carga falló (aviso de arriba).':'Sin juegos con ese filtro.'}</p>{/each}
  {#if pkView.length>300}<p class="desc">Mostrando 300 de {pkView.length}. Usa el buscador o el filtro de baratos para acotar.</p>{/if}
 {:else if tab==='mensajes'}
  <h3>Mensajes recientes</h3>
@@ -496,9 +517,9 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  <p class="desc">Para responder, abre el pedido en Bandeja. Los mensajes directos se inician desde el panel actual hasta conectar el selector de clientes aquí.</p>
 {:else if tab==='analitica'}
  <h3>Analítica y mapa de visitas</h3><div class="kpis">
- <article><small>Visitas</small><b>{visits}</b><span>page_view</span></article>
- <article><small>Sesiones</small><b>{sessions}</b><span>únicas</span></article>
- <article><small>Eventos</small><b>{analytics.length}</b><span>recientes</span></article></div>
+ <article><small>Visitas</small><b>{anaLoaded?visits:'Cargando…'}</b><span>page_view</span></article>
+ <article><small>Sesiones</small><b>{anaLoaded?sessions:'Cargando…'}</b><span>únicas</span></article>
+ <article><small>Eventos</small><b>{anaLoaded?analytics.length:'Cargando…'}</b><span>recientes</span></article></div>
  <AnalyticsMap rows={analytics}/>
  <div class="analytics-grid">
   <section><h4>Países</h4>{#each top('country') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('country')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
