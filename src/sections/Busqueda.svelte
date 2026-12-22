@@ -1,5 +1,5 @@
 <script>
-import {supaCount,products,supa} from '../data.js';
+import {supaCount,products,supa,minPrice} from '../data.js';
 import {ACTAS_GRUPOS} from '../actas-data.js';
 import Card from '../Card.svelte';
 import {serviceImage,serviceFallback} from '../service-images.js';
@@ -32,11 +32,14 @@ const mapCta=x=>({id:'cta-'+x.slug,title:x.title,image:x.image,price:x.venta_mxn
  delivery:'Se entrega en cuenta nueva',desc:x.platform,cuenta:true,sec:'cuentas',copyLink:true,tags:[x.platform,'Cuenta nueva']});
 const base=t=>{const x=t.replace(/^(Perfil|Cuenta)\s+/i,'').split(/[ ·—-]/)[0];return x==='IG'?'Instagram':x};
 function mapProd(p,cat,label,i){const opts=(p.options||[]).filter(o=>o.price>0);
+ /* Mismo criterio que la sección (Productos.svelte): el precio de
+    la tarjeta es el MÍNIMO real (minPrice compartido de data.js),
+    porque la tarjeta dice «DESDE»; el tachado es el old_price de
+    esa variante mínima. */
  const minOpt=opts.reduce((a,o)=>!a||o.price<a.price?o:a,null);
- const mainOpt=cat==='redes'?minOpt:opts[0];
  const variants=[...new Set(opts.map(o=>o.name.split(/[·-]/)[0].trim()).filter(Boolean))].slice(0,3);
  return{id:cat+'-'+p.id,title:p.title,service:base(p.title),image:serviceImage(cat,p.title),fallbackImage:serviceFallback(cat),watermark:true,
-  price:mainOpt?.price||0,list:mainOpt?.old_price||null,from:opts.length>1,
+  price:minPrice(p),list:minOpt?.old_price||null,from:opts.length>1,
   tag:label,categoryLabel:label,options:opts,desc:p.description,
   refill:p.refill||'',delivery:cat==='redes'?'Entrega a tu usuario o enlace':cat==='streaming'?'Perfil o cuenta · ver variantes':'Entrega digital · ver variantes',
   region:cat==='redes'?'Global':'México / global según variante',

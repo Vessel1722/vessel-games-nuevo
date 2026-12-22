@@ -126,7 +126,12 @@ supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,genero
 /* Fila Streaming agrupada como la sección: 16 productos. */
 products('streaming').then(d=>{const rank=p=>/viki/i.test(p.title)?0:/youtube/i.test(p.title)?1:/spotify/i.test(p.title)?2:3;
  streaming=[...d].sort((a,b)=>rank(a)-rank(b)).slice(0,12).map(p=>{const opts=(p.options||[]).filter(o=>o.price>0);
- return{id:'streaming-'+p.id,title:p.title,image:serviceImage('streaming',p.title),price:opts[0]?.price||0,from:opts.length>1,tag:'Streaming',categoryLabel:'Streaming',options:opts,desc:p.description,badge:p.soldout?'Agotado':(p.badge||'Disponible'),fit:'contain',fallbackImage:'/servicios/streaming.webp',watermark:true,soldout:p.soldout,cta:'Ver opciones',delivery:'Perfil o cuenta · ver variantes',tags:[opts[0]?.name].filter(Boolean)}});snapMark()}).catch(()=>{});
+ /* «Desde» = mínimo real (minPrice compartido), como en la
+    sección: aquí salía la primera opción y Spotify daba $80 en
+    Inicio contra $90 en Streaming (auditoría 2026-12-21). La
+    etiqueta muestra el nombre de esa variante mínima. */
+ const mp=minPrice(p),mOpt=opts.find(o=>+o.price===mp);
+ return{id:'streaming-'+p.id,title:p.title,image:serviceImage('streaming',p.title),price:mp,from:opts.length>1,tag:'Streaming',categoryLabel:'Streaming',options:opts,desc:p.description,badge:p.soldout?'Agotado':(p.badge||'Disponible'),fit:'contain',fallbackImage:'/servicios/streaming.webp',watermark:true,soldout:p.soldout,cta:'Ver opciones',delivery:'Perfil o cuenta · ver variantes',tags:[mOpt?.name].filter(Boolean)}});snapMark()}).catch(()=>{});
 fetch('/api/gamepass-precios').then(r=>r.ok?r.json():null).then(d=>{
  const nom={trial:'Game Pass Ultimate · Trial (cuentas nuevas)',personal:'Game Pass Ultimate · Personal (no acumulable)'};
  gp=(d?.productos||[]).filter(p=>p.estado==='activo'&&nom[p.tipo])

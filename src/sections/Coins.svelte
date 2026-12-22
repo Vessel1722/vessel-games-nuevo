@@ -1,5 +1,5 @@
 <script>
-import {products,money,addCart} from '../data.js';
+import {products,money,addCart,minPrice} from '../data.js';
 import {SUPA,ANON} from '../config.js';
 let {onopen,onbuy}= $props();let items=$state([]),addedKey=$state(''),cur=$state(0),err=$state(''),activeId=$state('');
 import {onMount} from 'svelte';
@@ -48,7 +48,7 @@ products('gaming').then(async d=>{
    art:t?.imagen||'',seasonLabel:t?.etiqueta||'',hasSeason:!!t?.imagen,
    image:t?.imagen||'/servicios/coins-'+season.replace('_','-')+'.webp',
    options:opts,desc:p.description,tag:'COINS',soldout:p.soldout,badge:p.badge||'Disponible',
-   minPrice:Math.min(...opts.map(o=>o.price))};
+   minPrice:minPrice(p)};
  }).filter(Boolean);
  for(const it of items){/* Recomendado como la tienda actual por moneda. */
   const rec=it.options.findIndex(o=>o.name.replace(/\s/g,'').includes(it.hot));it.rec=rec>=0?rec:Math.min(1,it.options.length-1)}

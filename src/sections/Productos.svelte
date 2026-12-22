@@ -1,5 +1,5 @@
 <script>
-import {products} from '../data.js';import {serviceImage,serviceFallback} from '../service-images.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
+import {products,minPrice} from '../data.js';import {serviceImage,serviceFallback} from '../service-images.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
 import {hashParts} from '../urlstate.js';
 let {cat,title,sub,line,benefits,color,img,onopen,onbuy,sec='',icon='◆'}= $props();
 /* Búsqueda aplicada al llegar con link (#streaming?q=netflix): la
@@ -16,16 +16,18 @@ $effect(()=>{loaded=false;items=[];serv='';q=qParam;min='';max='';preset=0;sort=
  products(cat).then(d=>{
   /* Agrupado como la actual: UNA tarjeta por producto (Streaming 16,
      Software 16). Las variantes viven en la ficha (options).
-     Precio de tarjeta = primera opción (Netflix $90, CCleaner $245),
-     no el mínimo entre variantes. */
+     Precio de tarjeta = MÍNIMO real entre variantes (minPrice de
+     data.js, la función compartida): la tarjeta dice «DESDE» y
+     debe ser el menor, no la primera opción. Antes salía la
+     primera (Spotify $90 con variante de $60, CCleaner $245 con
+     una de $185 — auditoría de producción 2026-12-21). El tachado
+     es el old_price de ESA variante mínima, para que el par
+     precio/tachado sea de la misma opción. */
   items=d.map((p,i)=>{const opts=(p.options||[]).filter(o=>o.price>0);
    const minOpt=opts.reduce((a,o)=>!a||o.price<a.price?o:a,null);
-   /* Streaming/Software: precio de la variante principal (primera),
-      como la actual (CCleaner $245). Redes: DESDE el paquete menor. */
-   const mainOpt=cat==='redes'?minOpt:opts[0];
    const variants=[...new Set(opts.map(o=>o.name.split(/[·-]/)[0].trim()).filter(Boolean))].slice(0,3);
    return{id:cat+'-'+p.id,title:p.title,service:base(p.title),image:serviceImage(cat,p.title),fallbackImage:serviceFallback(cat),watermark:true,
-    price:mainOpt?.price||0,list:mainOpt?.old_price||null,from:opts.length>1,
+    price:minPrice(p),list:minOpt?.old_price||null,from:opts.length>1,
     tag:catLabel,categoryLabel:catLabel,options:opts,desc:p.description,
     refill:p.refill||'',delivery:cat==='redes'?'Entrega a tu usuario o enlace':cat==='streaming'?'Perfil o cuenta · ver variantes':'Entrega digital · ver variantes',
     region:cat==='redes'?'Global':'México / global según variante',
