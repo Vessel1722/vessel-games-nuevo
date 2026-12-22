@@ -1,5 +1,5 @@
 <script>
-import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs,cartGone,favsGone,cartState,favsState,mergeSynced,warmSearchIndex,searchIndexReady,searchIndex,runSearch,queryPlan,matchSearch,searchPrep} from './data.js';
+import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs,cartGone,favsGone,cartState,favsState,mergeSynced,warmSearchIndex,searchIndexReady,searchIndex,runSearch,queryPlan,matchSearch,searchPrep,customQtyCtx,customQtyCalc} from './data.js';
 import {hashParts,legacySection} from './urlstate.js';
 import {dyn,isChunkError,reloadOnce} from './chunkreload.js';
 import {track} from './analytics.js';
@@ -125,9 +125,9 @@ async function openCheckout(buy=null){try{await ensureAuth()}catch(e){showError(
    solo se puede hacer completando los $200 en el carrito. */
 function buyNow(item){if(!item||item.soldout||item.options?.length)return;if(item.cuenta)return;openCheckout([item])}
 function buySelected(){
- if(!detail||detail.soldout)return;
+ if(!detail||detail.soldout||customBad)return;
  if(detail.cuenta)return;
- if(detail.options?.length){if(!selOpt)return;const it={...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+selOpt.name,price:selOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill};detail=null;openCheckout([it])}
+ if(detail.options?.length){if(!effOpt)return;const it={...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+effOpt.name,price:effOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill};detail=null;openCheckout([it])}
  else{const it=detail;detail=null;openCheckout([it])}
 }
 async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>appError='',6000);await load('cuenta');return}try{Admin=(await dyn(import('./Admin.svelte'))).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
@@ -148,13 +148,31 @@ let overlayOpen=$derived(showAdmin||showAccount||showAuth||showCheckout||showCar
 $effect(()=>{document.documentElement.classList.toggle('modal-open',overlayOpen);document.body.classList.toggle('modal-open',overlayOpen);return()=>{document.documentElement.classList.remove('modal-open');document.body.classList.remove('modal-open')}});
 let cuentaTotal=$derived(items.filter(x=>x.cuenta).reduce((a,x)=>a+x.price,0));
 let total=$derived(items.reduce((a,x)=>a+x.price,0));
-let modalTitle=$derived(detail?(selOpt?detail.title+' — '+selOpt.name:detail.title):'');
-let modalDesc=$derived(detail?String(selOpt?.description||detail.desc||'').replace(/\s*·\s*/g,' · '):'');
-let modalRefill=$derived(selOpt?.refill||detail?.refill||'');
-let modalPrice=$derived(selOpt?.price??detail?.price??0);
+/* Cantidad personalizada de REDES (v41, pedido de Miguel
+   2026-12-21): en la ficha el cliente escribe la cantidad que
+   quiera dentro del rango [mínimo, tope] del grupo de la variante
+   elegida (mínimo = paquete más chico; tope = el máximo que
+   SMMTurk permite en ese servicio, leído de los datos del
+   producto). La regla vive SOLO en data.js (customQtyCtx /
+   customQtyCalc) y el checkout la recomputa igual, aceptando el
+   precio solo si coincide. Con una cantidad válida, la opción
+   efectiva (effOpt) pasa a ser la personalizada y viaja como una
+   variante más («Personalizada · 1,500»); al elegir una variante
+   de la lista, el campo se limpia. Fuera de rango, los botones
+   de compra no proceden (customBad). */
+let customQty=$state('');
+let customCtx=$derived(detail?.categoryLabel==='Redes'&&detail.options?.length?customQtyCtx(detail.options,modalGroups.length>1?(selOpt?.variant||''):null):null);
+let customCalc=$derived(customCtx&&customQty!==''?customQtyCalc(customCtx,+customQty):null);
+let customOpt=$derived(customCalc?{name:(customCtx.group?customCtx.group+' · ':'')+'Personalizada · '+(+customQty).toLocaleString('es-MX'),price:customCalc.price,variant:customCtx.group,refill:selOpt?.refill||'',description:selOpt?.description||''}:null);
+let customBad=$derived(!!customCtx&&customQty!==''&&!customCalc);
+let effOpt=$derived(customOpt||selOpt);
+let modalTitle=$derived(detail?(effOpt?detail.title+' — '+effOpt.name:detail.title):'');
+let modalDesc=$derived(detail?String(effOpt?.description||detail.desc||'').replace(/\s*·\s*/g,' · '):'');
+let modalRefill=$derived(effOpt?.refill||detail?.refill||'');
+let modalPrice=$derived(effOpt?.price??detail?.price??0);
 /* Diseño B: precio de lista tachado junto al precio final de la
    izquierda (old_price de la variante elegida o list del producto). */
-let modalList=$derived(detail?.options?.length?((selOpt?.old_price??0)>(selOpt?.price??0)?selOpt.old_price:null):((detail?.list??0)>(detail?.price??0)?detail.list:null));
+let modalList=$derived(detail?.options?.length?((effOpt?.old_price??0)>(effOpt?.price??0)?effOpt.old_price:null):((detail?.list??0)>(detail?.price??0)?detail.list:null));
 let varLabel=$derived(detail?.categoryLabel==='Redes'?'Elige la cantidad':'Elige tu opción');
 /* Variantes AGRUPADAS en la ficha: solo cuando las opciones traen
    «variant» con 2+ valores distintos (Redes fusionadas: Estándar /
@@ -176,19 +194,19 @@ let modalGroups=$derived.by(()=>{
 /* Nombre de la variante dentro de su grupo: sin el prefijo
    «Estándar · » (ya va en el encabezado del grupo). */
 const varName=(o,g)=>{let n=String(o.name||'');if(g&&n.startsWith(g+' · '))n=n.slice(g.length+3);return n};
-function open(x){detail=x;selOpt=(x.options||[]).find(o=>o.price===x.price)||x.options?.[0]||null}
+function open(x){detail=x;customQty='';selOpt=(x.options||[]).find(o=>o.price===x.price)||x.options?.[0]||null}
 let toastT;function confirmAdd(item){addCart(item);detail=null;toast='✓ Agregado al carrito: '+item.title;clearTimeout(toastT);toastT=setTimeout(()=>toast='',3200)}
 /* Diseño B: el botón fijo de la izquierda (y la barra móvil) agrega la
    variante ELEGIDA; el + de cada tarjeta de variante agrega ESA
    variante directo, con el mismo armado de item que ya usaba el modal. */
 function addSelected(){
- if(!detail||detail.soldout)return;
- if(detail.options?.length){if(!selOpt)return;confirmAdd({...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+selOpt.name,price:selOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill})}
+ if(!detail||detail.soldout||customBad)return;
+ if(detail.options?.length){if(!effOpt)return;confirmAdd({...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+effOpt.name,price:effOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill})}
  else confirmAdd(detail);
 }
 function addOption(o){
  if(!detail||detail.soldout)return;
- selOpt=o;
+ selOpt=o;customQty='';
  confirmAdd({...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+o.name,price:o.price,title:detail.title+' — '+o.name,desc:String(o.description||detail.desc||'').replace(/\s*·\s*/g,' · '),refill:o.refill||detail.refill||''});
 }
 let q=$state(''),res=$state(null),t,bseq=0;
@@ -255,7 +273,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
  </div>
  <div class="head-actions">
   <nav class="social-circles" aria-label="Redes sociales">
-   <a href="https://www.facebook.com/profile.php?id=61597737472247" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 8h2.5V4.5H14A4.5 4.5 0 0 0 9.5 9v2H7v3.5h2.5V21H13v-6.5h2.6l.4-3.5h-3V9c0-.6.4-1 1-1Z"/></svg></a>
+   <a href="https://www.facebook.com/vesselgamesmx" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 8h2.5V4.5H14A4.5 4.5 0 0 0 9.5 9v2H7v3.5h2.5V21H13v-6.5h2.6l.4-3.5h-3V9c0-.6.4-1 1-1Z"/></svg></a>
    <a href="https://www.instagram.com/vesselgamesmx" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.2" cy="6.8" r="1.3" fill="currentColor"/></svg></a>
    <a href="https://www.tiktok.com/@vesselgamesmx" target="_blank" rel="noopener" aria-label="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 3c.4 2.3 1.9 3.8 4.5 4v3c-1.7 0-3.2-.5-4.5-1.4v6.6a6.1 6.1 0 1 1-6.1-6.1c.3 0 .7 0 1 .1v3.2a2.9 2.9 0 1 0 2 2.8V3h3.1Z"/></svg></a>
   </nav>
@@ -299,7 +317,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
    <button onclick={()=>load('cuentas')}>Xbox Cuentas</button>
    <a href="#condiciones-servicio" onclick={openConditions}>Condiciones del servicio</a>
    <a href="#condiciones-servicio" onclick={openConditions}>Términos y privacidad</a>
-   <a href="https://www.facebook.com/profile.php?id=61597737472247" target="_blank" rel="noopener">Facebook</a>
+   <a href="https://www.facebook.com/vesselgamesmx" target="_blank" rel="noopener">Facebook</a>
    <a href="https://www.instagram.com/vesselgamesmx" target="_blank" rel="noopener">Instagram</a>
    <a href="https://www.tiktok.com/@vesselgamesmx" target="_blank" rel="noopener">TikTok</a>
    <button onclick={()=>window.scrollTo({top:0,behavior:'smooth'})}>↑ Volver arriba</button>
@@ -324,8 +342,8 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 <aside class="pm-left">
 {#if detail.image}<div class="pm-img" class:service={detail.watermark} class:game={!detail.watermark}><img src={img(detail.image,640)} alt={modalTitle}></div>{:else}<div class="pm-img noimg">VESSEL<br>GAMES</div>{/if}
 <div class="pm-pricebox"><span class="pm-pk">Precio final</span><span class="pm-price">{money(modalPrice)}</span>{#if modalList}<s class="pm-list">{money(modalList)}</s>{/if}</div>
-<button class="add buy pm-add" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>
-{#if !detail.cuenta}<button class="add buynow pm-buy" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={buySelected}>⚡ Comprar</button>{/if}
+<button class="add buy pm-add" disabled={detail.soldout||(detail.options?.length&&!effOpt)||customBad} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>
+{#if !detail.cuenta}<button class="add buynow pm-buy" disabled={detail.soldout||(detail.options?.length&&!effOpt)||customBad} onclick={buySelected}>⚡ Comprar</button>{/if}
 {#if detail.soldout}<p class="note">Sin existencia por el momento.</p>{/if}
 <p class="pm-pay"><b>Pago seguro</b> · BBVA · Spin by OXXO · Binance Pay<br>Precio final en MXN, sin cargos escondidos.</p>
 </aside>
@@ -339,15 +357,25 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#if detail.options?.length}<p class="pm-vlabel">{varLabel}</p>
 <div class="pm-vars">{#each modalGroups as g}<div class="pm-vgroup">
 {#if g.name}<div class="pm-vghead">{g.name}</div>{/if}
-{#each g.opts as o}<div class="pm-var" class:on={selOpt===o} role="button" tabindex="0" aria-pressed={selOpt===o} onclick={()=>selOpt=o} onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selOpt=o}}}>
+{#each g.opts as o}<div class="pm-var" class:on={!customOpt&&selOpt===o} role="button" tabindex="0" aria-pressed={!customOpt&&selOpt===o} onclick={()=>{selOpt=o;customQty=''}} onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selOpt=o;customQty=''}}}>
  <span class="pm-var-txt"><span class="pm-var-name">{varName(o,g.name)}</span>{#if o.refill}<span class="pm-var-sub">{o.refill}</span>{/if}</span>
  <span class="pm-var-price">{money(o.price)}</span>
  <span class="pm-plus" role="button" aria-label="Agregar {o.name} al carrito" onclick={e=>{e.stopPropagation();addOption(o)}}>{selOpt===o?'✓':'+'}</span>
-</div>{/each}</div>{/each}</div>{/if}
+</div>{/each}</div>{/each}</div>
+{#if customCtx}<div class="pm-custom" class:on={!!customOpt} class:bad={customBad}>
+ <label class="pm-custom-label" for="pm-cq">Cantidad personalizada</label>
+ <div class="pm-custom-row">
+  <input id="pm-cq" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej. {customCtx.min.toLocaleString('es-MX')}" value={customQty} oninput={e=>customQty=e.currentTarget.value.replace(/[^\d]/g,'')}>
+  <div class="pm-custom-total">{#if customCalc}<b>{money(customCalc.price)}</b><span>total</span>{:else}<span class="pm-custom-hint">{customBad?'Fuera de rango':'Tu total en vivo'}</span>{/if}</div>
+ </div>
+ <p class="pm-custom-range">Entre {customCtx.min.toLocaleString('es-MX')} y {customCtx.max>=2147483647?'sin límite práctico':customCtx.max.toLocaleString('es-MX')}{customCtx.group?' · '+customCtx.group:''} · El precio se calcula con la tarifa por unidad del paquete más chico.</p>
+ {#if customBad}<p class="pm-custom-err">Escribe una cantidad entre {customCtx.min.toLocaleString('es-MX')} y {customCtx.max.toLocaleString('es-MX')} para poder comprar.</p>{/if}
+</div>{/if}
+{/if}
 {#if detail.cuenta}<p class="note">Compra mínima $200 MXN en juegos en cuenta nueva: agrégalo al carrito y completa los $200 con otros juegos de esta sección. Se entrega en cuenta nueva, solo para ti.</p>{/if}
 <div class="pm-trust"><span><b>✓</b> Compra protegida</span><span><b>✓</b> Precio final en MXN</span><span><b>✓</b> Soporte por chat</span></div>
 </div>
-<div class="pm-bar"><div class="pm-bar-price"><span>Precio final</span><b>{money(modalPrice)}</b></div><button class="add buy" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>{#if !detail.cuenta}<button class="add buynow" disabled={detail.soldout||(detail.options?.length&&!selOpt)} onclick={buySelected}>⚡ Comprar</button>{/if}</div>
+<div class="pm-bar"><div class="pm-bar-price"><span>Precio final</span><b>{money(modalPrice)}</b></div><button class="add buy" disabled={detail.soldout||(detail.options?.length&&!effOpt)||customBad} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>{#if !detail.cuenta}<button class="add buynow" disabled={detail.soldout||(detail.options?.length&&!effOpt)||customBad} onclick={buySelected}>⚡ Comprar</button>{/if}</div>
 </div></div>{/if}
 {#if toast}<button class="toast" onclick={()=>{toast='';showCart=true}}>{toast} · Ver carrito</button>{/if}
 {#if showCart}<div class="overlay" style="place-items:stretch"><aside class="drawer"><button class="x" onclick={()=>showCart=false}>×</button><h2>Tu carrito</h2>
