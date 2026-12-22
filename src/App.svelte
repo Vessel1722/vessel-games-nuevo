@@ -242,7 +242,15 @@ function buscar(){clearTimeout(t);if(q.trim().length<2){res=null;return}
       completa sí lo trae. */
    actP]);
   if(my!==bseq)return;
-  res={cod:cod.status==='fulfilled'?cod.value:[],cta:cta.status==='fulfilled'?cta.value:[],prod:prod.status==='fulfilled'?prod.value:[],actas:act.status==='fulfilled'?act.value:[]};
+  /* v43: esta rama es el RESPALDO mientras el índice local baja.
+     El ilike exige la frase exacta, así que puede volver vacío
+     aunque el juego exista («gta v» justo tras una recarga forzada
+     decía «Sin resultados» y luego saltaban los resultados — lo
+     que reportó Miguel). Mientras el índice no esté listo el
+     resultado va marcado pending: el desplegable muestra
+     «Buscando en el catálogo…» y NUNCA «Sin resultados»; al bajar
+     el índice, la búsqueda se repite sola y pinta lo real. */
+  res={cod:cod.status==='fulfilled'?cod.value:[],cta:cta.status==='fulfilled'?cta.value:[],prod:prod.status==='fulfilled'?prod.value:[],actas:act.status==='fulfilled'?act.value:[],pending:true};
   searchIndex().then(()=>{if(my===bseq&&res&&q.trim()===s)buscar()}).catch(()=>{});
  },300)}
 /* «Ver todos» del buscador (pedido de Miguel, 2026-12-21): el
@@ -268,7 +276,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
    {#if res.cta.length}<h4>XBOX CUENTAS — CUENTA NUEVA</h4>{#each res.cta as x}<button onclick={()=>{res=null;open({id:'cta-'+x.slug,title:x.title,price:x.venta_mxn,from:true,image:x.image,tag:'Xbox Cuentas',categoryLabel:'Xbox Cuentas',delivery:'Se entrega en cuenta nueva',region:x.platform,desc:x.platform,cuenta:true})}}><span>{x.title}</span><b>DESDE {money(x.venta_mxn)}</b></button>{/each}{/if}
    {#if res.prod.length}<h4>PRODUCTOS</h4>{#each res.prod as x}<button onclick={()=>{res=null;load(x.category==='gaming'?'coins':x.category)}}><span>{x.title}</span><b>Ver</b></button>{/each}{/if}
    {#if res.actas?.length}<h4>ACTAS GOB</h4>{#each res.actas as x}<button onclick={()=>{res=null;location.hash='actas?q='+encodeURIComponent(x)}}><span>{x}</span><b>Ver</b></button>{/each}{/if}
-   {#if res.cod.length||res.cta.length||res.prod.length||res.actas?.length}<button class="ver-todos" onclick={verTodos}><span>Ver todos los resultados para “{q}”</span><b>→</b></button>{:else}<p class="no-results">Sin resultados para “{q}”</p>{/if}
+   {#if res.cod.length||res.cta.length||res.prod.length||res.actas?.length}<button class="ver-todos" onclick={verTodos}><span>Ver todos los resultados para “{q}”</span><b>→</b></button>{:else if res.pending}<p class="no-results">Buscando en el catálogo…</p>{:else}<p class="no-results">Sin resultados para “{q}”</p>{/if}
   </div>{/if}
  </div>
  <div class="head-actions">
