@@ -220,3 +220,126 @@ export function reconcileLocalWith(rc,rf){
 }
 export async function supaCount(t,q){const r=await fetch(`${SUPA}/rest/v1/${t}?${q}`,{headers:{apikey:ANON,Authorization:'Bearer '+ANON,Prefer:'count=exact'}});const total=+((r.headers.get('content-range')||'').split('/')[1]||0);return{rows:await r.json(),total}}
 export async function countOnly(t,q){try{const r=await fetch(`${SUPA}/rest/v1/${t}?select=slug&limit=1&${q}`,{headers:{apikey:ANON,Authorization:'Bearer '+ANON,Prefer:'count=exact'}});return +((r.headers.get('content-range')||'').split('/')[1]||0)}catch{return 0}}
+/* ===== Buscador general v38: índice local del catálogo completo =====
+   Antes el buscador preguntaba al servidor con ilike '%texto%', que
+   exige la frase EXACTA y contigua tal como está guardada: con sus
+   acentos («piñata»), su puntuación («assassin's creed», «8-bit»,
+   «ace combat 7:») y en el mismo orden. Teclear el nombre como lo
+   escribe un cliente no encontraba el 41-43% de los juegos, y «gta v»
+   no encontraba GTA V (auditoría v38 con datos reales). Ahora el
+   índice baja UNA vez por sesión los catálogos activos completos,
+   paginando de 1,000 en 1,000 (9,510 cuentas = 10 páginas), y la
+   coincidencia es local: sin acentos ni puntuación, por palabras en
+   cualquier orden, con numerales romanos/arábigos equivalentes
+   (V = 5) y alias de franquicia (gta, cod, rdr, fifa). La descarga es
+   perezosa: arranca cuando el cliente enfoca o usa el buscador, y
+   mientras tanto el desplegable responde con las consultas de antes. */
+const ROMAN={i:'1',ii:'2',iii:'3',iv:'4',v:'5',vi:'6',vii:'7',viii:'8',ix:'9',x:'10'};
+const STOPW=new Set(['de','la','el','los','las','un','una','unos','unas','y','e','o','u','en','del','al','of','the','an','a','for','para','con','sin','por']);
+/* Abreviaturas de jugador (pedido de Miguel, v38): la forma corta
+   suma su expansión como ALTERNATIVA de esa palabra; el resto de
+   palabras de la búsqueda sigue filtrando igual, así que «gta v
+   premium» no devuelve todo GTA, solo lo que además diga premium.
+   Las expansiones van ya normalizadas (minúsculas, sin acentos,
+   numerales en dígitos, la «s» posesiva pegada: «assassins»).
+   Para agregar un alias nuevo: una línea aquí, forma corta →
+   palabras del título canónico. «ac» quedó FUERA a propósito:
+   casaría con Ace Combat, ACA NEOGEO y decenas de títulos con
+   palabras que empiezan «ac…» (ruido). «gow» va a Gears of War
+   porque God of War no existe en Xbox; si un día entra al
+   catálogo, hay que revisar ese alias. */
+const ALIAS={gta:['grand','theft','auto'],gtav:['grand','theft','auto','5'],gta5:['grand','theft','auto','5'],
+ gtavi:['grand','theft','auto','6'],gta6:['grand','theft','auto','6'],gtaonline:['grand','theft','auto','online'],
+ cod:['call','duty'],bo6:['black','ops','6'],bo7:['black','ops','7'],mw2:['modern','warfare','2'],mw3:['modern','warfare','3'],
+ coldwar:['cold','war'],rdr:['red','dead','redemption'],rdr2:['red','dead','redemption','2'],
+ fifa:['fc'],fc24:['fc','24'],fc25:['fc','25'],fc26:['fc','26'],fc27:['fc','27'],
+ fifa24:['fc','24'],fifa25:['fc','25'],fifa26:['fc','26'],fifa27:['fc','27'],
+ gow:['gears','war'],mk1:['mortal','kombat','1'],mk11:['mortal','kombat','11'],sf6:['street','fighter','6'],
+ dbz:['dragon','ball','z'],nfs:['need','for','speed'],bf:['battlefield'],
+ re2:['resident','evil','2'],re3:['resident','evil','3'],re4:['resident','evil','4'],
+ re7:['resident','evil','7'],re8:['resident','evil','village'],
+ d4:['diablo','4'],d2:['destiny','2'],fo4:['fallout','4'],fo76:['fallout','76'],ow2:['overwatch','2']};
+export function searchPrep(s){const raw=norm(s);const toks=[];
+ for(const t of (raw?raw.split(' '):[])){
+  /* El apóstrofo posesivo («Assassin's», «Let's») parte la palabra
+     en dos tokens («assassin» + «s»), pero el cliente la teclea
+     pegada («assassins», «lets»): se re-pega la «s» suelta al token
+     anterior para que ambas formas sean la misma. */
+  if(t==='s'&&toks.length)toks[toks.length-1]+='s';
+  else toks.push(Object.hasOwn(ROMAN,t)?ROMAN[t]:t);
+ }
+ return{_n:toks.join(' '),_t:toks}}
+/* La consulta se convierte en un plan: grupos de alternativas por
+   palabra (cada palabra debe casar; los alias agregan su expansión
+   como alternativa) y el conjunto de palabras de ALIAS, que casan
+   EXACTAS — si «battlefield» casara por prefijo, «bf» devolvería
+   también los «Battlefields» de otros juegos. Las palabras vacías
+   («de», «la», «of»…) solo cuentan si no queda otra. */
+export function queryPlan(q){
+ let toks=searchPrep(q)._t;
+ const content=toks.filter(t=>!STOPW.has(t));
+ if(content.length)toks=content;
+ const exact=new Set();
+ const groups=toks.map(t=>{const g=[[t]];if(Object.hasOwn(ALIAS,t)){g.push(ALIAS[t]);for(const x of ALIAS[t])exact.add(x)}return g});
+ return{groups,exact};
+}
+function tokenHit(qt,prep,exact){
+ /* Los números y las palabras de alias casan EXACTOS, nunca por
+    prefijo: si «1» casara como prefijo de «11», «mk1» devolvería
+    Mortal Kombat 11. */
+ if(exact||/^\d+$/.test(qt))return prep._t.includes(qt);
+ for(const t of prep._t)if(t.startsWith(qt))return true;
+ if(qt.length<4)return false;
+ /* Subcadena solo si la palabra TERMINA ahí («craft» en
+    «minecraft» sí; «battlefield» en «battlefields» no). */
+ let i=prep._n.indexOf(qt);
+ while(i>=0){const after=prep._n[i+qt.length];if(!after||after<'a'||after>'z')return true;i=prep._n.indexOf(qt,i+1)}
+ return false;
+}
+export function matchSearch(prep,plan){
+ if(!plan.groups.length)return false;
+ return plan.groups.every(alts=>alts.some(alt=>alt.every(qt=>tokenHit(qt,prep,plan.exact.has(qt)))));
+}
+let idxPromise=null,idxDone=false;
+const IDX_PAGE=1000;
+async function fetchAllIdx(t,select,extra){
+ const out=[];let off=0;
+ for(;;){
+  const batch=await Promise.all([0,1,2,3].map(i=>supa(t,`${select}&${extra}&order=slug.asc&limit=${IDX_PAGE}&offset=${off+i*IDX_PAGE}`)));
+  let full=true;
+  for(const rows of batch){out.push(...rows);if(rows.length<IDX_PAGE)full=false}
+  if(!full)return out;
+  off+=4*IDX_PAGE;
+ }
+}
+export function warmSearchIndex(){
+ if(idxPromise)return idxPromise;
+ idxPromise=(async()=>{
+  const [cod,cta,prod]=await Promise.all([
+   fetchAllIdx('vg_xbox_games','select=slug,title,edicion,platform,price,precio_lista,image,generos','status=eq.active'),
+   fetchAllIdx('vg_xbox_tr','select=slug,title,image,venta_mxn,mx,platform','status=eq.active'),
+   supa('products','select=id,title,category,image,options&active=eq.true&limit=1000').catch(()=>[])]);
+  const prep=r=>({...r,...searchPrep(r.title)});
+  const idx={cod:cod.map(prep),cta:cta.map(prep),prod:prod.map(prep)};
+  idxDone=true;
+  return idx;
+ })();
+ idxPromise.catch(()=>{idxPromise=null});
+ return idxPromise;
+}
+export const searchIndexReady=()=>idxDone;
+export function searchIndex(){return warmSearchIndex()}
+/* Coincidencias del índice ya ordenadas como las mostraban las
+   consultas al servidor: por precio y luego por slug. Único cambio:
+   el título EXACTO a la consulta (ya normalizado) va primero — con
+   9,510 cuentas, un nombre genérico corto («to a T») quedaba fuera
+   de las 200 tarjetas de la vista por puro precio. */
+export function runSearch(idx,q){
+ const plan=queryPlan(q),qn=searchPrep(q)._n;
+ if(!plan.groups.length)return{cod:[],cta:[],prod:[]};
+ const hit=r=>matchSearch(r,plan);
+ const byPrice=k=>(a,b)=>((a._n===qn?0:1)-(b._n===qn?0:1))||(a[k]-b[k])||(a.slug<b.slug?-1:1);
+ return{cod:idx.cod.filter(hit).sort(byPrice('price')),
+  cta:idx.cta.filter(hit).sort(byPrice('venta_mxn')),
+  prod:idx.prod.filter(hit).sort((a,b)=>(a._n===qn?0:1)-(b._n===qn?0:1))};
+}
