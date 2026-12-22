@@ -1,5 +1,5 @@
 <script>
-import {products,supa,money,addCart,minPrice} from '../data.js';
+import {products,supa,money,addCart,minPrice,searchPrep,queryPlan,matchSearch} from '../data.js';
 import {serviceImage,serviceFallback} from '../service-images.js';
 import {hashParts} from '../urlstate.js';
 import Banner from '../Banner.svelte';
@@ -167,7 +167,7 @@ const typeOf=t=>{const s=String(t||'').toLowerCase();
 $effect(()=>{loaded=false;items=[];err='';selMap={};
  products('redes').then(d=>{
   items=d.map((p,i)=>{const opts=(p.options||[]).filter(o=>o.price>0);
-   return{id:'redes-'+p.id,title:p.title,platform:platformOf(p.title),type:typeOf(p.title),
+   return{id:'redes-'+p.id,title:p.title,_sp:searchPrep(p.title+' '+platformOf(p.title)+' '+(p.description||'')),platform:platformOf(p.title),type:typeOf(p.title),
     photo:photoOf(platformOf(p.title)),
     image:serviceImage('redes',p.title),fallbackImage:serviceFallback('redes'),watermark:true,
     price:minPrice(p),from:opts.length>1,tag:'Redes',categoryLabel:'Redes',options:opts,
@@ -198,7 +198,12 @@ const PLAT_ORDER=['Instagram','TikTok','Facebook','YouTube','Spotify','X','Twitc
 const TYPE_ORDER=['Seguidores','Likes','Vistas','Comentarios','Guardados y más'];
 let platList=$derived([...PLAT_ORDER.filter(p=>cardCounts.m[p]),...Object.keys(cardCounts.m).filter(p=>!PLAT_ORDER.includes(p))]);
 let typeList=$derived([...TYPE_ORDER.filter(t=>cardCounts.tm[t]),...Object.keys(cardCounts.tm).filter(t=>!TYPE_ORDER.includes(t))]);
-let view=$derived(items.filter(x=>(!plat||x.platform===plat)&&(!tipo||x.type===tipo)&&(!q||(x.title+' '+x.platform+' '+(x.desc||'')).toLowerCase().includes(q.toLowerCase()))));
+/* Búsqueda v43: mismo sistema del buscador general (data.js) —
+   por palabras en cualquier orden, sin acentos ni puntuación —
+   sobre título, plataforma y descripción ya cargados en local.
+   Antes era un includes() de la frase contigua tal cual. */
+let plan=$derived(q?queryPlan(q):null);
+let view=$derived(items.filter(x=>(!plat||x.platform===plat)&&(!tipo||x.type===tipo)&&(!plan||!plan.groups.length||matchSearch(x._sp,plan))));
 /* Portadas del banner (v30): una por plataforma — Instagram, TikTok
    y Facebook (o YouTube) — tomadas de servicios reales de cada una.
    Antes salían las 3 primeras tarjetas tal cual y las 3 eran de
