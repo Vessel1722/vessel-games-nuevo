@@ -160,6 +160,23 @@ function commentsMsg(){
  const x=commentItems.find(i=>!itemCommentsOk(i));if(!x)return'';
  const n=needOf(x),got=linesOf(x).length;
  return n?`Faltan comentarios en «${x.title}»: escribiste ${got} de ${n}. Escribe uno por línea.`:`Escribe al menos 1 comentario en «${x.title}», uno por línea.`}
+/* v44 (ventana de Redes, diseño C «Por pasos»): el dato de
+   entrega que el cliente ya escribió en el paso 2 de la ventana
+   viaja CON el ítem — el enlace/usuario en item.delivery y los
+   textos de comentarios personalizados en item.region, los dos
+   campos de texto que el slim() del carrito conserva tal cual —
+   y aquí se PRECARGA para que el checkout lo traiga ya puesto y
+   no lo vuelva a pedir, en carrito y en compra directa igual.
+   Si el ítem no lo trae (vino de una tarjeta), el flujo es el de
+   siempre: se pide aquí. La etiqueta por defecto de Redes
+   («Entrega a tu usuario o enlace») NO es un dato del cliente:
+   es la descripción del servicio y no precarga nada; «Global»
+   es la región por defecto de esos ítems, tampoco es un texto. */
+const REDES_DELIVERY_LABEL='Entrega a tu usuario o enlace';
+const carriedLink=x=>{const d=String(x?.delivery||'');return String(x?.id||'').startsWith('redes-')&&d.trim()&&d.trim()!==REDES_DELIVERY_LABEL?d:''};
+const carriedTexts=x=>{const r=String(x?.region||'');return String(x?.id||'').startsWith('redes-')&&r.trim()&&r!=='Global'?r:''};
+for(const x of items){if(isCommentsItem(x)){const t=carriedTexts(x);if(t)comments[x.id]=t}}
+{const withLink=items.find(x=>carriedLink(x));if(withLink)delivery=carriedLink(withLink)}
 function toStep2(){
  if(!name.trim()){err='Escribe tu nombre.';return}
  if(!commentsOk){err=commentsMsg();return}
