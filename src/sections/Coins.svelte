@@ -82,7 +82,8 @@ function selIdx(it){const v=sel[it.id];return (v!=null&&it.options[v])?v:(it.rec
 const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.5,bl:69.3,bw:18.7,ar:'1500/434'},
 'warzone':{img:'marco-warzone',tx:29,bl:69.6,bw:20.3,ar:'1500/399'},
 'fortnite':{img:'marco-fortnite',tx:25,bl:68.3,bw:21.8,ar:'1500/425'},
-'halo':{img:'marco-halo',tx:18.5,bl:69.9,bw:16.6,ar:'1500/389'}};
+'halo':{img:'marco-halo',tx:18.5,bl:69.9,bw:16.6,ar:'1500/389'},
+'robux':{img:'marco-robux',tx:18,bl:68.4,bw:20.2,ar:'1500/411'}};
 </script>
 <div class="coins-g">
  <!-- v36: COINS abre con el MISMO Banner de las demás secciones (antes
@@ -176,7 +177,7 @@ const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.
 .ff-main:disabled{opacity:.55;cursor:not-allowed}
 .ff-txt{position:absolute;left:var(--tx,17.5%);top:53.5%;transform:translateY(-50%);font-weight:800;font-size:2.95cqw;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.85);letter-spacing:0}
 .ff-txt .ff-sep{opacity:.75}
-.ff-txt b{color:#ffcd3c}
+.ff-txt b{color:#ffcd3c;font-size:1.15em}
 .ff-cta{position:absolute;left:var(--bl,69.3%);width:var(--bw,18.7%);top:54.6%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:0;white-space:nowrap}
 .ff-tag{position:absolute;left:49.3%;top:24.3%;transform:translate(-50%,-50%);font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:.05em;white-space:nowrap}
 </style>
