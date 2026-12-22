@@ -845,6 +845,27 @@ footer .logo .logo-mark{width:82px;height:66px}
 .pm-var-price{margin-left:auto;color:var(--mint);font-size:17px;font-weight:800;white-space:nowrap}
 .pm-plus{width:42px;height:42px;flex:none;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#8b5cf6);color:#fff;font-size:22px;font-weight:800;display:grid;place-items:center;box-shadow:0 6px 16px rgba(124,58,237,.4);cursor:pointer}
 .pm-var.on .pm-plus{background:var(--mint);color:#06302a;font-size:19px;box-shadow:none}
+/* Cantidad personalizada de REDES en la ficha (v41): el cliente
+   escribe su cantidad y ve el total en vivo; el bloque se marca
+   activo con el mismo criterio visual de la variante elegida y,
+   dentro del modal de Redes, con el dorado de su paleta (v40). */
+.pm-custom{margin-top:12px;background:var(--panel2);border:1.5px solid var(--line);border-radius:13px;padding:14px 16px}
+.pm-custom.on{border-color:var(--mint);background:#0b2f2b}
+.modal-redes .pm-custom.on{border-color:rgba(201,147,63,.65);background:rgba(201,147,63,.07)}
+.pm-custom.bad{border-color:rgba(255,114,133,.6)}
+.pm-custom-label{display:block;font-size:12px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;color:var(--mut);margin-bottom:10px}
+.modal-redes .pm-custom-label{color:#d9a84e}
+.pm-custom-row{display:flex;gap:12px;align-items:center}
+.pm-custom-row input{flex:1;min-width:0;background:#0d0b12;border:1.5px solid var(--line);border-radius:10px;color:#fff;padding:11px 13px;font-size:17px;font-weight:700}
+.pm-custom-row input:focus{outline:2px solid var(--mint);outline-offset:1px}
+.modal-redes .pm-custom-row input:focus{outline-color:#c9933f}
+.pm-custom-total{display:flex;flex-direction:column;align-items:flex-end;min-width:96px}
+.pm-custom-total b{font-size:21px;color:var(--mint);white-space:nowrap}
+.modal-redes .pm-custom-total b{color:#eec27a}
+.pm-custom-total span{font-size:11px;color:var(--mut)}
+.pm-custom-hint{font-size:12.5px;color:var(--mut);font-weight:700;text-align:right}
+.pm-custom-range{font-size:12px;color:var(--mut);margin:9px 0 0;line-height:1.45}
+.pm-custom-err{font-size:12.5px;color:#ff8f8f;font-weight:700;margin:7px 0 0}
 .pm-trust{margin-top:auto;border-top:1px solid var(--line);padding-top:13px;color:var(--mut);font-size:13px;display:flex;gap:18px;flex-wrap:wrap}
 .pm-trust b{color:var(--mint);font-weight:800}
 .pm-bar{display:none}
@@ -1280,13 +1301,32 @@ aside.side .side-done{display:none}
  .k-hero-grid .k-slide.bare .k-slide-price s{font-size:16px}
 }
 
-/* v36 · Halo de luz tras Vesselito en el banner de STREAMING: la pose es
-   la más oscura de todas y el fondo de su banner tira a rojo oscuro, así
-   que ni con el RGB levantado (v27/v36) la silueta se despegaba del
-   fondo. Un resplandor radial morado claro SOLO detrás de la pose
-   (data-sec="streaming": las demás secciones no cambian) la separa del
-   fondo sin tocar la imagen. La pose y las portadas van por encima
-   (z-index:1); el halo es decorativo (pointer-events:none). */
-.banner[data-sec="streaming"] .banner-art::after{content:"";position:absolute;right:-30px;top:50%;transform:translateY(-50%);width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(206,164,255,.50) 0,rgba(168,85,247,.22) 45%,transparent 70%);filter:blur(8px);pointer-events:none}
+/* v36 · Halo de luz tras Vesselito en el banner de STREAMING.
+   v41 · CORREGIDO: ese halo claro era la causa de que la pose se siguiera
+   viendo fundida en móvil. Medido a 390px (captura local): el fondo justo
+   detrás del cuerpo de la figura quedaba en luminancia 76–127 (el disco
+   morado claro de 220px), mientras la capa oscura de la pose anda en
+   40–70: el cuerpo se fundía con el resplandor. En Cuentas, que sí se ve
+   bien, el fondo tras la figura es 6–7 (casi negro). La pose NO estaba
+   tapada (z-index correcto, opacidad 1, asset -luz correcto): era el
+   resplandor claro detrás de una figura de capa morada oscura.
+   Ahora el ::after es un ESCENARIO OSCURO (disco casi negro que apaga el
+   resplandor rojo genérico justo detrás de la pose) y la pose lleva un
+   realce ligero + sombras oscuras fuertes que la despegan. Solo
+   data-sec="streaming": las demás secciones no cambian. */
+.banner[data-sec="streaming"] .banner-art::after{content:"";position:absolute;right:-46px;top:50%;transform:translateY(-50%);width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(3,2,9,.94) 0,rgba(3,2,9,.78) 46%,rgba(3,2,9,.34) 62%,transparent 74%);pointer-events:none}
 .banner[data-sec="streaming"] .banner-pose,.banner[data-sec="streaming"] .banner-covers{z-index:1}
-@media(max-width:760px){.banner[data-sec="streaming"] .banner-art::after{right:-16px;width:220px;height:220px}}
+.banner[data-sec="streaming"] .banner-pose{filter:brightness(1.13) contrast(1.07) saturate(1.1) drop-shadow(0 16px 20px rgba(0,0,0,.85)) drop-shadow(0 0 12px rgba(0,0,0,.65))}
+@media(max-width:760px){.banner[data-sec="streaming"] .banner-art::after{right:-30px;width:250px;height:250px}.banner[data-sec="streaming"] .banner-pose{width:108px;height:144px}}
+
+/* ===== Checkout móvil v23: datos de pago legibles ===== */
+@media(max-width:760px){
+ .checkout{padding:20px 16px}
+ .checkout h2{font-size:25px;padding-right:46px}
+ .checkout .steps{margin-right:50px}
+ .pay-data{padding:13px 14px}
+ .pay-data div{flex-wrap:wrap;gap:4px 10px;padding:11px 0}
+ .pay-data small{width:100%;font-size:11px;letter-spacing:.07em;text-transform:uppercase}
+ .pay-data b{flex:1;min-width:0;font-size:16px;letter-spacing:.03em;word-break:break-all}
+ .pay-data button{flex:none}
+}
