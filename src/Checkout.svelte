@@ -95,8 +95,10 @@ async function submit(){
    Actas tampoco (su categoryLabel es el grupo: CURP, IMSS, SAT…).
    Ahora la detección es por ítem (id/tag/categoría/título, el mismo
    criterio salga por compra directa o por el carrito) y cada tipo
-   trae su etiqueta. NO se pide en Xbox código, Xbox Cuentas, Halo ni
-   FC: esos se entregan en código o en cuenta. */
+   trae su etiqueta. NO se pide en Xbox código, Xbox Cuentas, Halo,
+   FC ni Warzone (código al cliente), ni en Pavos (cuenta nueva con
+   correo y contraseña), ni en Robux (vía Game Pass del juego, con
+   indicaciones tras el pago): esos se entregan en código o en cuenta. */
 function dataReq(x){
  const id=String(x?.id||''),tag=String(x?.tag||''),cat=String(x?.categoryLabel||''),t=String(x?.title||'');
  if(x?.cuenta||id.startsWith('cta-'))return null;
@@ -110,9 +112,9 @@ function dataReq(x){
   if(/halo/i.test(t))return null;
   if(/fc points/i.test(t))return null;
   if(/free fire/i.test(t))return{label:'Tu ID de Free Fire',hint:'Escribe tu ID de jugador de Free Fire (solo números). La recarga va a ese ID.'};
-  if(/warzone|codpoints|call of duty/i.test(t))return{label:'Tu ID de Warzone',hint:'Escribe tu ID de Activision/Warzone. Los CODPoints van a esa cuenta.'};
-  if(/pavos|fortnite/i.test(t))return{label:'Tu cuenta de Epic',hint:'Escribe tu nombre de cuenta de Epic. Los Pavos llegan como regalo a esa cuenta.'};
-  if(/robux|roblox/i.test(t))return{label:'Tu usuario de Roblox',hint:'Escribe tu usuario exacto de Roblox. Los Robux se cargan a ese usuario.'};
+  if(/warzone|codpoints|call of duty/i.test(t))return null; /* Warzone: se entrega en CÓDIGO al cliente (corrección de Miguel 2026-12-21), no es recarga por ID. */
+  if(/pavos|fortnite/i.test(t))return null; /* Pavos: se entregan en CUENTA NUEVA — al cliente se le manda correo y contraseña de la cuenta con los Pavos cargados (corrección de Miguel 2026-12-21), no es regalo a su Epic. */
+  if(/robux|roblox/i.test(t))return null; /* Robux: se entregan vía Game Pass del juego; tras el pago se le mandan al cliente las indicaciones para crear el pase (corrección de Miguel 2026-12-21). No se pide usuario. */
   if(/mobile legends/i.test(t))return{label:'Tu ID de Mobile Legends',hint:'Escribe tu ID y tu servidor (ej. 12345678 (1234)). La recarga va a ese ID.'};
   if(isCoin)return{label:'Tu ID de jugador',hint:'Escribe el ID o usuario donde va tu recarga.'};
  }
