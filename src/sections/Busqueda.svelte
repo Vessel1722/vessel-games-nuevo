@@ -1,5 +1,5 @@
 <script>
-import {supaCount,products,supa,minPrice} from '../data.js';
+import {supaCount,products,supa,minPrice,searchIndex,runSearch,queryPlan,matchSearch,searchPrep} from '../data.js';
 import {ACTAS_GRUPOS} from '../actas-data.js';
 import Card from '../Card.svelte';
 import {serviceImage,serviceFallback} from '../service-images.js';
@@ -46,14 +46,15 @@ function mapProd(p,cat,label,i){const opts=(p.options||[]).filter(o=>o.price>0);
   tags:cat==='redes'?[]:variants,badge:p.soldout?'Agotado':(p.badge||'Disponible'),
   fit:'contain',soldout:p.soldout,order:i,cta:'Ver opciones'}}
 const PCATS=[['gaming','COINS','coins'],['streaming','Streaming','streaming'],['software','Software','software'],['redes','Redes','redes']];
-const normQ=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 /* Actas Gob (127 trámites) no vive en products: mismo mapeo y mismos
    ids (acta-<índice global>) que la sección, con el precio editable
-   de vg_actas_precios mandando sobre el base, igual que allá. */
-function actasGroup(needle,overrides){
+   de vg_actas_precios mandando sobre el base, igual que allá. Desde
+   v38 la coincidencia es por palabras sin acentos (matchSearch, la
+   misma del resto del buscador), no la frase contigua. */
+function actasGroup(plan,overrides){
  let i=-1;const items=[];
  for(const g of ACTAS_GRUPOS)for(const x of g.items){i++;
-  if(!normQ(x.n).includes(needle))continue;
+  if(!matchSearch(searchPrep(x.n),plan))continue;
   const precio=overrides[x.n.toUpperCase()]??x.p;
   items.push({id:'acta-'+i,title:x.n,price:precio||0,tag:'Actas Gob',categoryLabel:g.label,
    delivery:'Entrega digital · 3 a 8 horas hábiles',region:'México',
@@ -66,26 +67,39 @@ async function run(){
  groups=[];
  if(s.length<2){loading=false;return}
  loading=true;
- const enc=encodeURIComponent(s),needle=s.toLowerCase();
+ const enc=encodeURIComponent(s),planQ=queryPlan(s);
  /* Juegos primero (es el uso que pidió Miguel): se pintan en
-    cuanto llegan, sin esperar a los catálogos de servicios. */
- const [cod,cta]=await Promise.allSettled([
-  supaCount('vg_xbox_games',`select=slug,title,edicion,platform,price,precio_lista,image,generos&status=eq.active&title=ilike.*${enc}*&order=price.asc,slug.asc&limit=${LIM}`),
-  supaCount('vg_xbox_tr',`select=slug,title,image,venta_mxn,mx,platform&status=eq.active&title=ilike.*${enc}*&order=venta_mxn.asc,slug.asc&limit=${LIM}`)]);
- if(my!==seq)return;
+    cuanto llegan, sin esperar a los catálogos de servicios. Desde
+    v38 salen del índice local del catálogo completo (data.js):
+    coincidencia por palabras sin acentos ni puntuación, con el
+    total real de coincidencias y las primeras LIM tarjetas por
+    precio, como antes. Si el índice no pudo bajar, se cae a las
+    consultas ilike de antes para no dejar la vista sin juegos. */
  const out=[];
- if(cod.status==='fulfilled'&&cod.value.rows.length)out.push({key:'cod',label:'Xbox One / Series — Código',secLabel:'Xbox One / Series',sec:'xbox',grid:'g6',total:cod.value.total,items:cod.value.rows.map(mapCod)});
- if(cta.status==='fulfilled'&&cta.value.rows.length)out.push({key:'cta',label:'Xbox Cuentas — Cuenta nueva',secLabel:'Xbox Cuentas',sec:'cuentas',grid:'g6',total:cta.value.total,items:cta.value.rows.map(mapCta)});
+ const idx=await searchIndex().catch(()=>null);
+ if(my!==seq)return;
+ if(idx){
+  const r=runSearch(idx,s);
+  if(r.cod.length)out.push({key:'cod',label:'Xbox One / Series — Código',secLabel:'Xbox One / Series',sec:'xbox',grid:'g6',total:r.cod.length,items:r.cod.slice(0,LIM).map(mapCod)});
+  if(r.cta.length)out.push({key:'cta',label:'Xbox Cuentas — Cuenta nueva',secLabel:'Xbox Cuentas',sec:'cuentas',grid:'g6',total:r.cta.length,items:r.cta.slice(0,LIM).map(mapCta)});
+ }else{
+  const [cod,cta]=await Promise.allSettled([
+   supaCount('vg_xbox_games',`select=slug,title,edicion,platform,price,precio_lista,image,generos&status=eq.active&title=ilike.*${enc}*&order=price.asc,slug.asc&limit=${LIM}`),
+   supaCount('vg_xbox_tr',`select=slug,title,image,venta_mxn,mx,platform&status=eq.active&title=ilike.*${enc}*&order=venta_mxn.asc,slug.asc&limit=${LIM}`)]);
+  if(my!==seq)return;
+  if(cod.status==='fulfilled'&&cod.value.rows.length)out.push({key:'cod',label:'Xbox One / Series — Código',secLabel:'Xbox One / Series',sec:'xbox',grid:'g6',total:cod.value.total,items:cod.value.rows.map(mapCod)});
+  if(cta.status==='fulfilled'&&cta.value.rows.length)out.push({key:'cta',label:'Xbox Cuentas — Cuenta nueva',secLabel:'Xbox Cuentas',sec:'cuentas',grid:'g6',total:cta.value.total,items:cta.value.rows.map(mapCta)});
+ }
  groups=out;loading=false;
  const [prods,actPrecios]=await Promise.all([Promise.allSettled(PCATS.map(([cat])=>products(cat))),
   supa('vg_actas_precios','select=tramite,precio&limit=300').catch(()=>[])]);
  if(my!==seq)return;
  const extra=[];
  prods.forEach((r,i)=>{if(r.status!=='fulfilled')return;const [cat,label,sec]=PCATS[i];
-  const rows=r.value.filter(p=>String(p.title||'').toLowerCase().includes(needle));
+  const rows=r.value.filter(p=>matchSearch(searchPrep(p.title),planQ));
   if(rows.length)extra.push({key:cat,label,secLabel:label,sec,grid:'g5',total:rows.length,items:rows.map((p,j)=>mapProd(p,cat,label,j))})});
  const ov={};for(const r of actPrecios||[])if(r.precio>0)ov[String(r.tramite).toUpperCase()]=r.precio;
- const ag=actasGroup(normQ(s),ov);if(ag)extra.push(ag);
+ const ag=actasGroup(planQ,ov);if(ag)extra.push(ag);
  groups=[...out,...extra];
 }
 function verTodos(g){
