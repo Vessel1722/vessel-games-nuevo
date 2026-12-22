@@ -76,6 +76,13 @@ function buyPack(it,i){
    defecto arranca en el recomendado. */
 let sel=$state({});
 function selIdx(it){const v=sel[it.id];return (v!=null&&it.options[v])?v:(it.rec>=0?it.rec:0)}
+/* Píldoras legendarias por moneda (marco imagen sin texto + texto en
+   vivo, posiciones medidas sobre cada marco): tx = izquierda del
+   texto, bl/bw = izquierda/ancho del botón dorado, ar = proporción. */
+const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.5,bl:69.3,bw:18.7,ar:'1500/434'},
+'warzone':{img:'marco-warzone',tx:29,bl:69.6,bw:20.3,ar:'1500/399'},
+'fortnite':{img:'marco-fortnite',tx:25,bl:68.3,bw:21.8,ar:'1500/425'},
+'halo':{img:'marco-halo',tx:18.5,bl:69.9,bw:16.6,ar:'1500/389'}};
 </script>
 <div class="coins-g">
  <!-- v36: COINS abre con el MISMO Banner de las demás secciones (antes
@@ -110,17 +117,17 @@ function selIdx(it){const v=sel[it.id];return (v!=null&&it.options[v])?v:(it.rec
    <p class="g-sub"><b>{active.title}</b> · {active.sub} · Seguro y rápido · {#key cur}Desde {money(active.minPrice)}{/key}</p>
    <div class="g-packs">
     {#each active.options as o,i}
-     {#if active.season==='free_fire'}
+     {#if LEG[active.season]}
      <!-- Píldora LEGENDARIA de Free Fire (aprobada por Miguel 2026-12-21):
           marco dorado generado como imagen SIN texto; cantidad, precio,
           placa y botón van en vivo encima, así los precios se siguen
           leyendo de la base y editando en el panel. El marco con placa
           va solo en el paquete recomendado. -->
-     <div class="ff-pack" class:tag={i===active.rec}>
+     <div class="ff-pack" style="--bg:url('/pildoras/{i===active.rec&&LEG[active.season].tag?LEG[active.season].tag:LEG[active.season].img}.webp');--tx:{LEG[active.season].tx}%;--bl:{LEG[active.season].bl}%;--bw:{LEG[active.season].bw}%;--ar:{LEG[active.season].ar}">
       <button class="ff-main" disabled={active.soldout} onclick={()=>buyPack(active,i)} title="Comprar" aria-label="Comprar: {o.name}">
        <span class="ff-txt">{o.name} <span class="ff-sep">•</span> {#key cur}<b>{money(o.price).replace(/ (MXN|USD)$/,'')}</b>{/key}</span>
        <span class="ff-cta">{active.cta}</span>
-       {#if i===active.rec}<span class="ff-tag">LEGENDARIO</span>{/if}
+       {#if i===active.rec&&LEG[active.season].tag}<span class="ff-tag">LEGENDARIO</span>{/if}
       </button>
      </div>
      {:else}
@@ -164,13 +171,12 @@ function selIdx(it){const v=sel[it.id];return (v!=null&&it.options[v])?v:(it.rec
 /* Píldora legendaria Free Fire: el marco es imagen (1500×480) y el
    texto se acomoda por porcentaje con unidades de contenedor (cqw)
    para que se escale igual que en la vista aprobada por Miguel. */
-.ff-pack{position:relative;aspect-ratio:1500/434;background:url('/pildoras/marco-legendario.webp') center/100% 100% no-repeat;container-type:inline-size}
-.ff-pack.tag{background-image:url('/pildoras/marco-legendario-tag.webp')}
+.ff-pack{position:relative;aspect-ratio:var(--ar,1500/434);background:var(--bg) center/100% 100% no-repeat;container-type:inline-size}
 .ff-main{position:absolute;inset:0;background:none;border:0;padding:0;cursor:pointer;color:#fff;font:inherit}
 .ff-main:disabled{opacity:.55;cursor:not-allowed}
-.ff-txt{position:absolute;left:17.5%;top:53.5%;transform:translateY(-50%);font-weight:800;font-size:2.95cqw;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.85);letter-spacing:0}
+.ff-txt{position:absolute;left:var(--tx,17.5%);top:53.5%;transform:translateY(-50%);font-weight:800;font-size:2.95cqw;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.85);letter-spacing:0}
 .ff-txt .ff-sep{opacity:.75}
 .ff-txt b{color:#ffcd3c}
-.ff-cta{position:absolute;left:69.3%;width:18.7%;top:54.6%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:0;white-space:nowrap}
+.ff-cta{position:absolute;left:var(--bl,69.3%);width:var(--bw,18.7%);top:54.6%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:0;white-space:nowrap}
 .ff-tag{position:absolute;left:49.3%;top:24.3%;transform:translate(-50%,-50%);font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:.05em;white-space:nowrap}
 </style>
