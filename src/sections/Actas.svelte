@@ -1,5 +1,5 @@
 <script>
-import {supa} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
+import {supa,searchPrep,queryPlan,matchSearch} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
 import {ACTAS_GRUPOS,ACTAS_TOTAL} from '../actas-data.js';
 import {hashParts} from '../urlstate.js';
 let {onopen,onbuy}= $props();
@@ -16,7 +16,7 @@ let fOpen=$state(false);let fAct=$derived(((grupo)?1:0)+(preset?1:0)+(sort!=='re
 const base=ACTAS_GRUPOS.flatMap(g=>g.items.map(x=>({title:x.n,price:x.p,grupo:g.label,grupoId:g.id,tipo:x.t})));
 function pintar(overrides={}){
  items=base.map((x,i)=>{const precio=overrides[x.title.toUpperCase()]??x.price;
-  return{id:'acta-'+i,title:x.title,price:precio||0,tag:'Actas Gob',categoryLabel:x.grupo,
+  return{id:'acta-'+i,title:x.title,_sp:searchPrep(x.title),price:precio||0,tag:'Actas Gob',categoryLabel:x.grupo,
    delivery:'Entrega digital · 3 a 8 horas hábiles',region:'México',
    desc:precio?'Trámite oficial sin salir de casa. Revisa que tus datos estén exactos antes de pagar.':'Precio por confirmar en el chat de tu cuenta',
    image:'/servicios/actas-'+x.grupoId+'.webp',fallbackImage:'/servicios/actas-actas.webp',watermark:true,fit:'contain',badge:precio?'Disponible':'Por confirmar',
@@ -30,8 +30,13 @@ supa('vg_actas_precios','select=tramite,precio&limit=300').then(d=>{
 /* Al escribir en el buscador se busca en TODOS los trámites (127):
    antes el grupo elegido (Actas = 4) limitaba la búsqueda y «CURP»
    daba 0 resultados aunque sí existe el trámite. */
-const normQ=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-let view=$derived(items.filter(x=>((q||!grupo||x.grupoId===grupo))&&(!q||normQ(x.title).includes(normQ(q)))&&(!preset||(x.price>0&&x.price<=preset)))
+/* Búsqueda v43: mismo sistema del buscador general (data.js) —
+   por palabras en cualquier orden, sin acentos ni puntuación.
+   Antes era un includes() sin acentos pero de frase contigua:
+   «defuncion» ya salía, pero «acta defuncion» en otro orden o con
+   signos no. */
+let plan=$derived(q?queryPlan(q):null);
+let view=$derived(items.filter(x=>((q||!grupo||x.grupoId===grupo))&&(!plan||!plan.groups.length||matchSearch(x._sp,plan))&&(!preset||(x.price>0&&x.price<=preset)))
  .sort((a,b)=>sort==='menor'?(a.price||1e9)-(b.price||1e9):sort==='mayor'?b.price-a.price:sort==='nombre'?a.title.localeCompare(b.title):a.order-b.order));
 function limpiar(){q='';grupo='';preset=0;sort='rec'}
 </script>
