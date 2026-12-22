@@ -1404,16 +1404,15 @@ aside.side .side-done{display:none}
 .rc-pill.on .rc-p{color:#e9e4f5}
 .rc-or{display:flex;align-items:center;gap:12px;margin:4px 0 12px;color:#8f89a3;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
 .rc-or::before,.rc-or::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.12)}
-.rc-custom{display:flex;align-items:center;gap:12px;border:1.5px solid #c026d3;background:linear-gradient(135deg,rgba(74,29,122,.45),rgba(109,40,217,.18));border-radius:12px;padding:12px 15px;margin-bottom:14px;box-shadow:0 4px 16px rgba(147,51,234,.3)}
+.rc-custom{display:flex;flex-direction:column;gap:9px;border:1.5px solid #c026d3;background:linear-gradient(135deg,rgba(74,29,122,.45),rgba(109,40,217,.18));border-radius:12px;padding:12px 15px;margin-bottom:14px;box-shadow:0 4px 16px rgba(147,51,234,.3)}
 .rc-custom.bad{border-color:rgba(255,114,133,.65);box-shadow:none}
-.rc-ctxt{min-width:0}
-.rc-ct{font-weight:800;font-size:14.5px}
-.rc-cr{font-size:12px;color:#cfc6ea;margin-top:2px}
-.rc-field{margin-left:auto;display:flex;align-items:center;gap:8px;background:#0d0b12;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:9px 13px;flex:none}
-.rc-field input{width:92px;background:none;border:0;color:#fff;font-size:17px;font-weight:800;font-family:inherit;padding:0;min-width:0}
+.rc-cr{font-size:12px;color:#cfc6ea;line-height:1.4}
+.rc-crow{display:flex;align-items:center;gap:12px;min-width:0}
+.rc-field{display:flex;align-items:center;gap:8px;background:#0d0b12;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:9px 13px;flex:1 1 auto;min-width:0}
+.rc-field input{flex:1 1 auto;width:auto;min-width:48px;background:none;border:0;color:#fff;font-size:17px;font-weight:800;font-family:inherit;padding:0}
 .rc-field input:focus{outline:none}
-.rc-field span{font-size:12px;color:#8f89a3;font-weight:600;white-space:nowrap}
-.rc-cp{font-size:22px;font-weight:800;color:#eec27a;white-space:nowrap}
+.rc-field span{font-size:12px;color:#8f89a3;font-weight:600;white-space:nowrap;flex:none}
+.rc-cp{font-size:22px;font-weight:800;color:#eec27a;white-space:nowrap;flex:none}
 .rc-err{font-size:12.5px;color:#ff8f8f;font-weight:700;margin:-4px 0 12px}
 /* Tira de términos (v30) dentro de la ventana: mismos valores
    dorados que la tira de la sección; el texto íntegro va en
@@ -1472,9 +1471,11 @@ aside.side .side-done{display:none}
  .rc-line{margin:0 8px;min-width:10px}
  .rc-pills{flex-wrap:wrap}
  .rc-pill{flex:1 1 40%}
- .rc-custom{flex-wrap:wrap}
- .rc-field{margin-left:0}
- .rc-cp{margin-left:auto}
+ .rc-crow{flex-wrap:wrap;justify-content:flex-end}
+ .rc-field{flex:1 1 210px;padding:9px 10px}
+ .rc-field input{min-width:42px}
+ .rc-field span{font-size:10.5px}
+ .rc-cp{font-size:20px}
  .rc-final{margin:0 -16px;padding:13px 16px calc(14px + env(safe-area-inset-bottom));flex-wrap:wrap}
  .rc-fbtns{margin-left:0;width:100%}
  .rc-buy{flex:1.2;padding:14px 10px}
