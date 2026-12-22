@@ -1301,23 +1301,10 @@ aside.side .side-done{display:none}
  .k-hero-grid .k-slide.bare .k-slide-price s{font-size:16px}
 }
 
-/* v36 · Halo de luz tras Vesselito en el banner de STREAMING.
-   v41 · CORREGIDO: ese halo claro era la causa de que la pose se siguiera
-   viendo fundida en móvil. Medido a 390px (captura local): el fondo justo
-   detrás del cuerpo de la figura quedaba en luminancia 76–127 (el disco
-   morado claro de 220px), mientras la capa oscura de la pose anda en
-   40–70: el cuerpo se fundía con el resplandor. En Cuentas, que sí se ve
-   bien, el fondo tras la figura es 6–7 (casi negro). La pose NO estaba
-   tapada (z-index correcto, opacidad 1, asset -luz correcto): era el
-   resplandor claro detrás de una figura de capa morada oscura.
-   Ahora el ::after es un ESCENARIO OSCURO (disco casi negro que apaga el
-   resplandor rojo genérico justo detrás de la pose) y la pose lleva un
-   realce ligero + sombras oscuras fuertes que la despegan. Solo
-   data-sec="streaming": las demás secciones no cambian. */
-.banner[data-sec="streaming"] .banner-art::after{content:"";position:absolute;right:-46px;top:50%;transform:translateY(-50%);width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(3,2,9,.94) 0,rgba(3,2,9,.78) 46%,rgba(3,2,9,.34) 62%,transparent 74%);pointer-events:none}
-.banner[data-sec="streaming"] .banner-pose,.banner[data-sec="streaming"] .banner-covers{z-index:1}
-.banner[data-sec="streaming"] .banner-pose{filter:brightness(1.13) contrast(1.07) saturate(1.1) drop-shadow(0 16px 20px rgba(0,0,0,.85)) drop-shadow(0 0 12px rgba(0,0,0,.65))}
-@media(max-width:760px){.banner[data-sec="streaming"] .banner-art::after{right:-30px;width:250px;height:250px}.banner[data-sec="streaming"] .banner-pose{width:108px;height:144px}}
+/* v46 · Pose de Streaming reemplazada por el redibujo fiel al atuendo oficial
+   con recorte transparente real (pose-streaming-atuendo.webp). Se retiran el
+   halo v36 y el escenario oscuro v41: eran parches para el arte dañado y ya
+   no aplican; la pose usa el trato estándar de las demás secciones. */
 
 /* ===== Checkout móvil v23: datos de pago legibles ===== */
 @media(max-width:760px){
