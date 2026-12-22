@@ -13,8 +13,8 @@ onMount(()=>{const f=()=>cur++;addEventListener('currency',f);return()=>removeEv
    base (products/gaming), igual que antes. */
 const ORDER=[
  ['free fire','free_fire','Free Fire','Diamantes Free Fire','Diamantes','Recarga por ID','¡Sube de Nivel tus Armas Evolutivas!','RECARGAR','💎','4,136'],
- ['codpoints','warzone','Warzone','CODPoints Warzone','CODPoints','Recarga por ID · Xbox','¡Equipa tu arsenal y domina Warzone!','EQUIPAR','🎖️','7,200'],
- ['pavos','fortnite','Fortnite','Pavos Fortnite','Pavos','Cuenta nueva cargada · regalo a tu cuenta de Epic','¡Pavos para tu próxima skin y pase!','EQUIPAR','⛏️','2,400'],
+ ['codpoints','warzone','Warzone','CODPoints Warzone','CODPoints','Código Xbox','¡Equipa tu arsenal y domina Warzone!','EQUIPAR','🎖️','7,200'],
+ ['pavos','fortnite','Fortnite','Pavos Fortnite','Pavos','Cuenta nueva con los Pavos cargados','¡Pavos para tu próxima skin y pase!','EQUIPAR','⛏️','2,400'],
  ['halo','halo','Halo','Créditos Halo Infinite','Créditos','Código Xbox','¡Créditos para tu armadura Spartan!','EQUIPAR','🪖','2,200'],
  ['robux','roblox','Robux','Robux para Roblox','Robux','Recarga vía Game Pass','¡Robux para crear y jugar sin límites!','RECARGAR','🧱','3,000'],
  ['mobile legends','mlbb','Mobile Leg.','Diamantes Mobile Legends','Diamantes','Recarga por ID + servidor','¡Diamantes para tu héroe favorito!','RECARGAR','⚔️','2,195'],
@@ -83,11 +83,11 @@ function selIdx(it){const v=sel[it.id];return (v!=null&&it.options[v])?v:(it.rec
 /* Píldoras legendarias por moneda (marco imagen sin texto + texto en
    vivo, posiciones medidas sobre cada marco): tx = izquierda del
    texto, bl/bw = izquierda/ancho del botón dorado, ar = proporción. */
-const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.5,bl:69.3,bw:18.7,ar:'1500/434',tt:24.3},
-'warzone':{img:'marco-warzone',tag:'marco-warzone-tag',tx:29,bl:69.6,bw:20.3,ar:'1500/399',tt:22.4},
-'fortnite':{img:'marco-fortnite',tag:'marco-fortnite-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.3},
-'halo':{img:'marco-halo',tag:'marco-halo-tag',tx:18.5,bl:69.9,bw:16.6,ar:'1500/389',tt:23},
-'roblox':{img:'marco-robux',tag:'marco-robux-tag',tx:18,bl:68.4,bw:20.2,ar:'1500/411',tt:22},
+const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
+'warzone':{img:'marco-warzone',tag:'marco-warzone-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
+'fortnite':{img:'marco-fortnite',tag:'marco-fortnite-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
+'halo':{img:'marco-halo',tag:'marco-halo-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
+'roblox':{img:'marco-robux',tag:'marco-robux-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
 'mlbb':{img:'marco-ml',tag:'marco-ml-tag',tx:22.3,bl:70.4,bw:14.9,ar:'1500/405',tt:22.3},
 'fc':{img:'marco-fc',tag:'marco-fc-tag',tx:25.4,bl:68.2,bw:21,ar:'1500/367',tt:24.4}};
 </script>
@@ -152,7 +152,8 @@ const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.
     {#if LEG[active.season]&&active.options.length>6}
      <div class="ff-pack" style="--bg:url('/pildoras/{LEG[active.season].img}.webp');--ar:{LEG[active.season].ar}">
       <button class="ff-main" onclick={()=>verMas=!verMas} title={verMas?'Ver menos paquetes':'Ver más paquetes'} aria-label={verMas?'Ver menos paquetes':'Ver más paquetes'}>
-       <span class="ff-mas">{verMas?'− VER MENOS':'+ VER MÁS'} <small>{verMas?'paquetes':(active.options.length-5)+' paquetes más'}</small></span>
+       {#if !verMas}<span class="ff-txt">{active.options.length-5} paquetes más</span>{/if}
+       <span class="ff-cta">{verMas?'− VER MENOS':'+ VER MÁS'}</span>
       </button>
      </div>
     {/if}
@@ -188,11 +189,9 @@ const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.
 .ff-pack{position:relative;aspect-ratio:var(--ar,1500/434);background:var(--bg) center/100% 100% no-repeat;container-type:inline-size}
 .ff-main{position:absolute;inset:0;background:none;border:0;padding:0;cursor:pointer;color:#fff;font:inherit}
 .ff-main:disabled{opacity:.55;cursor:not-allowed}
-.ff-txt{position:absolute;left:var(--tx,17.5%);top:53.5%;transform:translateY(-50%);font-weight:800;font-size:2.95cqw;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.85);letter-spacing:0}
+.ff-txt{position:absolute;left:var(--tx,25%);top:53.5%;transform:translateY(-50%);font-weight:800;font-size:2.95cqw;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.85);letter-spacing:0}
 .ff-txt .ff-sep{opacity:.75}
 .ff-txt b{color:#ffcd3c;font-size:1.15em}
-.ff-cta{position:absolute;left:var(--bl,69.3%);width:var(--bw,18.7%);top:54.6%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:0;white-space:nowrap}
-.ff-mas{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);font-weight:900;font-size:3.1cqw;color:#ffcd3c;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.85)}
-.ff-mas small{display:block;text-align:center;font-size:1.9cqw;font-weight:700;color:#fff;opacity:.85}
+.ff-cta{position:absolute;left:var(--bl,68.3%);width:var(--bw,21.8%);top:54.6%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:0;white-space:nowrap}
 .ff-tag{position:absolute;left:49.3%;top:var(--tt,24.3%);transform:translate(-50%,-50%);font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:.05em;white-space:nowrap}
 </style>
