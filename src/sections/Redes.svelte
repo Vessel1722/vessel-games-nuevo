@@ -289,7 +289,7 @@ function addOpt(item,o){if(!o||item.soldout)return;
    variante elegida en las píldoras para que la ficha la abra
    preseleccionada (App.open elige la opción que coincide con el
    precio del item). */
-function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}:item)}
+function openFicha(item,custom=false){const o=selOpt(item);onopen?.(o?{...item,price:o.price,focusCustom:custom}:{...item,focusCustom:custom})}
 </script>
 {#snippet platLogo(p)}
  <span class="rm-logo" style="background:{logoOf(p).bg}">
@@ -411,7 +411,7 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
     {#if shown.length}
     <div class="rm-pills">
      {#each shown as o}<button type="button" class="rm-pill" class:on={sel===o} aria-pressed={sel===o} onclick={()=>pick(item,o)}>{rowLabel(item,o)}</button>{/each}
-     {#if item.options.length>shown.length}<button type="button" class="rm-pill more" onclick={()=>openFicha(item)}>+{item.options.length-shown.length} más</button>{/if}
+     {#if item.options.length>shown.length}<button type="button" class="rm-pill more" onclick={()=>openFicha(item,true)}>Personalizado</button>{/if}
     </div>
     {/if}
     <p class="rm-del"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>{item.delivery}</span></p>
