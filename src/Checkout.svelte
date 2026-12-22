@@ -1,5 +1,5 @@
 <script>
-import {money,clearCart,supa} from './data.js';
+import {money,clearCart,supa,products,customQtyCtx,customQtyCalc} from './data.js';
 import {sb,rpc,cleanPhone} from './auth.js';
 let {items,user,profile,onclose,onlogin,ondone,buynow=false}=$props();
 let step=$state(1),methods=$state([]),method=$state(null),name=$state(profile?.name||''),phone=$state(profile?.phone||''),delivery=$state(''),proof=$state(null),proofUrl=$state(''),busy=$state(false),err=$state(''),order=$state(null),copied=$state('');
@@ -16,10 +16,37 @@ function pickProof(e){const f=e.target.files?.[0];if(!f)return;if(!f.type.starts
 async function copy(v,label){await navigator.clipboard.writeText(String(v));copied=label;setTimeout(()=>copied='',1800)}
 async function revalidate(){
  // Relee precios vigentes donde la fuente es pública; si cambió, detiene y avisa.
+ let redesCards=null;
  for(const x of items){
   try{
    if(x.id.startsWith('cod-')){const slug=x.id.slice(4);const [r]=await supa('vg_xbox_games',`select=price,status&slug=eq.${encodeURIComponent(slug)}&limit=1`);if(!r||r.status!=='active')throw new Error(x.title+' ya no está disponible.');if(+r.price!==+x.price)throw new Error('El precio de '+x.title+' cambió a '+money(r.price)+'. Vuelve a agregarlo para pagar el precio vigente.')}
    if(x.id.startsWith('cta-')){const [r]=await supa('vg_xbox_tr',`select=venta_mxn,status&slug=eq.${encodeURIComponent(x.slug||x.id.slice(4))}&limit=1`);if(!r||r.status!=='active')throw new Error(x.title+' ya no está disponible.');if(+r.venta_mxn!==+x.price&&x.from!==true)throw new Error('El precio de '+x.title+' cambió a '+money(r.venta_mxn)+'.')}
+   if(x.id.startsWith('redes-')){
+    /* REDES (v41): antes el checkout NO revalidaba estos precios.
+       La variante normal debe seguir costando lo del catálogo y
+       la PERSONALIZADA se RECOMPUTA con la regla de data.js
+       (customQtyCtx/customQtyCalc, mismo rango [mínimo, tope
+       SMMTurk] leído de los datos del producto) desde las
+       variantes guardadas: se acepta SOLO si el recomputo
+       coincide con el precio del ítem. Sin tarjeta, sin grupo
+       válido o fuera de rango, falla cerrada como las demás. */
+    if(!redesCards)redesCards=await products('redes');
+    const base=String(x.title||'').split(' — ')[0];
+    const card=redesCards.find(c=>c.title===base);
+    if(!card)throw new Error(x.title+' ya no está disponible.');
+    const label=String(x.title||'').slice(base.length+3);
+    const segs=label.split(' · ');
+    if(segs.includes('Personalizada')){
+     const ctx=customQtyCtx(card.options,segs.length>=3?segs[0]:null);
+     const r=ctx?customQtyCalc(ctx,qtyOf(x)):null;
+     if(!r)throw new Error('El precio de '+x.title+' ya no aplica: la cantidad está fuera del rango permitido.');
+     if(+r.price!==+x.price)throw new Error('El precio de '+x.title+' cambió a '+money(r.price)+'. Vuelve a agregarlo para pagar el precio vigente.');
+    }else{
+     const opt=(card.options||[]).find(o=>o.name===label);
+     if(!opt)throw new Error(x.title+' ya no está disponible.');
+     if(+opt.price!==+x.price)throw new Error('El precio de '+x.title+' cambió a '+money(opt.price)+'. Vuelve a agregarlo para pagar el precio vigente.');
+    }
+   }
   }catch(e){/* Falla cerrada: si no se pudo revalidar (red, fuente caída),
      no se cobra a ciegas; antes el catch tragaba el error y seguía. */
    throw new Error(e?.message&&/precio|disponible/.test(e.message)?e.message:'No se pudo revalidar el precio de '+x.title+'. Revisa tu conexión e intenta de nuevo.')}
