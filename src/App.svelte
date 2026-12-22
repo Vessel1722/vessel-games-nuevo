@@ -1,5 +1,5 @@
 <script>
-import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs,cartGone,favsGone,cartState,favsState,mergeSynced,warmSearchIndex,searchIndexReady,searchIndex,runSearch,queryPlan,matchSearch,searchPrep,customQtyCtx,customQtyCalc} from './data.js';
+import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs,cartGone,favsGone,cartState,favsState,mergeSynced,warmSearchIndex,searchIndexReady,searchIndex,runSearch,queryPlan,matchSearch,searchPrep,customQtyCtx,customQtyCalc,optQty} from './data.js';
 import {hashParts,legacySection} from './urlstate.js';
 import {dyn,isChunkError,reloadOnce} from './chunkreload.js';
 import {track} from './analytics.js';
@@ -125,10 +125,10 @@ async function openCheckout(buy=null){try{await ensureAuth()}catch(e){showError(
    solo se puede hacer completando los $200 en el carrito. */
 function buyNow(item){if(!item||item.soldout||item.options?.length)return;if(item.cuenta)return;openCheckout([item])}
 function buySelected(){
- if(!detail||detail.soldout||customBad)return;
+ if(!detail||detail.soldout||customBad||rdGate)return;
  if(detail.cuenta)return;
- if(detail.options?.length){if(!effOpt)return;const it={...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+effOpt.name,price:effOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill};detail=null;openCheckout([it])}
- else{const it=detail;detail=null;openCheckout([it])}
+ if(detail.options?.length){if(!effOpt)return;const it=withRd({...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+effOpt.name,price:effOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill});detail=null;openCheckout([it])}
+ else{const it=withRd(detail);detail=null;openCheckout([it])}
 }
 async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>appError='',6000);await load('cuenta');return}try{Admin=(await dyn(import('./Admin.svelte'))).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
 addEventListener('cart',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs,cartTs,favsTs,cartGone,favsGone)}});
@@ -161,7 +161,11 @@ let total=$derived(items.reduce((a,x)=>a+x.price,0));
    de la lista, el campo se limpia. Fuera de rango, los botones
    de compra no proceden (customBad). */
 let customQty=$state('');
-let customCtx=$derived(detail?.categoryLabel==='Redes'&&detail.options?.length?customQtyCtx(detail.options,modalGroups.length>1?(selOpt?.variant||''):null):null);
+/* v44: con la ventana C «Por pasos», el grupo de la personalizada
+   es el de la PÍLDORA DE GRUPO activa (rdGroupName), no el de la
+   variante que quedó seleccionada: al cambiar de grupo, la
+   personalizada usa la tarifa y el rango de ESE grupo. */
+let customCtx=$derived(detail?.categoryLabel==='Redes'&&detail.options?.length?customQtyCtx(detail.options,modalGroups.length>1?rdGroupName:null):null);
 let customCalc=$derived(customCtx&&customQty!==''?customQtyCalc(customCtx,+customQty):null);
 let customOpt=$derived(customCalc?{name:(customCtx.group?customCtx.group+' · ':'')+'Personalizada · '+(+customQty).toLocaleString('es-MX'),price:customCalc.price,variant:customCtx.group,refill:selOpt?.refill||'',description:selOpt?.description||''}:null);
 let customBad=$derived(!!customCtx&&customQty!==''&&!customCalc);
@@ -194,15 +198,109 @@ let modalGroups=$derived.by(()=>{
 /* Nombre de la variante dentro de su grupo: sin el prefijo
    «Estándar · » (ya va en el encabezado del grupo). */
 const varName=(o,g)=>{let n=String(o.name||'');if(g&&n.startsWith(g+' · '))n=n.slice(g.length+3);return n};
-function open(x){detail=x;customQty='';selOpt=(x.options||[]).find(o=>o.price===x.price)||x.options?.[0]||null}
+/* ===== Ventana de Redes — diseño C «Por pasos» (v44, 2026-12-21) =====
+   Miguel eligió el diseño C y aclaró que es el MODO ÚNICO de la
+   ventana para TODAS las fichas de Redes: misma estructura y
+   aspecto en todos los servicios, en PC y en móvil (hoja a ancho
+   completo), y la ventana se AJUSTA a lo que cada servicio trae
+   sin cambiar de diseño: píldoras de grupo si el servicio tiene
+   grupos, SOLO los 4 paquetes principales del grupo activo,
+   cantidad personalizada integrada con la regla vigente de
+   data.js, bandeja de textos en el paso 2 para comentarios
+   personalizados y servicios por minutos sin personalizada.
+   El paso 2 captura el dato de entrega EN la ventana y viaja CON
+   el ítem — el enlace/usuario en item.delivery y los textos de
+   comentarios en item.region, los dos campos de texto que el
+   slim() del carrito (data.js) conserva tal cual — para que el
+   checkout lo traiga ya puesto y NO lo vuelva a pedir, igual en
+   compra directa (precarga en Checkout.svelte). */
+let rdGroup=$state('');
+let rdLink=$state('');
+let rdTexts=$state('');
+let rdTerms=$state(false);
+/* Grupo activo de la ventana: el elegido con las píldoras; si
+   aún no hay elección, el de la variante preseleccionada. */
+let rdGroupName=$derived.by(()=>{const gs=modalGroups;
+ if(gs.length<2)return '';
+ if(gs.some(g=>g.name===rdGroup))return rdGroup;
+ const sv=selOpt?.variant||'';return gs.some(g=>g.name===sv)?sv:gs[0].name});
+let rdGroupObj=$derived(modalGroups.find(g=>g.name===rdGroupName)||modalGroups[0]||{name:'',opts:[]});
+/* SOLO los 4 paquetes principales del grupo activo (si el grupo
+   tiene 4 o menos, todos). El resto de paquetes NO sale en la
+   ventana: para cantidades mayores está la personalizada. */
+let rdShown=$derived((rdGroupObj.opts||[]).slice(0,4));
+function pickGroup(g){rdGroup=g.name;if(!(g.opts||[]).includes(selOpt))selOpt=g.opts?.[0]||null}
+/* Plataforma/tipo e iconos de la ventana: las tarjetas de Redes
+   ya los traen; si la ficha se abre desde Favoritos, el slim()
+   no los conserva y se derivan del título con el mismo criterio
+   de Redes.svelte (platformOf/typeOf). */
+const RC_PLAT_COLOR={Instagram:'#e1306c',TikTok:'#fe2c55',Facebook:'#1877f2',YouTube:'#ff0033',Spotify:'#1db954',X:'#f7f5ff',Twitch:'#a970ff',Telegram:'#229ed9',Kick:'#53fc18'};
+const RC_PLAT_LOGO={
+ Instagram:{bg:'linear-gradient(45deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%)',fg:'#ffffff'},
+ TikTok:{bg:'#000000',fg:'#ffffff'},Facebook:{bg:'#1877f2',fg:'#ffffff'},YouTube:{bg:'#ff0033',fg:'#ffffff'},
+ Spotify:{bg:'#0f2417',fg:'#1db954'},X:{bg:'#000000',fg:'#ffffff'},Twitch:{bg:'#9146ff',fg:'#ffffff'},
+ Telegram:{bg:'#229ed9',fg:'#ffffff'},Kick:{bg:'#0a0f0a',fg:'#53fc18'}};
+const RC_PLAT_ICON={
+ Instagram:'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm5 5.5A4.5 4.5 0 1 0 12 16.5 4.5 4.5 0 1 0 12 7.5zm5.2-.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z',
+ TikTok:'M16.6 3c.4 2.1 1.8 3.6 4 3.9v3c-1.6 0-3-.5-4-1.3v6.6a5.9 5.9 0 1 1-5.9-5.9c.3 0 .7 0 1 .1v3.1a2.8 2.8 0 1 0 1.9 2.7V3h3z',
+ Facebook:'M14 8.5V6.8c0-.8.2-1.3 1.4-1.3H17V2.5h-2.9C11.2 2.5 10 4.2 10 6.5v2H7.5V12H10v9.5h4V12h2.7l.4-3.5H14z',
+ YouTube:'M22 12s0-3.3-.4-4.8a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2C2 8.7 2 12 2 12s0 3.3.4 4.8a2.5 2.5 0 0 0 1.8 1.8c1.5.4 7.8.4 7.8.4s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.5.4-4.8.4-4.8zM10 15.5v-7l6 3.5-6 3.5z',
+ Spotify:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.5 14.4a.9.9 0 0 1-1.2.3c-3.4-2.1-7.6-2.5-12.6-1.4a.9.9 0 1 1-.4-1.8c5.5-1.3 10.1-.8 13.9 1.5.4.2.5.8.3 1.2zm1.5-3.2a1.1 1.1 0 0 1-1.6.3c-3.9-2.4-9.8-3.1-14.4-1.7a1.1 1.1 0 0 1-.7-2.1c5.3-1.6 11.8-.8 16.3 2 .5.3.6 1 .4 1.5zm.1-3.3C13.5 7.1 5.9 6.9 3 8.7a1.3 1.3 0 1 1-1.3-2.2c3.4-2.1 11.7-2.2 16.9.9a1.3 1.3 0 1 1-1.5 2.5z',
+ Twitch:'M4.3 1L1.5 5.7v15.8h5.6V24h2.9l2.5-2.5h3.9L21.9 16V1H4.3zm15.7 13.6l-3 3h-4.8l-2.5 2.5v-2.5H5.3V3h14.7v11.6zM16.9 6.9v5.6h-2V6.9h2zm-5.3 0v5.6h-2V6.9h2z',
+ Telegram:'M21.9 4.4l-3.1 14.7c-.2 1-.8 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-5L18.6 6.9c.4-.4-.1-.6-.6-.2L6.6 13.9 2.1 12.5c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 2 .7z',
+ X:'M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.3l7.3-8.3L2.8 2h6.4l4.4 5.9L18.9 2zm-1.1 18.1h1.7L8.1 3.8H6.3l11.5 16.3z'};
+let rdPlat=$derived.by(()=>{const t=String(detail?.title||'');return detail?.platform||(/^ig\b/i.test(t)?'Instagram':(t.trim().split(/\s+/)[0]||'Redes'))});
+let rdType=$derived.by(()=>{if(detail?.type)return detail.type;const s=String(detail?.title||'').toLowerCase();
+ if(/seguidores|suscriptores|miembros|followers/.test(s))return 'Seguidores';
+ if(/comentarios|comments/.test(s))return 'Comentarios';
+ if(/likes|me gusta/.test(s))return 'Likes';
+ if(/vistas|views|reproducciones|visualizaciones|espectadores/.test(s))return 'Vistas';
+ return 'Guardados y más'});
+/* El mismo criterio de comentarios personalizados que usan la
+   tarjeta y el checkout: el título del servicio lo dice. */
+let rdIsComments=$derived(detail?.categoryLabel==='Redes'&&/comentarios\s+personalizados/i.test(String(detail?.title||'')));
+/* Cantidad que manda en la bandeja: la de la opción efectiva
+   (paquete o personalizada), con el optQty de data.js. */
+let rdNeed=$derived(!effOpt?null:(customOpt?(Math.floor(+customQty)||null):optQty(effOpt)));
+let rdLines=$derived(rdTexts.split('\n').map(s=>s.trim()).filter(Boolean));
+/* La bandeja exige EXACTAMENTE N textos: ni faltantes ni de más
+   (el servicio publica justo los de la cantidad comprada). */
+let rdTrayOk=$derived(!rdIsComments||(rdNeed?rdLines.length===rdNeed:rdLines.length>=1));
+/* Candado de los botones de la ventana C: además de la selección
+   válida del paso 1 (y la personalizada en rango), la bandeja
+   completa cuando el servicio es de comentarios. */
+let rdGate=$derived(rdIsComments&&!rdTrayOk);
+let rdStep2Done=$derived(rdIsComments?rdTrayOk:!!rdLink.trim());
+let rdStep=$derived((!effOpt||customBad)?1:(rdStep2Done?3:2));
+let rdRefill=$derived.by(()=>{const r=String(modalRefill||'');return r&&!/no indicado/i.test(r)?r:''});
+const rcQtyLabel=o=>{const q=optQty(o);return q!=null?q.toLocaleString('es-MX'):varName(o,rdGroupName)};
+const rcUnit=o=>{const n=varName(o,rdGroupName);return optQty(o)!=null?n.replace(/^[\d.,]+\s*/,'').trim():''};
+const rcMoneyParts=v=>{const p=money(v).split(' ');return{n:p[0],c:p.slice(1).join(' ')}};
+/* Línea bajo el total de la barra final: «750 Seguidores ·
+   Estándar» (cantidad, unidad y grupo) como en la maqueta. */
+let rdTq=$derived.by(()=>{if(!effOpt)return 'Elige la cantidad';
+ if(customOpt){const u=customCalc?.base?.opt?rcUnit(customCalc.base.opt):'';return `${(+customQty).toLocaleString('es-MX')}${u?' '+u:''} · Personalizada${rdGroupName?' · '+rdGroupName:''}`}
+ const u=rcUnit(effOpt);return `${rcQtyLabel(effOpt)}${u?' '+u:''}${rdGroupName?' · '+rdGroupName:''}`});
+let rdRate=$derived(customCtx?customCtx.packs[0].price/customCtx.packs[0].qty:0);
+/* Lo capturado en el paso 2 viaja CON el ítem (ver el encabezado
+   de este bloque): enlace/usuario en delivery y textos de
+   comentarios en region. Solo se pisa el valor si el cliente
+   escribió algo; si no, el ítem conserva lo de siempre y el
+   checkout lo pide como antes. */
+function withRd(it){
+ if(detail?.categoryLabel!=='Redes'||!it)return it;
+ if(rdLink.trim())it.delivery=rdLink.trim();
+ if(rdIsComments){const ls=rdTexts.split('\n').map(s=>s.trim()).filter(Boolean);if(ls.length)it.region=ls.join('\n')}
+ return it}
+function open(x){detail=x;customQty='';rdGroup='';rdLink='';rdTexts='';rdTerms=false;selOpt=(x.options||[]).find(o=>o.price===x.price)||x.options?.[0]||null}
 let toastT;function confirmAdd(item){addCart(item);detail=null;toast='✓ Agregado al carrito: '+item.title;clearTimeout(toastT);toastT=setTimeout(()=>toast='',3200)}
 /* Diseño B: el botón fijo de la izquierda (y la barra móvil) agrega la
    variante ELEGIDA; el + de cada tarjeta de variante agrega ESA
    variante directo, con el mismo armado de item que ya usaba el modal. */
 function addSelected(){
- if(!detail||detail.soldout||customBad)return;
- if(detail.options?.length){if(!effOpt)return;confirmAdd({...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+effOpt.name,price:effOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill})}
- else confirmAdd(detail);
+ if(!detail||detail.soldout||customBad||rdGate)return;
+ if(detail.options?.length){if(!effOpt)return;confirmAdd(withRd({...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+effOpt.name,price:effOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill}))}
+ else confirmAdd(withRd(detail));
 }
 function addOption(o){
  if(!detail||detail.soldout)return;
@@ -346,7 +444,106 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#each favs as f}<div class="row fav-row">{#if f.image}<img src={img(f.image,120)} alt="">{/if}<span>{f.title}<br>{#if f.price}<b>{money(f.price)}</b>{/if}</span><span><button onclick={()=>{showFavs=false;open(f)}}>Ver</button><button onclick={()=>toggleFav(f)}>Quitar</button></span></div>
 {:else}<p class="desc">Todavía no tienes favoritos. Toca el corazón de una tarjeta para guardarla aquí y en tu cuenta.</p>{/each}
 <button class="add buy" onclick={()=>showFavs=false}>Seguir viendo</button></aside></div>{/if}
-{#if detail}<div class="overlay" role="dialog" aria-label={modalTitle}><div class="pmodal" class:modal-redes={detail.categoryLabel==='Redes'}><button class="x" onclick={()=>detail=null} aria-label="Cerrar">×</button>
+{#if detail}
+{#if detail.categoryLabel==='Redes'}
+<!-- Ventana de Redes — diseño C «Por pasos» (v44): MODO ÚNICO para
+     todas las fichas de Redes, misma estructura en PC y en móvil
+     (hoja a ancho completo). Se ajusta a cada servicio: grupos,
+     4 paquetes principales, personalizada, bandeja de textos y
+     paso 2 con el dato de entrega que viaja con el ítem. -->
+<div class="overlay rc-overlay" role="dialog" aria-label={modalTitle}>
+ <div class="rc-modal">
+  <button class="x" onclick={()=>detail=null} aria-label="Cerrar">×</button>
+  <div class="rc-head">
+   <span class="rc-avatar" style="background:{(RC_PLAT_LOGO[rdPlat]||{bg:'#241a3a'}).bg}">
+    {#if RC_PLAT_ICON[rdPlat]}<svg viewBox="0 0 24 24" fill={(RC_PLAT_LOGO[rdPlat]||{}).fg||'#fff'} aria-hidden="true"><path d={RC_PLAT_ICON[rdPlat]}/></svg>{:else}<span class="rc-avatar-txt" style="color:{(RC_PLAT_LOGO[rdPlat]||{}).fg||'#fff'}">{rdPlat==='Kick'?'KICK':rdPlat.slice(0,1)}</span>{/if}
+   </span>
+   <div class="rc-head-txt">
+    <p class="rc-kicker"><span style="color:{RC_PLAT_COLOR[rdPlat]||'#a855f7'}">{rdPlat}</span><span class="rc-ksep">·</span><span class="rc-ktipo">{rdType}</span></p>
+    <h2>{detail.title}</h2>
+    <p class="rc-meta">⚡ {detail.delivery||'Entrega a tu usuario o enlace'}{#if rdRefill} · <span class="rc-g">✓</span> {rdRefill}{/if}</p>
+   </div>
+  </div>
+  <div class="rc-steps" aria-hidden="true">
+   <div class="rc-step" class:on={rdStep===1}><span class="rc-n">1</span><span class="rc-t">Cantidad</span></div><div class="rc-line"></div>
+   <div class="rc-step" class:on={rdStep===2}><span class="rc-n">2</span><span class="rc-t">Tu cuenta</span></div><div class="rc-line"></div>
+   <div class="rc-step" class:on={rdStep===3}><span class="rc-n">3</span><span class="rc-t">Pagar</span></div>
+  </div>
+  <div class="rc-body">
+   <p class="rc-lbl">Paso 1 · Elige la cantidad</p>
+   {#if modalGroups.length>1}
+   <div class="rc-groups" role="group" aria-label="Tipo de servicio">
+    {#each modalGroups as g}<button type="button" class="rc-gpill" class:on={rdGroupName===g.name} aria-pressed={rdGroupName===g.name} onclick={()=>pickGroup(g)}>{g.name}</button>{/each}
+   </div>
+   {/if}
+   {#if rdShown.length}
+   <div class="rc-pills">
+    {#each rdShown as o}<button type="button" class="rc-pill" class:on={!customOpt&&selOpt===o} aria-pressed={!customOpt&&selOpt===o} onclick={()=>{selOpt=o;customQty=''}}><span class="rc-q">{rcQtyLabel(o)}</span><span class="rc-p">{money(o.price)}</span></button>{/each}
+   </div>
+   {/if}
+   {#if customCtx}
+   <div class="rc-or">O escribe tu cantidad</div>
+   <div class="rc-custom" class:on={!!customOpt} class:bad={customBad}>
+    <div class="rc-ctxt"><div class="rc-ct">Cantidad personalizada</div>
+     <div class="rc-cr">Entre {customCtx.min.toLocaleString('es-MX')} y {customCtx.max>=2147483647?'sin límite práctico':customCtx.max.toLocaleString('es-MX')} · ${rdRate.toFixed(2)} c/u</div></div>
+    <div class="rc-field"><input id="rc-cq" type="text" inputmode="numeric" autocomplete="off" aria-label="Cantidad personalizada" placeholder={customCtx.min.toLocaleString('es-MX')} value={customQty} oninput={e=>customQty=e.currentTarget.value.replace(/[^\d]/g,'')}><span>{customCtx.packs[0].opt?rcUnit(customCtx.packs[0].opt):''}</span></div>
+    <span class="rc-cp">{#if customCalc}{money(customCalc.price)}{:else if customBad}Fuera de rango{:else}Tu total en vivo{/if}</span>
+   </div>
+   {#if customBad}<p class="rc-err">Escribe una cantidad entre {customCtx.min.toLocaleString('es-MX')} y {customCtx.max.toLocaleString('es-MX')} para poder comprar.</p>{/if}
+   {/if}
+   <!-- Términos de Redes (v30) DENTRO de la ventana: la misma tira
+        de una línea de la sección y el texto ÍNTEGRO, palabra por
+        palabra, desplegable igual que en la página. -->
+   <button type="button" class="rc-strip" class:open={rdTerms} onclick={()=>rdTerms=!rdTerms} aria-expanded={rdTerms}>
+    <svg class="rc-strip-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4.5"/></svg>
+    <span class="rc-strip-txt">Servicios con garantía de <b>25 días</b> · Sin reembolsos · Entrega hasta <b>7 días</b></span>
+    <span class="rc-strip-link">Ver todas las condiciones <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>
+   </button>
+   {#if rdTerms}
+   <section class="rc-terms" aria-label="Términos y condiciones de servicios de redes">
+    <div class="rc-terms-head">
+     <span class="rc-terms-ico" aria-hidden="true">⚠</span>
+     <h2>Términos y condiciones de servicios de redes</h2>
+    </div>
+    <p class="rc-terms-intro">Antes de comprar servicios para redes sociales, revisa las condiciones de esta sección.</p>
+    <div class="rc-terms-box">
+     <h3>Condiciones principales</h3>
+     <ul>
+      <li><b>Garantía de 25 días:</b> aplica solo si se caen <b>todos</b> los seguidores de tu pedido.</li>
+      <li>Los servicios con bots pueden tener caídas y <b>no entran en la garantía</b>.</li>
+      <li><b>Sin reembolsos:</b> una vez que el servicio fue solicitado o ya inició, no se hacen reembolsos.</li>
+      <li>Si tu cuenta está <b>mal configurada</b> (privada o con datos incorrectos), el servicio puede detenerse y queda <b>sin garantía</b>.</li>
+      <li>El tiempo de entrega puede ser de <b>hasta 7 días</b>.</li>
+      <li>Todo uso de estos servicios es bajo <b>responsabilidad del comprador</b>.</li>
+      <li>Al comprar, <b>aceptas todos los términos y condiciones</b>.</li>
+     </ul>
+    </div>
+   </section>
+   {/if}
+   <div class="rc-step2">
+    <div class="rc-s2t">Paso 2 · Tu cuenta{#if rdStep===1}<span class="rc-tag">Siguiente</span>{:else if rdStep2Done}<span class="rc-tag ok">✓ Listo</span>{/if}</div>
+    <label class="rc-flabel" for="rc-link">{rdIsComments?'Enlace de la publicación o tu usuario':'Tu usuario o enlace'}</label>
+    <input id="rc-link" class="rc-input" type="text" autocomplete="off" placeholder="@tu_usuario o enlace de tu perfil" bind:value={rdLink}>
+    {#if rdIsComments}
+    <label class="rc-flabel" for="rc-texts">Tus comentarios <span class="rc-fhint">(uno por línea{#if rdNeed} · deben ser exactamente {rdNeed.toLocaleString('es-MX')}{/if})</span></label>
+    <textarea id="rc-texts" class="rc-input rc-texts" rows="6" placeholder={'Comentario 1\nComentario 2\nComentario 3…'} bind:value={rdTexts}></textarea>
+    <p class="rc-count" class:ok={rdTrayOk}>Llevas <b>{rdLines.length}</b>{#if rdNeed} de <b>{rdNeed.toLocaleString('es-MX')}</b>{/if} comentarios.{#if rdNeed}{#if rdLines.length<rdNeed} Te faltan {rdNeed-rdLines.length}.{:else if rdLines.length>rdNeed} Te pasaste por {rdLines.length-rdNeed}: el servicio publica exactamente {rdNeed.toLocaleString('es-MX')}.{:else} ✓ Completos.{/if}{/if}</p>
+    {/if}
+   </div>
+  </div>
+  <div class="rc-final">
+   <div class="rc-tot"><div class="rc-tl">Total</div>
+    {#key cur}{@const mp=rcMoneyParts(modalPrice)}<div class="rc-tp">{mp.n}{#if mp.c}<small>{mp.c}</small>{/if}</div>{/key}
+    <div class="rc-tq">{rdTq}</div></div>
+   <div class="rc-fbtns">
+    <button type="button" class="rc-buy" disabled={detail.soldout||!effOpt||customBad||rdGate} onclick={buySelected}>{detail.soldout?'Sin existencia':'Comprar →'}</button>
+    <button type="button" class="rc-add" disabled={detail.soldout||!effOpt||customBad||rdGate} onclick={addSelected}>Agregar al carrito</button>
+   </div>
+  </div>
+ </div>
+</div>
+{:else}
+<div class="overlay" role="dialog" aria-label={modalTitle}><div class="pmodal" class:modal-redes={detail.categoryLabel==='Redes'}><button class="x" onclick={()=>detail=null} aria-label="Cerrar">×</button>
 <aside class="pm-left">
 {#if detail.image}<div class="pm-img" class:service={detail.watermark} class:game={!detail.watermark}><img src={img(detail.image,640)} alt={modalTitle}></div>{:else}<div class="pm-img noimg">VESSEL<br>GAMES</div>{/if}
 <div class="pm-pricebox"><span class="pm-pk">Precio final</span><span class="pm-price">{money(modalPrice)}</span>{#if modalList}<s class="pm-list">{money(modalList)}</s>{/if}</div>
@@ -384,7 +581,9 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 <div class="pm-trust"><span><b>✓</b> Compra protegida</span><span><b>✓</b> Precio final en MXN</span><span><b>✓</b> Soporte por chat</span></div>
 </div>
 <div class="pm-bar"><div class="pm-bar-price"><span>Precio final</span><b>{money(modalPrice)}</b></div><button class="add buy" disabled={detail.soldout||(detail.options?.length&&!effOpt)||customBad} onclick={addSelected}>{detail.soldout?'Sin existencia':'+ Agregar al carrito'}</button>{#if !detail.cuenta}<button class="add buynow" disabled={detail.soldout||(detail.options?.length&&!effOpt)||customBad} onclick={buySelected}>⚡ Comprar</button>{/if}</div>
-</div></div>{/if}
+</div></div>
+{/if}
+{/if}
 {#if toast}<button class="toast" onclick={()=>{toast='';showCart=true}}>{toast} · Ver carrito</button>{/if}
 {#if showCart}<div class="overlay" style="place-items:stretch"><aside class="drawer"><button class="x" onclick={()=>showCart=false}>×</button><h2>Tu carrito</h2>
 {#each items as x}<div class="row"><span>{x.title}<br><b>{money(x.price)}</b></span><button onclick={()=>removeCart(x.id)}>Quitar</button></div>{:else}<p>Tu carrito está vacío.</p>{/each}
