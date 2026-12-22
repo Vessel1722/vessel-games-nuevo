@@ -3,7 +3,7 @@ import {money,img,supa} from './data.js';
 import {sb,rpc,cleanPhone} from './auth.js';
 import Chat from './Chat.svelte';
 import AnalyticsMap from './AnalyticsMap.svelte';
-let {user,profile,onclose}=$props();
+let {user,profile,onclose,oncuenta}=$props();
 let tab=$state('mando'),orders=$state([]),messages=$state([]),busy=$state(true),err=$state(''),ok=$state(''),filter=$state('todos'),q=$state(''),selected=$state(null),proof=$state(''),deliverText=$state(''),deliveryMethod=$state('manual');
 let section=$state('inicio'),rows=$state([]),editQ=$state(''),analytics=$state([]),selId=$state(null);
 const when=v=>v?new Date(v).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):'';
@@ -101,18 +101,67 @@ let pkView=$derived.by(()=>{
  else v=[...v].sort((a,b)=>String(a.title).localeCompare(String(b.title)));
  return v;
 });
+async function refreshMessages(){
+ try{const c=await sb();const {data,error}=await c.from('vg_live_chat_messages').select('id,thread_type,thread_ref,sender_role,sender_name,sender_phone,message,read_by_admin,created_at').order('created_at',{ascending:false}).limit(500);
+  if(!error)messages=data||[]}catch{}
+}
 async function load(){
  busy=true;err='';
  try{const c=await sb();
-  const [o,m]=await Promise.allSettled([
-   c.from('orders').select('id,created_at,status,total,items,product_title,product_option,customer_name,client_name,customer_phone,client_phone,customer_email,delivery_data,unread_admin,source').order('created_at',{ascending:false}).limit(300),
-   c.from('vg_live_chat_messages').select('id,thread_type,thread_ref,sender_role,sender_name,message,read_by_admin,created_at').order('created_at',{ascending:false}).limit(200)]);
-  if(o.status==='fulfilled'){if(o.value.error)throw o.value.error;orders=o.value.data||[]}
-  if(m.status==='fulfilled'&&!m.value.error)messages=m.value.data||[];
+  const {data,error}=await c.from('orders').select('id,created_at,status,total,items,product_title,product_option,customer_name,client_name,customer_phone,client_phone,customer_email,delivery_data,unread_admin,source').order('created_at',{ascending:false}).limit(300);
+  if(error)throw error;orders=data||[];
+  await refreshMessages();
  }catch(e){err=e.message}
  busy=false;
 }
 load();
+/* ===== Mensajes: hilos de pedido y directos =====
+   Antes esta pestaña era una lista plana de los últimos mensajes de
+   TODOS los hilos mezclados, sin forma de abrir ninguno: por eso
+   Miguel veía que le llegaban mensajes de clientes y no los podía
+   abrir ni responder, y no existía manera de iniciar un directo sin
+   pedido. Ahora los mensajes se agrupan por hilo con el mismo
+   esquema de vg_live_chat_messages (thread_type + thread_ref:
+   'order' = id del pedido, 'direct' = teléfono del cliente), cada
+   hilo se abre con el componente Chat y «Mensaje nuevo» elige un
+   cliente registrado de vg_users y abre su directo: el primer envío
+   del admin crea el hilo, como manda la regla de Miguel (solo el
+   admin inicia; el cliente ve el hilo en su cuenta y responde). */
+let msgThread=$state(null),msgNew=$state(false),msgUsers=$state([]),msgUsersQ=$state(''),msgUsersBusy=$state(false),msgUsersErr=$state('');
+let threads=$derived.by(()=>{
+ const map=new Map();
+ for(const m of messages){
+  const k=m.thread_type+'|'+m.thread_ref;
+  let t=map.get(k);
+  if(!t){t={type:m.thread_type,ref:String(m.thread_ref),last:m,unread:0,clientName:''};map.set(k,t)}
+  if(String(m.created_at)>String(t.last.created_at))t.last=m;
+  if(m.sender_role==='client'){if(!t.clientName)t.clientName=m.sender_name||'';if(!m.read_by_admin)t.unread++}
+ }
+ return [...map.values()].sort((a,b)=>String(b.last.created_at).localeCompare(String(a.last.created_at)));
+});
+const threadLabel=t=>{
+ if(t.type==='order'){const o=orders.find(x=>String(x.id)===t.ref);return 'Pedido #'+t.ref+(o&&((o.customer_name||o.client_name))?(' · '+(o.customer_name||o.client_name)):'')}
+ if(t.type==='direct')return (t.clientName||'Cliente')+' · '+t.ref;
+ return t.type+' '+t.ref;
+};
+async function markRead(t){
+ try{const c=await sb();await c.from('vg_live_chat_messages').update({read_by_admin:true}).eq('thread_type',t.type).eq('thread_ref',t.ref).eq('sender_role','client').eq('read_by_admin',false)}catch{}
+ messages=messages.map(m=>(m.thread_type===t.type&&String(m.thread_ref)===t.ref&&m.sender_role==='client')?{...m,read_by_admin:true}:m);
+}
+function openThread(t){msgThread=t;msgNew=false;markRead(t)}
+async function loadMsgUsers(){
+ msgUsersBusy=true;msgUsersErr='';
+ try{const c=await sb();const {data,error}=await c.from('vg_users').select('id,name,email,phone,rol').order('name',{ascending:true}).limit(300);
+  if(error)throw error;msgUsers=(data||[]).filter(u=>u.id!==user?.id&&u.rol!=='admin')}
+ catch(e){msgUsersErr='No se pudo cargar la lista de clientes ('+(e.message||'error')+').'}
+ msgUsersBusy=false;
+}
+function openNewDirect(u){
+ if(!u?.phone)return;
+ msgThread={type:'direct',ref:cleanPhone(u.phone),last:null,unread:0,clientName:u.name||''};
+ msgNew=false;
+}
+let msgUsersView=$derived.by(()=>{const s=msgUsersQ.trim().toLowerCase();if(!s)return msgUsers;return msgUsers.filter(u=>[u.name,u.email,u.phone].some(v=>String(v||'').toLowerCase().includes(s)))});
 /* Método de entrega de un pedido: vive como marcador dentro de
    delivery_data (smmturk_delivery_method=…); sin marcador = manual,
    el mismo criterio que usa openOrder al abrir el detalle. */
@@ -368,6 +417,7 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  <button class:on={tab==='analitica'} onclick={()=>{tab='analitica';loadAnalytics()}}>Analítica / mapa</button>
  <button class:on={tab==='historial'} onclick={()=>{tab='historial';loadLog()}}>Historial</button>
  <button onclick={load}>Actualizar</button>
+ <button onclick={oncuenta}>Ver panel de cliente</button>
 </nav></aside>
 <section class="account-main">
 {#if err}<p class="note">{err}</p>{/if}{#if ok}<p class="ok-note">{ok}</p>{/if}
@@ -511,10 +561,30 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  {:else}<p class="desc">{pkBusy?'Cargando...':pkError?'Sin datos: la carga falló (aviso de arriba).':'Sin juegos con ese filtro.'}</p>{/each}
  {#if pkView.length>300}<p class="desc">Mostrando 300 de {pkView.length}. Usa el buscador o el filtro de baratos para acotar.</p>{/if}
 {:else if tab==='mensajes'}
- <h3>Mensajes recientes</h3>
- {#each messages.slice(0,60) as m}<div class="row"><span><b>{m.sender_name||m.sender_role}</b> · {m.thread_type} {m.thread_ref}<br>{m.message}<br><small>{when(m.created_at)}</small></span>{#if m.sender_role==='client'&&!m.read_by_admin}<em class="unread">sin leer</em>{/if}</div>
- {:else}<p class="desc">Sin mensajes.</p>{/each}
- <p class="desc">Para responder, abre el pedido en Bandeja. Los mensajes directos se inician desde el panel actual hasta conectar el selector de clientes aquí.</p>
+ <h3>Mensajes</h3><p class="tab-sub">Todos los chats con clientes: los de pedido y los directos (sin pedido). Toca un hilo para abrirlo y responder; con «Mensaje nuevo» tú inicias la conversación con un cliente registrado, sin que tenga pedido.</p>
+ {#if msgThread}
+  <button class="link-btn" onclick={()=>{msgThread=null;refreshMessages()}}>← Todos los mensajes</button>
+  <div class="order-detail"><h4>{threadLabel(msgThread)}</h4>
+  {#if msgThread.type==='order'}<p class="desc">Chat del pedido: aquí respondes al cliente; para entregar o cambiar el estado, abre el pedido en Bandeja.</p>{/if}
+  <Chat type={msgThread.type} refId={msgThread.ref} {user} {profile} admin={true} title={msgThread.type==='direct'?'Mensaje directo':'Chat del pedido'} onactivity={refreshMessages}/></div>
+ {:else}
+  <div class="tools"><button class="add" onclick={()=>{msgNew=!msgNew;if(msgNew&&!msgUsers.length)loadMsgUsers()}}>＋ Mensaje nuevo</button>
+  <span class="count">{threads.length} hilos · {sinLeer} sin leer</span></div>
+  {#if msgNew}
+   <div class="order-detail"><h4>Escribir a un cliente</h4>
+   <p class="desc">El mensaje directo lo ve el cliente en su cuenta, en Mensajes, y ahí mismo puede responderte. Solo se puede iniciar con clientes que tengan WhatsApp registrado, porque su hilo va ligado a ese número.</p>
+   <div class="tools"><input bind:value={msgUsersQ} placeholder="Buscar por nombre, correo o teléfono"></div>
+   {#if msgUsersErr}<p class="note">{msgUsersErr}</p>{/if}
+   {#each msgUsersView as u}
+    <div class="row"><span><b>{u.name||'Cliente'}</b><br><small>{u.email||''}{#if u.phone} · {u.phone}{/if}</small></span>
+    {#if u.phone}<button class="viewbtn" onclick={()=>openNewDirect(u)}>Escribir</button>{:else}<em class="unread">sin WhatsApp</em>{/if}</div>
+   {:else}<p class="desc">{msgUsersBusy?'Cargando clientes...':'Sin clientes con ese criterio.'}</p>{/each}
+   </div>
+  {/if}
+  {#each threads as t}
+   <button class="order-card" onclick={()=>openThread(t)}><span><b>{threadLabel(t)}</b><small>{#if t.last}{t.last.sender_role==='admin'?'Tú: ':''}{String(t.last.message||'').slice(0,90)} · {when(t.last.created_at)}{/if}</small></span>{#if t.unread}<em class="unread">{t.unread} sin leer</em>{/if}</button>
+  {:else}<p class="desc">Sin mensajes todavía.</p>{/each}
+ {/if}
 {:else if tab==='analitica'}
  <h3>Analítica y mapa de visitas</h3><div class="kpis">
  <article><small>Visitas</small><b>{anaLoaded?visits:'Cargando…'}</b><span>page_view</span></article>

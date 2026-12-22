@@ -145,7 +145,7 @@ function copyRef(){const url=refLink();if(!url)return;
  {:else}<p class="desc">Toca el corazón de una tarjeta para guardarla aquí. Se conserva en tu cuenta.</p>{/each}</div>
 {:else if tab==='mensajes'}
  <h3>Mensajes</h3>
- {#if profile?.phone}<Chat type="direct" {user} {profile} title="Mensajes con Vessel Games"/>
+ {#if profile?.phone||user?.user_metadata?.phone}<Chat type="direct" {user} {profile} title="Mensajes con Vessel Games"/>
  {:else}<p class="desc">Agrega tu WhatsApp en Mis datos para ver los mensajes directos que te inicie Vessel Games.</p>{/if}
  <h4>Soporte / cotización</h4><label class="field">¿Qué necesitas?<input bind:value={supportTitle} placeholder="Juego, servicio o falla"></label>
  <label class="field">Detalle<textarea rows="3" bind:value={supportDetail}></textarea></label>

@@ -1,5 +1,5 @@
 <script>
-import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs,cartGone,favsGone,cartState,favsState,mergeSynced} from './data.js';
+import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs,cartGone,favsGone,cartState,favsState,mergeSynced,warmSearchIndex,searchIndexReady,searchIndex,runSearch,queryPlan,matchSearch,searchPrep} from './data.js';
 import {hashParts,legacySection} from './urlstate.js';
 import {dyn,isChunkError,reloadOnce} from './chunkreload.js';
 import {track} from './analytics.js';
@@ -13,6 +13,13 @@ let sec=$state(valid.has(hashParts().sec)?hashParts().sec:(legacySection(locatio
    (Checkout recibe buynow y no llama clearCart). null = checkout
    normal desde el carrito. */
 let buyItems=$state(null);
+/* Vista por defecto del ADMIN (pedido de Miguel, 2026-12-21): su
+   cuenta abre en el PANEL ADMIN, que es lo que verifica siempre; el
+   panel de cliente queda como opción para revisiones. cuentaVista es
+   el pase de UNA sola vez que usa el botón «Ver panel de cliente»
+   del panel admin para que openAccount sí abra su cuenta de cliente
+   esa vez; al siguiente «Mi cuenta» vuelve a caer en el panel. */
+let cuentaVista=$state(false);
 /* ¿El pedido de ESTA apertura del checkout sí se creó? Lo enciende
    el ondone del Checkout (paso 4). El onclose compartido lo usa para
    decidir: si el cliente cierra SIN comprar, se queda en su sección;
@@ -101,7 +108,14 @@ if(needsAuthNow)ensureAuth().catch(e=>showError(e,'No se pudo completar el acces
 else if('requestIdleCallback'in window)requestIdleCallback(()=>ensureAuth().catch(e=>console.error('Auth init',e)),{timeout:3500});
 else setTimeout(()=>ensureAuth().catch(e=>console.error('Auth init',e)),1800);
 async function openAuth(){try{AuthModal=(await dyn(import('./AuthModal.svelte'))).default;showAuth=true}catch(e){showError(e,'No se pudo abrir el acceso. Recarga la página e intenta de nuevo.');throw e}}
-async function openAccount(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}try{Account=(await dyn(import('./Account.svelte'))).default;showAccount=true}catch(e){showError(e,'No se pudo abrir tu cuenta. Intenta de nuevo.');throw e}}
+async function openAccount(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}
+ /* Admin: su vista por defecto es el panel admin, no su cuenta de
+    cliente. Solo cuando él pide el panel de cliente DESDE el panel
+    (cuentaVista, pase de una vez) se abre su cuenta, para revisar
+    cómo ve el cliente; la bandera se consume al usarla. */
+ if(auth.admin&&!cuentaVista){await openAdmin();sec='panel';try{history.replaceState(null,'',location.pathname+location.search+'#panel')}catch{}return}
+ cuentaVista=false;
+ try{Account=(await dyn(import('./Account.svelte'))).default;showAdmin=false;showAccount=true}catch(e){showError(e,'No se pudo abrir tu cuenta. Intenta de nuevo.');throw e}}
 async function openCheckout(buy=null){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión. Puedes entrar desde el checkout.')}try{Checkout=(await dyn(import('./Checkout.svelte'))).default;buyItems=buy;checkoutDone=false;showCart=false;showCheckout=true;track('checkout_open',{section:sec})}catch(e){showError(e,'No se pudo abrir el pago. Tu carrito sigue guardado; intenta de nuevo.');throw e}}
 /* Compra directa desde una tarjeta: compra inmediata de UN producto
    ya definido (sin variantes por elegir). Las tarjetas con opciones
@@ -177,22 +191,42 @@ function addOption(o){
  selOpt=o;
  confirmAdd({...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+o.name,price:o.price,title:detail.title+' — '+o.name,desc:String(o.description||detail.desc||'').replace(/\s*·\s*/g,' · '),refill:o.refill||detail.refill||''});
 }
-let q=$state(''),res=$state(null),t;
-const normQ=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+let q=$state(''),res=$state(null),t,bseq=0;
 function buscar(){clearTimeout(t);if(q.trim().length<2){res=null;return}
- t=setTimeout(async()=>{const s=encodeURIComponent(q.trim());
+ /* v38: el desplegable usa el índice local del catálogo completo
+    (data.js) — por palabras, sin acentos ni puntuación, con alias
+    («gta v» sí encuentra GTA V). El índice baja en segundo plano al
+    primer uso; mientras no está listo se responde con las consultas
+    ilike de antes y el resultado se refresca solo al terminar la
+    descarga, sin que el cliente tenga que teclear de nuevo. */
+ warmSearchIndex();
+ t=setTimeout(async()=>{const my=++bseq,s=q.trim();
+  const actP=import('./actas-data.js').then(m=>{const plan=queryPlan(s);
+   return m.ACTAS_GRUPOS.flatMap(gr=>gr.items.map(x=>x.n)).filter(n=>matchSearch(searchPrep(n),plan)).slice(0,6)}).catch(()=>[]);
+  if(searchIndexReady()){
+   const idx=await searchIndex().catch(()=>null);
+   if(my!==bseq||!idx)return;
+   const r=runSearch(idx,s),act=await actP;
+   if(my!==bseq)return;
+   res={cod:r.cod.slice(0,6),cta:r.cta.slice(0,6),prod:r.prod.slice(0,6),actas:act};
+   return;
+  }
+  const enc=encodeURIComponent(s);
   const [cod,cta,prod,act]=await Promise.allSettled([
-   supa('vg_xbox_games',`select=slug,title,price,precio_lista,image,platform&status=eq.active&title=ilike.*${s}*&order=price.asc&limit=6`),
-   supa('vg_xbox_tr',`select=slug,title,venta_mxn,image,platform&status=eq.active&title=ilike.*${s}*&order=venta_mxn.asc&limit=6`),
-   supa('products',`select=id,title,category,image,options&active=eq.true&title=ilike.*${s}*&limit=6`),
+   supa('vg_xbox_games',`select=slug,title,price,precio_lista,image,platform&status=eq.active&title=ilike.*${enc}*&order=price.asc&limit=6`),
+   supa('vg_xbox_tr',`select=slug,title,venta_mxn,image,platform&status=eq.active&title=ilike.*${enc}*&order=venta_mxn.asc&limit=6`),
+   supa('products',`select=id,title,category,image,options&active=eq.true&title=ilike.*${enc}*&limit=6`),
    /* Actas Gob no vive en products (lista local de 127 trámites):
       sin esto, buscar «curp» en el encabezado daba «Sin resultados»
       aunque el trámite existe. Import dinámico: el chunk solo baja
       cuando el cliente busca. Sin precio en el desplegable (el precio
       editable del panel manda y aquí no se lee); la ficha de la vista
       completa sí lo trae. */
-   import('./actas-data.js').then(m=>m.ACTAS_GRUPOS.flatMap(g=>g.items.map(x=>x.n)).filter(n=>normQ(n).includes(normQ(q.trim()))).slice(0,6))]);
-  res={cod:cod.status==='fulfilled'?cod.value:[],cta:cta.status==='fulfilled'?cta.value:[],prod:prod.status==='fulfilled'?prod.value:[],actas:act.status==='fulfilled'?act.value:[]}},300)}
+   actP]);
+  if(my!==bseq)return;
+  res={cod:cod.status==='fulfilled'?cod.value:[],cta:cta.status==='fulfilled'?cta.value:[],prod:prod.status==='fulfilled'?prod.value:[],actas:act.status==='fulfilled'?act.value:[]};
+  searchIndex().then(()=>{if(my===bseq&&res&&q.trim()===s)buscar()}).catch(()=>{});
+ },300)}
 /* «Ver todos» del buscador (pedido de Miguel, 2026-12-21): el
    desplegable solo dejaba elegir UN resultado; esta acción abre
    la vista completa (#buscar?q=...) con todas las coincidencias
@@ -229,7 +263,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
    <button class:on={cur==='MXN'} onclick={()=>setCurrency('MXN')}>MXN</button>
    <button class:on={cur==='USD'} onclick={()=>setCurrency('USD')}>USD</button>
   </div>
-  <button class="head-link" title={auth.user?(auth.profile?.name||auth.user.email):'Entrar'} onclick={()=>load('cuenta')}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{auth.user?'Mi cuenta':'Entrar'}</button>
+  <button class="head-link" title={auth.user?(auth.profile?.name||auth.user.email):'Entrar'} onclick={()=>load('cuenta')}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{auth.user?(auth.admin?'Panel admin':'Mi cuenta'):'Entrar'}</button>
   <button class="head-link fav-link" onclick={()=>showFavs=true}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S4 15.5 4 9.8A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Favoritos{#if favCount}<em>{favCount}</em>{/if}</button>
   <button class="cartbtn" onclick={()=>showCart=true}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2A2 2 0 0 0 9.4 17h7.9a2 2 0 0 0 2-1.6L20.5 8H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20.4" r="1.6" fill="currentColor"/><circle cx="17.5" cy="20.4" r="1.6" fill="currentColor"/></svg>Carrito{#if items.length}<em>{items.length}</em>{/if}</button>
  </div>
@@ -280,7 +314,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
  <button class:on={sec==='xbox'} onclick={()=>load('xbox')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 8h11A4.5 4.5 0 0 1 22 12.5v2A3.5 3.5 0 0 1 18.5 18c-1 0-1.9-.4-2.6-1.1L14.5 15.5h-5L8.1 16.9A3.5 3.5 0 0 1 5.5 18 3.5 3.5 0 0 1 2 14.5v-2A4.5 4.5 0 0 1 6.5 8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 11v4M5.5 13h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="11.5" r="1.1" fill="currentColor"/><circle cx="18" cy="14" r="1.1" fill="currentColor"/></svg>Xbox</button>
  <button class:on={sec==='cuentas'} onclick={()=>load('cuentas')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Cuentas</button>
  <button onclick={()=>showCart=true}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2A2 2 0 0 0 9.4 17h7.9a2 2 0 0 0 2-1.6L20.5 8H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20.4" r="1.6" fill="currentColor"/><circle cx="17.5" cy="20.4" r="1.6" fill="currentColor"/></svg>Carrito{#if items.length}<em>{items.length}</em>{/if}</button>
- <button class:on={sec==='cuenta'} onclick={()=>load('cuenta')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.6 18.4c1.2-2.2 3-3.3 5.4-3.3s4.2 1.1 5.4 3.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{auth.user?'Mi cuenta':'Entrar'}</button>
+ <button class:on={sec==='cuenta'} onclick={()=>load('cuenta')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.6 18.4c1.2-2.2 3-3.3 5.4-3.3s4.2 1.1 5.4 3.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{auth.user?(auth.admin?'Panel':'Mi cuenta'):'Entrar'}</button>
 </nav>
 {#if showFavs}<div class="overlay" style="place-items:stretch"><aside class="drawer"><button class="x" onclick={()=>showFavs=false}>×</button><h2>Favoritos</h2>
 {#each favs as f}<div class="row fav-row">{#if f.image}<img src={img(f.image,120)} alt="">{/if}<span>{f.title}<br>{#if f.price}<b>{money(f.price)}</b>{/if}</span><span><button onclick={()=>{showFavs=false;open(f)}}>Ver</button><button onclick={()=>toggleFav(f)}>Quitar</button></span></div>
@@ -328,6 +362,6 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {#if showAuth&&AuthModal}<AuthModal next={sec==='panel'?'panel':'cuenta'} onclose={()=>{showAuth=false;buyItems=null;if(!auth.user&&(sec==='cuenta'||sec==='panel'))load('inicio')}} ondone={async()=>{showAuth=false;try{await ensureAuth()}catch(e){console.error('Post-login',e)}if(auth.user){if(buyItems)openCheckout(buyItems);else load(sec==='panel'?'panel':'cuenta')}else{appError='La sesión no se confirmó. Intenta entrar de nuevo.';setTimeout(()=>appError='',6000)}}}/>{/if}
 {#if showAccount&&Account}<Account user={auth.user} profile={auth.profile} admin={auth.admin} onclose={()=>load('inicio')} onopen={x=>{showAccount=false;open(x)}} onadmin={()=>load('panel')} onlogin={openAuth} recovery={auth.recovery}/>{/if}
 {#if showCheckout&&Checkout}<Checkout items={buyItems||items} buynow={!!buyItems} user={auth.user} profile={auth.profile} onclose={()=>{const done=checkoutDone;showCheckout=false;buyItems=null;checkoutDone=false;if(done&&auth.user)load('cuenta')}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>{checkoutDone=true;track('order_created',{section:sec})}}/>{/if}
-{#if showAdmin&&Admin}<Admin user={auth.user} profile={auth.profile} onclose={()=>load('inicio')}/>{/if}
+{#if showAdmin&&Admin}<Admin user={auth.user} profile={auth.profile} onclose={()=>load('inicio')} oncuenta={()=>{cuentaVista=true;load('cuenta')}}/>{/if}
 <!-- v4: sin botón flotante de admin (tapaba tarjetas/precios); el acceso
      al panel queda solo en Mi cuenta (Account: «Panel admin»). -->
