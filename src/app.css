@@ -1279,3 +1279,14 @@ aside.side .side-done{display:none}
  .k-hero-grid .k-slide.bare .k-slide-price .amt{font-size:27px}
  .k-hero-grid .k-slide.bare .k-slide-price s{font-size:16px}
 }
+
+/* v36 · Halo de luz tras Vesselito en el banner de STREAMING: la pose es
+   la más oscura de todas y el fondo de su banner tira a rojo oscuro, así
+   que ni con el RGB levantado (v27/v36) la silueta se despegaba del
+   fondo. Un resplandor radial morado claro SOLO detrás de la pose
+   (data-sec="streaming": las demás secciones no cambian) la separa del
+   fondo sin tocar la imagen. La pose y las portadas van por encima
+   (z-index:1); el halo es decorativo (pointer-events:none). */
+.banner[data-sec="streaming"] .banner-art::after{content:"";position:absolute;right:-30px;top:50%;transform:translateY(-50%);width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(206,164,255,.50) 0,rgba(168,85,247,.22) 45%,transparent 70%);filter:blur(8px);pointer-events:none}
+.banner[data-sec="streaming"] .banner-pose,.banner[data-sec="streaming"] .banner-covers{z-index:1}
+@media(max-width:760px){.banner[data-sec="streaming"] .banner-art::after{right:-16px;width:220px;height:220px}}

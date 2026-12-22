@@ -2,7 +2,7 @@
 let copied=$state(false);
 function copy(){const url=location.origin+location.pathname+'#'+(sec||location.hash.slice(1));
  (navigator.clipboard?.writeText(url)||Promise.reject()).then(()=>{copied=true;setTimeout(()=>copied=false,2000)}).catch(()=>prompt('Copia este enlace:',url))}</script>
-<section class="banner" style="--c:{color}">
+<section class="banner" data-sec={sec} style="--c:{color}">
  <div class="banner-txt">
   <span class="sec-pill">{pill}</span>
   <h1><span class="banner-icon" aria-hidden="true">{icon}</span>{title}</h1>
