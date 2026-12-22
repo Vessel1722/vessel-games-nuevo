@@ -104,6 +104,21 @@ function buyPack(it,i){
    <p class="g-sub"><b>{active.title}</b> · {active.sub} · Seguro y rápido · {#key cur}Desde {money(active.minPrice)}{/key}</p>
    <div class="g-packs">
     {#each active.options as o,i}
+     {#if active.season==='free_fire'}
+     <!-- Píldora LEGENDARIA de Free Fire (aprobada por Miguel 2026-12-21):
+          marco dorado generado como imagen SIN texto; cantidad, precio,
+          placa y botón van en vivo encima, así los precios se siguen
+          leyendo de la base y editando en el panel. El marco con placa
+          va solo en el paquete recomendado. -->
+     <div class="ff-pack" class:tag={i===active.rec}>
+      <button class="ff-main" disabled={active.soldout} onclick={()=>recargar(active,i)} title="Agregar al carrito" aria-label="Agregar al carrito: {o.name}">
+       <span class="ff-txt">{o.name} <span class="ff-sep">•</span> {#key cur}<b>{money(o.price)}</b>{/key}</span>
+       <span class="ff-cta">{addedKey===active.id+':'+i?'✓ AGREGADO':active.cta}</span>
+       {#if i===active.rec}<span class="ff-tag">LEGENDARIO</span>{/if}
+      </button>
+      {#if onbuy}<button class="ff-buy" disabled={active.soldout} onclick={()=>buyPack(active,i)} aria-label="Comprar {o.name}" title="Comprar">⚡</button>{/if}
+     </div>
+     {:else}
      <div class="g-pack" class:rec={i===active.rec}>
       {#if i===active.rec}<span class="rec-tag">RECOMENDADO</span>{/if}
       <button class="g-pack-main" disabled={active.soldout} onclick={()=>recargar(active,i)} title="Agregar al carrito" aria-label="Agregar al carrito: {o.name}">
@@ -113,6 +128,7 @@ function buyPack(it,i){
       </button>
       {#if onbuy}<button class="g-pack-buy" disabled={active.soldout} onclick={()=>buyPack(active,i)} aria-label="Comprar {o.name}" title="Comprar">⚡</button>{/if}
      </div>
+     {/if}
     {/each}
    </div>
    <p class="g-note">Precio final en MXN · Sin cargos escondidos · Tu pedido se confirma en el chat de tu cuenta</p>
@@ -121,3 +137,19 @@ function buyPack(it,i){
  {/if}
  {/if}
 </div>
+<style>
+/* Píldora legendaria Free Fire: el marco es imagen (1500×480) y el
+   texto se acomoda por porcentaje con unidades de contenedor (cqw)
+   para que se escale igual que en la vista aprobada por Miguel. */
+.ff-pack{position:relative;aspect-ratio:1500/480;background:url('/pildoras/marco-legendario.webp') center/100% 100% no-repeat;container-type:inline-size}
+.ff-pack.tag{background-image:url('/pildoras/marco-legendario-tag.webp')}
+.ff-main{position:absolute;inset:0;background:none;border:0;padding:0;cursor:pointer;color:#fff;font:inherit}
+.ff-main:disabled{opacity:.55;cursor:not-allowed}
+.ff-txt{position:absolute;left:17.5%;top:54.5%;transform:translateY(-50%);font-weight:800;font-size:4.9cqw;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.85);letter-spacing:.01em}
+.ff-txt .ff-sep{opacity:.75}
+.ff-txt b{color:#ffcd3c}
+.ff-cta{position:absolute;left:73.8%;width:20.5%;top:55.5%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:3.8cqw;color:#231600;letter-spacing:.02em;white-space:nowrap}
+.ff-tag{position:absolute;left:59.8%;top:31.2%;transform:translate(-50%,-50%);font-weight:900;font-size:3.3cqw;color:#231600;letter-spacing:.05em;white-space:nowrap}
+.ff-buy{position:absolute;top:1%;right:.5%;width:9cqw;height:9cqw;min-width:26px;min-height:26px;border-radius:50%;border:1.5px solid #ffdf7e;background:linear-gradient(180deg,#ffe066,#e9a91f);color:#231600;font-size:4.2cqw;line-height:1;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5);z-index:2}
+.ff-buy:disabled{opacity:.55;cursor:not-allowed}
+</style>
