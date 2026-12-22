@@ -39,6 +39,36 @@ let {onopen,onbuy,title='Redes',sub='',line='',benefits=[],color='#ec4899',img:b
    actúan sobre la variante elegida en las píldoras (la más
    barata por defecto), con el mismo item resuelto de siempre
    (compatible con la bandeja de comentarios personalizados). */
+/* v39 (2026-12-21): Miguel revisó la v37 en vivo y pidió ideas
+   para filtros, términos y fotos; eligió de los mockups de
+   ~/workspace/redes-filtros-ideas/: PC = idea B (logos redondos)
+   y MÓVIL = idea C (tarjetas con logo deslizables), «que queden
+   como me las estas mostrando». Cambios SOLO de presentación:
+   · PC: plataformas como LOGOS REDONDOS en una sola fila (círculo
+     con el logo y su conteo de paquetes debajo; la elegida con
+     ARO DORADO) y, a la derecha de la misma barra, el control
+     SEGMENTADO de tipos (clic en el tipo activo lo quita).
+   · La caja grande de términos se reemplaza por UNA TIRA ÁMBAR
+     de una línea («Servicios con garantía de 25 días · Sin
+     reembolsos · Entrega hasta 7 días» + «Ver todas las
+     condiciones»); el texto ÍNTEGRO de términos se conserva tal
+     cual y vive desplegable bajo la tira, siempre en la página.
+   · FOTO COMPLETA sin recorte en PC y móvil: las fotos redes-m
+     son panorámicas (880×418, Spotify 880×377) y con cover en la
+     columna se cortaban (queja de Miguel: «salen cortadas»). Ahora
+     van con object-fit:contain sobre un fondo difuminado de la
+     misma foto, y la columna de foto es MÁS ANCHA que en v37
+     (224 → 272px).
+   · MÓVIL (idea C): plataformas en TARJETAS con logo que se
+     deslizan de lado (la elegida en degradado morado), una fila
+     deslizable de píldoras de tipo (la activa en dorado), la tira
+     dorada de condiciones en una línea y la tarjeta VERTICAL:
+     foto arriba a todo el ancho completa, etiqueta y título,
+     píldoras en una fila deslizable y fila de precio grande +
+     Comprar + Agregar.
+   · SIN estrellas ni reseñas: el mockup B las trae pero son
+     decoración del ejemplo (avisado a Miguel); aquí solo datos
+     reales, como en v37. */
 let items=$state([]),err=$state(''),loaded=$state(false),cur=$state(0);
 /* Búsqueda aplicada al llegar con link (#redes?q=seguidores): la
    vista «Ver todos» del buscador general enlaza con la q en la
@@ -46,6 +76,7 @@ let items=$state([]),err=$state(''),loaded=$state(false),cur=$state(0);
 const qParam=(()=>{const h=hashParts();return h.sec==='redes'?(h.params.get('q')||''):''})();
 let q=$state(qParam),svcCounts=$state({});
 let plat=$state(''),tipo=$state('');
+let termsOpen=$state(false);
 let addedKey=$state('');let addedT;
 let selMap=$state({});
 onMount(()=>{const f=()=>cur++;addEventListener('currency',f);return()=>removeEventListener('currency',f)});
@@ -74,6 +105,26 @@ const PLAT_ICON={
  Twitch:'M4.3 1L1.5 5.7v15.8h5.6V24h2.9l2.5-2.5h3.9L21.9 16V1H4.3zm15.7 13.6l-3 3h-4.8l-2.5 2.5v-2.5H5.3V3h14.7v11.6zM16.9 6.9v5.6h-2V6.9h2zm-5.3 0v5.6h-2V6.9h2z',
  Telegram:'M21.9 4.4l-3.1 14.7c-.2 1-.8 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-5L18.6 6.9c.4-.4-.1-.6-.6-.2L6.6 13.9 2.1 12.5c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 2 .7z',
  X:'M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.3l7.3-8.3L2.8 2h6.4l4.4 5.9L18.9 2zm-1.1 18.1h1.7L8.1 3.8H6.3l11.5 16.3z'};
+/* Logos redondos de los filtros (v39, idea B en PC e idea C en
+   móvil): fondo de marca y glifo encima, como los logos de las
+   apps en los mockups. Instagram lleva su degradado con la
+   cámara en blanco; Spotify va como su logo real (disco verde
+   con las ondas oscuras del fondo); Kick no tiene glifo: va su
+   nombre en verde, como su logo de texto. */
+const PLAT_LOGO={
+ Instagram:{bg:'linear-gradient(45deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%)',fg:'#ffffff'},
+ TikTok:{bg:'#000000',fg:'#ffffff'},
+ Facebook:{bg:'#1877f2',fg:'#ffffff'},
+ YouTube:{bg:'#ff0033',fg:'#ffffff'},
+ Spotify:{bg:'#0f2417',fg:'#1db954'},
+ X:{bg:'#000000',fg:'#ffffff'},
+ Twitch:{bg:'#9146ff',fg:'#ffffff'},
+ Telegram:{bg:'#229ed9',fg:'#ffffff'},
+ Kick:{bg:'#0a0f0a',fg:'#53fc18'}};
+const logoOf=p=>PLAT_LOGO[p]||{bg:'#241a3a',fg:'#a855f7'};
+/* Icono de rejilla para el filtro «Todas» (el de la tarjeta
+   «Todas» del mockup C). */
+const GRID_ICON='M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z';
 /* Fotos NUEVAS estilo mockup M (v37, 2026-12-21): Miguel aprobó
    el diseño M por el MOCKUP, pero la v35 dejó las fotos estilo G
    y la paleta K-B y lo rechazó en vivo («no veo las mismas
@@ -113,10 +164,11 @@ supa('products','select=id,title,active&category=eq.redes&limit=300').then(rows=
   const pl=platformOf(p.title);m[pl]=(m[pl]||0)+1}
  svcCounts=m}).catch(()=>{});
 let totalSvc=$derived(Object.values(svcCounts).reduce((a,b)=>a+b,0));
-/* Conteos de los FILTROS en píldoras: por TARJETA (las 46 que se
-   ven), derivados de items — la barra lateral vieja contaba
-   servicios sueltos (52) y no cuadraba con el encabezado
-   (auditoría de producción 2026-12-21). */
+/* Conteos de los FILTROS: por TARJETA (las 46 que se ven),
+   derivados de items — la barra lateral vieja contaba servicios
+   sueltos (52) y no cuadraba con el encabezado (auditoría de
+   producción 2026-12-21). Los logos redondos de la v39 muestran
+   este mismo conteo, con la palabra «paquetes» del encabezado. */
 let cardCounts=$derived.by(()=>{const m={},tm={};
  for(const it of items){m[it.platform]=(m[it.platform]||0)+1;tm[it.type]=(tm[it.type]||0)+1}
  return{m,tm}});
@@ -206,46 +258,98 @@ function addOpt(item,o){if(!o||item.soldout)return;
    precio del item). */
 function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}:item)}
 </script>
+{#snippet platLogo(p)}
+ <span class="rm-logo" style="background:{logoOf(p).bg}">
+  {#if PLAT_ICON[p]}<svg viewBox="0 0 24 24" fill={logoOf(p).fg} aria-hidden="true"><path d={PLAT_ICON[p]}/></svg>
+  {:else}<span class="rm-logotxt" style="color:{logoOf(p).fg}">{p==='Kick'?'KICK':p.slice(0,1)}</span>{/if}
+ </span>
+{/snippet}
 <div class="rm-wrap">
  <Banner {title} {sub} {line} {benefits} {color} img={bannerImg} {sec} {icon} {pill} wide covers={bannerCovers} />
- <!-- Aviso de términos (v30): el mismo aviso de la tienda anterior,
-      redactado más claro y mejor presentado, SIN cambiar ninguna
-      regla. Va bajo el banner y antes de la rejilla, para que el
-      cliente lo lea antes de comprar. -->
- <section class="rm-terms" aria-label="Términos y condiciones de servicios de redes">
-  <div class="rm-terms-head">
-   <span class="rm-terms-ico" aria-hidden="true">⚠</span>
-   <h2>Términos y condiciones de servicios de redes</h2>
-  </div>
-  <p class="rm-terms-intro">Antes de comprar servicios para redes sociales, revisa las condiciones de esta sección.</p>
-  <div class="rm-terms-box">
-   <h3>Condiciones principales</h3>
-   <ul>
-    <li><b>Garantía de 25 días:</b> aplica solo si se caen <b>todos</b> los seguidores de tu pedido.</li>
-    <li>Los servicios con bots pueden tener caídas y <b>no entran en la garantía</b>.</li>
-    <li><b>Sin reembolsos:</b> una vez que el servicio fue solicitado o ya inició, no se hacen reembolsos.</li>
-    <li>Si tu cuenta está <b>mal configurada</b> (privada o con datos incorrectos), el servicio puede detenerse y queda <b>sin garantía</b>.</li>
-    <li>El tiempo de entrega puede ser de <b>hasta 7 días</b>.</li>
-    <li>Todo uso de estos servicios es bajo <b>responsabilidad del comprador</b>.</li>
-    <li>Al comprar, <b>aceptas todos los términos y condiciones</b>.</li>
-   </ul>
-  </div>
- </section>
  <div class="tools results-head">
   <span class="count">{#if loaded}<b>{items.length}</b> paquetes{#if totalSvc} · <b>{totalSvc}</b> servicios{/if}{#if view.length!==items.length} · <b>{view.length}</b> en pantalla{/if}{:else}Redes{/if}</span>
   <input placeholder="Buscar en Redes…" bind:value={q} aria-label="Buscar servicio en Redes">
  </div>
- <!-- Filtros en píldoras (diseño M): plataformas en el primer
-      renglón y tipos en el segundo, contando TARJETAS. Sustituyen
-      a la barra lateral del diseño K. -->
- <div class="rm-filters">
-  <div class="rm-frow" role="group" aria-label="Filtrar por plataforma">
-   <button class="rm-fpill" class:on={!plat} onclick={()=>plat=''}>Todas{#if loaded}<em>{items.length}</em>{/if}</button>
-   {#each platList as p}<button class="rm-fpill" class:on={plat===p} onclick={()=>plat=p}>{p}<em>{cardCounts.m[p]||0}</em></button>{/each}
+ <!-- Filtros PC (v39, idea B): plataformas como logos redondos en
+      una sola fila, con su conteo de paquetes debajo y ARO DORADO
+      en la elegida; a la derecha de la misma barra, el control
+      segmentado de tipos (clic en el activo lo quita). -->
+ <div class="rm-fbar">
+  <div class="rm-plats" role="group" aria-label="Filtrar por plataforma">
+   <button type="button" class="rm-plat" class:on={!plat} aria-pressed={!plat} onclick={()=>plat=''}>
+    <span class="rm-logo rm-logo-all"><svg viewBox="0 0 24 24" fill="#c4b5fd" aria-hidden="true"><path d={GRID_ICON}/></svg></span>
+    <span class="rm-pname">Todas</span>
+    {#if loaded}<span class="rm-pcount">{items.length} paquetes</span>{/if}
+   </button>
+   {#each platList as p}
+   <button type="button" class="rm-plat" class:on={plat===p} aria-pressed={plat===p} onclick={()=>plat=p}>
+    {@render platLogo(p)}
+    <span class="rm-pname">{p}</span>
+    <span class="rm-pcount">{cardCounts.m[p]||0} paquetes</span>
+   </button>
+   {/each}
   </div>
-  <div class="rm-frow" role="group" aria-label="Filtrar por tipo de servicio">
-   <button class="rm-fpill" class:on={!tipo} onclick={()=>tipo=''}>Todos{#if loaded}<em>{items.length}</em>{/if}</button>
-   {#each typeList as t}<button class="rm-fpill" class:on={tipo===t} onclick={()=>tipo=t}>{t}<em>{cardCounts.tm[t]||0}</em></button>{/each}
+  <div class="rm-seg" role="group" aria-label="Filtrar por tipo de servicio">
+   {#each typeList as t}<button type="button" class="rm-segbtn" class:on={tipo===t} aria-pressed={tipo===t} onclick={()=>tipo=tipo===t?'':t}>{t}</button>{/each}
+  </div>
+ </div>
+ <!-- Filtros MÓVIL (v39, idea C): plataformas en tarjetas con logo
+      que se deslizan de lado (la elegida en degradado morado) y
+      una sola fila deslizable de píldoras de tipo (la activa en
+      dorado, como el «Todos» del mockup). -->
+ <div class="rm-mfilters">
+  <div class="rm-mplats" role="group" aria-label="Filtrar por plataforma">
+   <button type="button" class="rm-mtile" class:on={!plat} aria-pressed={!plat} onclick={()=>plat=''}>
+    <span class="rm-logo rm-logo-all"><svg viewBox="0 0 24 24" fill="#c4b5fd" aria-hidden="true"><path d={GRID_ICON}/></svg></span>
+    <span class="rm-pname">Todas</span>
+   </button>
+   {#each platList as p}
+   <button type="button" class="rm-mtile" class:on={plat===p} aria-pressed={plat===p} onclick={()=>plat=p}>
+    {@render platLogo(p)}
+    <span class="rm-pname">{p}</span>
+   </button>
+   {/each}
+  </div>
+  <div class="rm-mtypes" role="group" aria-label="Filtrar por tipo de servicio">
+   <button type="button" class="rm-mtype" class:on={!tipo} aria-pressed={!tipo} onclick={()=>tipo=''}>Todos</button>
+   {#each typeList as t}<button type="button" class="rm-mtype" class:on={tipo===t} aria-pressed={tipo===t} onclick={()=>tipo=t}>{t}</button>{/each}
+  </div>
+ </div>
+ <!-- Términos (v39): la caja grande de la v30/v37 se reemplaza por
+      la TIRA ÁMBAR de una línea de la idea B (en móvil, la tira
+      dorada de la idea C). El texto ÍNTEGRO de términos es el
+      mismo de siempre, sin cambiar ninguna regla: vive bajo la
+      tira y se despliega con «Ver todas las condiciones»; queda
+      siempre en el DOM de la página. -->
+ <div class="rm-stripwrap">
+  <button type="button" class="rm-strip" class:open={termsOpen} onclick={()=>termsOpen=!termsOpen} aria-expanded={termsOpen} aria-controls="rm-terms-full">
+   <svg class="rm-strip-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+   <svg class="rm-strip-icom" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4.5"/></svg>
+   <span class="rm-strip-txt">Servicios con garantía de <b>25 días</b> · Sin reembolsos · Entrega hasta <b>7 días</b></span>
+   <span class="rm-strip-txtm">Condiciones de la sección</span>
+   <span class="rm-strip-link">Ver todas las condiciones <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>
+   <span class="rm-strip-ver">Ver <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>
+  </button>
+  <div class="rm-termsfull" class:open={termsOpen} id="rm-terms-full">
+   <section class="rm-terms" aria-label="Términos y condiciones de servicios de redes">
+    <div class="rm-terms-head">
+     <span class="rm-terms-ico" aria-hidden="true">⚠</span>
+     <h2>Términos y condiciones de servicios de redes</h2>
+    </div>
+    <p class="rm-terms-intro">Antes de comprar servicios para redes sociales, revisa las condiciones de esta sección.</p>
+    <div class="rm-terms-box">
+     <h3>Condiciones principales</h3>
+     <ul>
+      <li><b>Garantía de 25 días:</b> aplica solo si se caen <b>todos</b> los seguidores de tu pedido.</li>
+      <li>Los servicios con bots pueden tener caídas y <b>no entran en la garantía</b>.</li>
+      <li><b>Sin reembolsos:</b> una vez que el servicio fue solicitado o ya inició, no se hacen reembolsos.</li>
+      <li>Si tu cuenta está <b>mal configurada</b> (privada o con datos incorrectos), el servicio puede detenerse y queda <b>sin garantía</b>.</li>
+      <li>El tiempo de entrega puede ser de <b>hasta 7 días</b>.</li>
+      <li>Todo uso de estos servicios es bajo <b>responsabilidad del comprador</b>.</li>
+      <li>Al comprar, <b>aceptas todos los términos y condiciones</b>.</li>
+     </ul>
+    </div>
+   </section>
   </div>
  </div>
  {#if err}<p class="err">{err}</p>
@@ -258,7 +362,8 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
   {@const shown=shownOpts(item)}
   <article class="rm-card" class:soldout={item.soldout}>
    <button class="rm-img" onclick={()=>openFicha(item)} aria-label="Ver {item.title}">
-    <img loading="lazy" decoding="async" width="880" height="495" src={item.photo} alt={item.title} onerror={e=>{e.currentTarget.src=item.image||item.fallbackImage||'/logo-vessel.webp'}}>
+    <img class="rm-imgbg" loading="lazy" decoding="async" alt="" aria-hidden="true" src={item.photo} onerror={e=>{e.currentTarget.src=item.image||item.fallbackImage||'/logo-vessel.webp'}}>
+    <img class="rm-imgfg" loading="lazy" decoding="async" width="880" height="495" src={item.photo} alt={item.title} onerror={e=>{e.currentTarget.src=item.image||item.fallbackImage||'/logo-vessel.webp'}}>
     {#if item.soldout}<span class="rm-agotado">AGOTADO</span>
     {:else if discOf(sel)}<span class="rm-badge disc">-{discOf(sel)}%</span>
     {:else if badgeOf(item)}<span class="rm-badge">{badgeOf(item)}</span>{/if}
@@ -300,8 +405,27 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
    se deforma traiga el servicio 2 o 20 variantes. Paleta del
    mockup: tarjeta oscura cálida, dorado suave en destacados y
    morado en botones y píldora elegida; foto limpia sin tinte. */
-/* Aviso de términos (v30), sin cambios de texto ni de reglas. */
-.rm-terms{margin:18px 0 2px;border:1px solid rgba(245,184,61,.45);background:linear-gradient(180deg,rgba(245,184,61,.07),rgba(245,184,61,.02));border-radius:18px;padding:18px 20px 16px}
+/* v39 (2026-12-21): filtros, términos y fotos según los mockups
+   elegidos por Miguel — PC idea B (logos redondos + segmentado +
+   tira ámbar) y móvil idea C (tarjetas con logo deslizables +
+   tarjeta vertical). La foto va COMPLETA (contain) sobre fondo
+   difuminado de sí misma: ya no se corta. */
+/* --- Tira de términos (v39) y texto íntegro desplegable --- */
+.rm-stripwrap{margin:2px 0 18px}
+.rm-strip{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:linear-gradient(90deg,rgba(245,184,61,.14),rgba(245,184,61,.05));border:1px solid rgba(245,184,61,.5);border-radius:13px;padding:12px 18px;color:#f3e3bb;font-family:inherit;font-size:14.5px;line-height:1.35;cursor:pointer}
+.rm-strip:hover{border-color:rgba(245,184,61,.85)}
+.rm-strip-ico{flex:none;color:#f5b83d}
+.rm-strip-icom{display:none;flex:none;color:#f5b83d}
+.rm-strip-txt b{color:#ffc95e}
+.rm-strip-txtm{display:none}
+.rm-strip-link{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:5px;color:#ffc95e;font-weight:700;white-space:nowrap}
+.rm-strip-ver{display:none}
+.rm-strip.open .rm-strip-link svg{transform:rotate(90deg)}
+.rm-termsfull{display:none;margin-top:10px}
+.rm-termsfull.open{display:block}
+/* Texto íntegro de términos (v30), sin cambios de texto ni de
+   reglas; ahora vive dentro del desplegable de la tira. */
+.rm-terms{border:1px solid rgba(245,184,61,.45);background:linear-gradient(180deg,rgba(245,184,61,.07),rgba(245,184,61,.02));border-radius:18px;padding:18px 20px 16px}
 .rm-terms-head{display:flex;align-items:center;gap:11px}
 .rm-terms-ico{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:rgba(245,184,61,.16);border:1px solid rgba(245,184,61,.55);font-size:17px;line-height:1}
 .rm-terms-head h2{margin:0;font-size:19.5px;font-weight:800;line-height:1.25;color:#fff}
@@ -312,20 +436,26 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
 .rm-terms-box li{position:relative;padding:4.5px 0 4.5px 22px;font-size:14.5px;line-height:1.55;color:#dfe5f8}
 .rm-terms-box li::before{content:"◆";position:absolute;left:2px;top:5px;font-size:10px;color:#f5b83d}
 .rm-terms-box li b{color:#fff}
-@media(max-width:760px){
- .rm-terms{padding:15px 14px 13px;border-radius:16px}
- .rm-terms-head h2{font-size:16.5px}
- .rm-terms-box{padding:12px 13px 10px}
- .rm-terms-box li{font-size:13.8px}
-}
-/* Filtros en píldoras */
-.rm-filters{display:flex;flex-direction:column;gap:9px;margin:14px 0 18px}
-.rm-frow{display:flex;flex-wrap:wrap;gap:8px}
-.rm-fpill{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.16);color:#dfe5f8;font-family:inherit;font-weight:800;font-size:13.5px;padding:8px 14px;border-radius:999px;cursor:pointer}
-.rm-fpill em{font-style:normal;background:rgba(255,255,255,.09);border-radius:999px;padding:1px 8px;font-size:12px;color:#a8b3cf}
-.rm-fpill:hover{border-color:rgba(255,255,255,.4)}
-.rm-fpill.on{border-color:#a855f7;color:#fff;background:rgba(147,51,234,.16)}
-.rm-fpill.on em{background:rgba(147,51,234,.3);color:#e9d5ff}
+/* --- Filtros PC (v39, idea B): logos redondos + segmentado --- */
+.rm-fbar{display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:14px 18px 12px;margin:14px 0 16px}
+.rm-plats{display:flex;flex-wrap:wrap;gap:8px 13px;flex:1 1 auto;min-width:270px}
+.rm-plat{display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;padding:4px 2px;cursor:pointer;font-family:inherit;min-width:72px}
+.rm-logo{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(255,255,255,.16);flex:none;overflow:hidden}
+.rm-logo svg{width:30px;height:30px;display:block}
+.rm-logo-all{background:#241a3a}
+.rm-logotxt{font-size:12px;font-weight:900;font-style:italic;letter-spacing:.3px;line-height:1}
+.rm-pname{font-size:13px;font-weight:700;color:#dfe5f8;line-height:1.1}
+.rm-pcount{font-size:11px;color:#8f89a3;line-height:1.1}
+.rm-plat:hover .rm-logo{border-color:rgba(255,255,255,.45)}
+.rm-plat.on .rm-logo{box-shadow:0 0 0 2px #f5c56b,0 0 18px rgba(245,197,107,.45);border-color:transparent}
+.rm-plat.on .rm-pname{color:#fff}
+.rm-plat.on .rm-pcount{color:#f5c56b}
+.rm-seg{display:flex;flex-wrap:wrap;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);border-radius:999px;padding:4px;gap:2px;flex:none;margin-left:auto}
+.rm-segbtn{border:0;background:transparent;color:#cfd6f2;font-family:inherit;font-weight:700;font-size:13.5px;padding:8px 15px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.rm-segbtn:hover{color:#fff}
+.rm-segbtn.on{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;box-shadow:0 4px 12px rgba(147,51,234,.35)}
+/* --- Filtros MÓVIL (v39, idea C): solo visibles ≤760px --- */
+.rm-mfilters{display:none}
 /* Rejilla y tarjeta ancha — v37 FIEL AL MOCKUP M: tarjeta oscura
    cálida sin padding (la foto cálida por plataforma sangra a todo
    el alto a la izquierda), centro con etiqueta «PLATAFORMA ·
@@ -335,21 +465,26 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
    «Comprar» en degradado morado, «Agregar al carrito» oscuro con
    borde y la nota «Compra protegida». Dorado suave solo en la
    píldora destacada sobre la foto. Formato fijo: la tarjeta no se
-   deforma traiga el servicio 2 o 20 variantes. */
+   deforma traiga el servicio 2 o 20 variantes. v39: la foto va
+   COMPLETA con contain sobre su propio fondo difuminado y la
+   columna es más ancha (272px). */
 .rm-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
 @media(max-width:1150px){.rm-grid{grid-template-columns:1fr}}
 .rm-card{display:flex;background:linear-gradient(180deg,#181221,#120d1a);border:1px solid rgba(245,197,107,.16);border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.38)}
 .rm-card.soldout{opacity:.75}
-.rm-img{position:relative;flex:none;width:224px;align-self:stretch;border:0;padding:0;overflow:hidden;background:#0b0d16;cursor:pointer;display:block}
-.rm-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.rm-badge{position:absolute;top:10px;left:10px;background:linear-gradient(135deg,#f5c56b,#e8a33d);color:#2a1a02;font-size:11px;font-weight:800;letter-spacing:.5px;padding:4px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.rm-img{position:relative;flex:none;width:272px;align-self:stretch;border:0;padding:0;overflow:hidden;background:#0b0d16;cursor:pointer;display:block}
+.rm-imgbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(22px) brightness(.62) saturate(1.25);transform:scale(1.25);display:block}
+.rm-imgfg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.rm-img::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(11,13,22,.16),transparent 30%,transparent 70%,rgba(11,13,22,.26));pointer-events:none}
+.rm-badge{position:absolute;z-index:2;top:10px;left:10px;background:linear-gradient(135deg,#f5c56b,#e8a33d);color:#2a1a02;font-size:11px;font-weight:800;letter-spacing:.5px;padding:4px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
 .rm-badge.disc{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff}
-.rm-chip{position:absolute;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:6px;background:rgba(8,6,14,.8);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800;color:#f7f5ff}
+.rm-chip{position:absolute;z-index:2;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:6px;background:rgba(8,6,14,.8);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800;color:#f7f5ff}
 .rm-dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
-.rm-agotado{position:absolute;top:10px;left:10px;background:#e5484d;color:#fff;font-size:11px;font-weight:800;letter-spacing:1px;padding:4px 9px;border-radius:8px}
+.rm-agotado{position:absolute;z-index:2;top:10px;left:10px;background:#e5484d;color:#fff;font-size:11px;font-weight:800;letter-spacing:1px;padding:4px 9px;border-radius:8px}
 .rm-main{flex:1;min-width:0;display:flex;flex-direction:column;padding:16px 18px}
-.rm-kicker{display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#a89ec2}
+.rm-kicker{display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#a89ec2;white-space:nowrap}
 .rm-kicker svg{flex:none}
+.rm-kicker span{overflow:hidden;text-overflow:ellipsis}
 .rm-main h3{margin:0;font-size:23px;font-weight:800;line-height:1.2}
 .rm-title{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rm-title:hover{color:#fff;text-decoration:underline}
@@ -379,21 +514,57 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
 .rm-addbtn:disabled{opacity:.55;cursor:default}
 .rm-safe{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:#8f89a3}
 .rm-sk{pointer-events:none;min-height:196px}
-.rm-sk-img{flex:none;width:224px;background:#171a2c}
+.rm-sk-img{flex:none;width:272px;background:#171a2c}
 .rm-sk-main{flex:1;padding:16px 18px}
 .rm-sk-line{height:13px;border-radius:6px;background:#171a2c;margin:12px 0 0}
 .rm-sk-line.short{width:45%}
 @media(max-width:760px){
+ /* Tira de términos: versión corta de la idea C */
+ .rm-strip{padding:12px 14px;font-size:13.5px;border-radius:12px}
+ .rm-strip-ico{display:none}
+ .rm-strip-icom{display:block}
+ .rm-strip-txt{display:none}
+ .rm-strip-txtm{display:inline;color:#f3e3bb;font-weight:600}
+ .rm-strip-link{display:none}
+ .rm-strip-ver{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:4px;color:#ffc95e;font-weight:700;white-space:nowrap}
+ .rm-strip.open .rm-strip-ver svg{transform:rotate(90deg)}
+ .rm-terms{padding:15px 14px 13px;border-radius:16px}
+ .rm-terms-head h2{font-size:16.5px}
+ .rm-terms-box{padding:12px 13px 10px}
+ .rm-terms-box li{font-size:13.8px}
+ /* Filtros: fuera la barra PC, entran las tarjetas de la idea C */
+ .rm-fbar{display:none}
+ .rm-mfilters{display:block;margin:12px 0 14px}
+ .rm-mplats{display:flex;gap:10px;overflow-x:auto;padding:2px 14px 8px 2px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent 100%);mask-image:linear-gradient(90deg,#000 88%,transparent 100%)}
+ .rm-mplats::-webkit-scrollbar{display:none}
+ .rm-mtile{flex:none;width:92px;display:flex;flex-direction:column;align-items:center;gap:7px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.13);border-radius:16px;padding:13px 6px 11px;cursor:pointer;font-family:inherit}
+ .rm-mtile .rm-logo{width:42px;height:42px}
+ .rm-mtile .rm-logo svg{width:23px;height:23px}
+ .rm-mtile .rm-logotxt{font-size:9px}
+ .rm-mtile .rm-pname{font-size:12.5px;font-weight:700;color:#dfe5f8;line-height:1.1}
+ .rm-mtile.on{background:linear-gradient(135deg,#7c3aed,#9333ea);border-color:transparent;box-shadow:0 6px 18px rgba(147,51,234,.35)}
+ .rm-mtile.on .rm-pname{color:#fff}
+ .rm-mtypes{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+ .rm-mtypes::-webkit-scrollbar{display:none}
+ .rm-mtype{flex:none;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.16);color:#dfe5f8;font-family:inherit;font-weight:800;font-size:13px;padding:8px 14px;border-radius:999px;cursor:pointer;white-space:nowrap}
+ .rm-mtype.on{background:linear-gradient(135deg,#f5c56b,#e8a33d);border-color:transparent;color:#2a1a02}
+ /* Tarjeta vertical (idea C): foto arriba completa, precio y
+    botones en una fila al pie */
  .rm-card{flex-direction:column}
- .rm-img{width:100%;height:172px;align-self:auto}
+ .rm-img{width:100%;height:auto;aspect-ratio:2.105;align-self:auto}
  .rm-main{padding:14px 15px}
  .rm-main h3{font-size:20px}
- .rm-buy{width:auto;border-left:0;border-top:1px solid rgba(255,255,255,.08);padding:13px 15px 15px;flex-direction:row;align-items:center;flex-wrap:wrap;text-align:left;justify-content:flex-start}
- .rm-desde{width:100%}
- .rm-price{margin-right:auto}
- .rm-varname,.rm-old{width:100%}
- .rm-buybtn,.rm-addbtn{flex:1}
- .rm-safe{width:100%}
+ .rm-pills{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent 100%);mask-image:linear-gradient(90deg,#000 90%,transparent 100%)}
+ .rm-pills::-webkit-scrollbar{display:none}
+ .rm-pill{flex:none}
+ .rm-buy{width:auto;border-left:0;border-top:1px solid rgba(255,255,255,.08);padding:13px 15px 15px;display:grid;grid-template-columns:minmax(0,auto) 1fr 1fr;grid-template-areas:"desde desde desde" "price buy add" "var buy add" "old buy add" "safe safe safe";align-items:center;column-gap:10px;row-gap:3px;text-align:left}
+ .rm-desde{grid-area:desde}
+ .rm-price{grid-area:price}
+ .rm-varname{grid-area:var}
+ .rm-old{grid-area:old}
+ .rm-buybtn{grid-area:buy;height:100%;min-height:48px}
+ .rm-addbtn{grid-area:add;height:100%;min-height:48px;font-size:12.5px;line-height:1.25;text-align:center;padding:9px 6px}
+ .rm-safe{grid-area:safe;justify-content:flex-start;margin-top:4px}
  .rm-sk-img{width:100%;height:120px}
 }
 </style>
