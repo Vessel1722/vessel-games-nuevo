@@ -292,7 +292,11 @@ function withRd(it){
  if(rdLink.trim())it.delivery=rdLink.trim();
  if(rdIsComments){const ls=rdTexts.split('\n').map(s=>s.trim()).filter(Boolean);if(ls.length)it.region=ls.join('\n')}
  return it}
-function open(x){detail=x;customQty='';rdGroup='';rdLink='';rdTexts='';rdTerms=false;selOpt=(x.options||[]).find(o=>o.price===x.price)||x.options?.[0]||null}
+function open(x){detail=x;customQty='';rdGroup='';rdLink='';rdTexts='';rdTerms=false;selOpt=(x.options||[]).find(o=>o.price===x.price)||x.options?.[0]||null;
+ /* Apertura desde la píldora «Personalizado» de la tarjeta: el cliente
+    cae directo en la caja de cantidad personalizada (visible, con el
+    campo enfocado y un pulso dorado breve que la resalta). */
+ if(x?.focusCustom)setTimeout(()=>{const i=document.querySelector('#rc-cq');if(!i)return;i.scrollIntoView({block:'nearest'});i.focus({preventScroll:true});const b=i.closest('.rc-custom');if(b)b.animate([{boxShadow:'0 0 0 3px rgba(238,194,122,.9),0 4px 16px rgba(147,51,234,.3)'},{boxShadow:'0 0 0 0 rgba(238,194,122,0),0 4px 16px rgba(147,51,234,.3)'}],{duration:1100,easing:'ease-out'})},90)}
 let toastT;function confirmAdd(item){addCart(item);detail=null;toast='✓ Agregado al carrito: '+item.title;clearTimeout(toastT);toastT=setTimeout(()=>toast='',3200)}
 /* Diseño B: el botón fijo de la izquierda (y la barra móvil) agrega la
    variante ELEGIDA; el + de cada tarjeta de variante agrega ESA
@@ -484,10 +488,11 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
    {#if customCtx}
    <div class="rc-or">O escribe tu cantidad</div>
    <div class="rc-custom" class:on={!!customOpt} class:bad={customBad}>
-    <div class="rc-ctxt"><div class="rc-ct">Cantidad personalizada</div>
-     <div class="rc-cr">Entre {customCtx.min.toLocaleString('es-MX')} y {customCtx.max>=2147483647?'sin límite práctico':customCtx.max.toLocaleString('es-MX')} · ${rdRate.toFixed(2)} c/u</div></div>
-    <div class="rc-field"><input id="rc-cq" type="text" inputmode="numeric" autocomplete="off" aria-label="Cantidad personalizada" placeholder={customCtx.min.toLocaleString('es-MX')} value={customQty} oninput={e=>customQty=e.currentTarget.value.replace(/[^\d]/g,'')}><span>{customCtx.packs[0].opt?rcUnit(customCtx.packs[0].opt):''}</span></div>
-    <span class="rc-cp">{#if customCalc}{money(customCalc.price)}{:else if customBad}Fuera de rango{:else}Tu total en vivo{/if}</span>
+    <div class="rc-cr">Entre {customCtx.min.toLocaleString('es-MX')} y {customCtx.max>=2147483647?'sin límite práctico':customCtx.max.toLocaleString('es-MX')} · ${rdRate.toFixed(2)} c/u</div>
+    <div class="rc-crow">
+     <div class="rc-field"><input id="rc-cq" type="text" inputmode="numeric" autocomplete="off" aria-label="Cantidad personalizada" placeholder={customCtx.min.toLocaleString('es-MX')} value={customQty} oninput={e=>customQty=e.currentTarget.value.replace(/[^\d]/g,'')}><span>{customCtx.packs[0].opt?rcUnit(customCtx.packs[0].opt):''}</span></div>
+     <span class="rc-cp">{#if customCalc}{money(customCalc.price)}{:else if customBad}Fuera de rango{:else}Tu total en vivo{/if}</span>
+    </div>
    </div>
    {#if customBad}<p class="rc-err">Escribe una cantidad entre {customCtx.min.toLocaleString('es-MX')} y {customCtx.max.toLocaleString('es-MX')} para poder comprar.</p>{/if}
    {/if}
