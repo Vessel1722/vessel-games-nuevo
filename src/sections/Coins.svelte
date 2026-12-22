@@ -79,11 +79,13 @@ function selIdx(it){const v=sel[it.id];return (v!=null&&it.options[v])?v:(it.rec
 /* Píldoras legendarias por moneda (marco imagen sin texto + texto en
    vivo, posiciones medidas sobre cada marco): tx = izquierda del
    texto, bl/bw = izquierda/ancho del botón dorado, ar = proporción. */
-const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.5,bl:69.3,bw:18.7,ar:'1500/434'},
-'warzone':{img:'marco-warzone',tx:29,bl:69.6,bw:20.3,ar:'1500/399'},
-'fortnite':{img:'marco-fortnite',tx:25,bl:68.3,bw:21.8,ar:'1500/425'},
-'halo':{img:'marco-halo',tx:18.5,bl:69.9,bw:16.6,ar:'1500/389'},
-'robux':{img:'marco-robux',tx:18,bl:68.4,bw:20.2,ar:'1500/411'}};
+const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.5,bl:69.3,bw:18.7,ar:'1500/434',tt:24.3},
+'warzone':{img:'marco-warzone',tag:'marco-warzone-tag',tx:29,bl:69.6,bw:20.3,ar:'1500/399',tt:22.4},
+'fortnite':{img:'marco-fortnite',tag:'marco-fortnite-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.3},
+'halo':{img:'marco-halo',tag:'marco-halo-tag',tx:18.5,bl:69.9,bw:16.6,ar:'1500/389',tt:23},
+'roblox':{img:'marco-robux',tag:'marco-robux-tag',tx:18,bl:68.4,bw:20.2,ar:'1500/411',tt:22},
+'mlbb':{img:'marco-ml',tag:'marco-ml-tag',tx:22.3,bl:70.4,bw:14.9,ar:'1500/405',tt:22.3},
+'fc':{img:'marco-fc',tag:'marco-fc-tag',tx:25.4,bl:68.2,bw:21,ar:'1500/367',tt:24.4}};
 </script>
 <div class="coins-g">
  <!-- v36: COINS abre con el MISMO Banner de las demás secciones (antes
@@ -124,7 +126,7 @@ const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.
           placa y botón van en vivo encima, así los precios se siguen
           leyendo de la base y editando en el panel. El marco con placa
           va solo en el paquete recomendado. -->
-     <div class="ff-pack" style="--bg:url('/pildoras/{i===active.rec&&LEG[active.season].tag?LEG[active.season].tag:LEG[active.season].img}.webp');--tx:{LEG[active.season].tx}%;--bl:{LEG[active.season].bl}%;--bw:{LEG[active.season].bw}%;--ar:{LEG[active.season].ar}">
+     <div class="ff-pack" style="--bg:url('/pildoras/{i===active.rec&&LEG[active.season].tag?LEG[active.season].tag:LEG[active.season].img}.webp');--tx:{LEG[active.season].tx}%;--bl:{LEG[active.season].bl}%;--bw:{LEG[active.season].bw}%;--ar:{LEG[active.season].ar};--tt:{LEG[active.season].tt||24.3}%">
       <button class="ff-main" disabled={active.soldout} onclick={()=>buyPack(active,i)} title="Comprar" aria-label="Comprar: {o.name}">
        <span class="ff-txt">{o.name} <span class="ff-sep">•</span> {#key cur}<b>{money(o.price).replace(/ (MXN|USD)$/,'')}</b>{/key}</span>
        <span class="ff-cta">{active.cta}</span>
@@ -179,5 +181,5 @@ const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.
 .ff-txt .ff-sep{opacity:.75}
 .ff-txt b{color:#ffcd3c;font-size:1.15em}
 .ff-cta{position:absolute;left:var(--bl,69.3%);width:var(--bw,18.7%);top:54.6%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:0;white-space:nowrap}
-.ff-tag{position:absolute;left:49.3%;top:24.3%;transform:translate(-50%,-50%);font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:.05em;white-space:nowrap}
+.ff-tag{position:absolute;left:49.3%;top:var(--tt,24.3%);transform:translate(-50%,-50%);font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:.05em;white-space:nowrap}
 </style>
