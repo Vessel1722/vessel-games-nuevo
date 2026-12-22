@@ -20,7 +20,7 @@ function normalize(x){
   :[br?.description||ins?.description||car?.description||x.bundle?.info,br?.rarity?.displayValue].filter(Boolean).join(' · ');
  return{id:'fn-'+(x.offerId||section+'|'+title),title,_sp:searchPrep(title+' '+detail+' '+section),image,price:pesos(x.finalPrice),
   list:x.regularPrice>x.finalPrice?pesos(x.regularPrice):null,tag:'Fortnite',categoryLabel:'Fortnite',
-  delivery:'Regalo a tu cuenta de Epic',region:'Global · cuenta Epic',
+  delivery:'Se entrega en cuenta nueva',region:'Cuenta nueva',
   desc:[type,detail,Number(x.finalPrice).toLocaleString('es-MX')+' pavos'].filter(Boolean).join(' · '),
   tags:[type,section].filter(Boolean),rank:x.layout?.rank??-999,priority:x.sortPriority||0,section};
 }
