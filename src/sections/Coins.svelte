@@ -1,5 +1,6 @@
 <script>
 import {products,money,addCart,minPrice} from '../data.js';
+import Banner from '../Banner.svelte';
 import {SUPA,ANON} from '../config.js';
 let {onopen,onbuy}= $props();let items=$state([]),addedKey=$state(''),cur=$state(0),err=$state(''),activeId=$state('');
 import {onMount} from 'svelte';
@@ -71,10 +72,11 @@ function buyPack(it,i){
 }
 </script>
 <div class="coins-g">
- <div class="coins-g-head">
-  <div><h1>COINS</h1><p>Recargas y monedas para tus juegos</p></div>
-  <span class="coins-g-pill">Precio final en MXN</span>
- </div>
+ <!-- v36: COINS abre con el MISMO Banner de las demás secciones (antes
+      era un encabezado de texto plano y era la única sección sin su
+      Vesselito). Debajo quedan intactos: píldoras de monedas, banner
+      de evento por moneda y paquetes. -->
+ <Banner title="COINS" icon="🪙" sub="Recargas y monedas para tus juegos: diamantes, CODPoints, Pavos y más, por ID o en código." line="Free Fire · Warzone · Fortnite · Halo · Roblox · Mobile Legends · FC 27" benefits={["Entrega inmediata","Precio final en MXN"]} color="#fbbf24" img="/pose-coins.webp" sec="coins" pill="COINS"/>
  {#if err}<div class="err-block"><p class="err">{err}</p><button class="cta" onclick={cargar}>Reintentar</button></div>
  {:else if !items.length}<div class="g-banner skeleton" aria-busy="true"><div class="g-main"><span class="sk-line"></span><span class="sk-line short"></span><span class="sk-line"></span></div></div>
  {:else}

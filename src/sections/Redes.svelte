@@ -1,16 +1,24 @@
 <script>
-import {products,supa,money,img,addCart,minPrice} from '../data.js';
+import {products,supa,money,addCart,minPrice} from '../data.js';
 import {serviceImage,serviceFallback} from '../service-images.js';
 import {hashParts} from '../urlstate.js';
 import Banner from '../Banner.svelte';
 import {onMount} from 'svelte';
 let {onopen,onbuy,title='Redes',sub='',line='',benefits=[],color='#ec4899',img:bannerImg='/pose-redes.webp',sec='redes',icon='📱',pill='REDES'}= $props();
-/* Sección Redes — diseño M «tarjetas anchas» (elegido por Miguel el
-   2026-12-21; REEMPLAZA al K «neón gaming» + K1 «tarjeta
+/* Sección Redes — diseño M «tarjetas anchas» FIEL AL MOCKUP
+   (v37, 2026-12-21: Miguel eligió el diseño M por el mockup
+   «Opción M», pero la v35 dejó las fotos estilo G y la paleta
+   K-B y la rechazó en vivo — «no veo las mismas imagenes y el
+   diseño y el color tambien cambiaron». La v37 rehace la tarjeta
+   como el mockup: foto cálida por plataforma a todo el alto,
+   etiqueta «PLATAFORMA · TIPO», columna de precio separada,
+   «Comprar» con degradado morado y dorado suave en destacados.)
+   REEMPLAZA al K «neón gaming» + K1 «tarjeta
    expandible» del mismo día: ya en producción, el K no le gustó
    cómo se ve). Tarjetas horizontales ANCHAS, 2 por fila en PC y 1
    en móvil, con FORMATO FIJO idéntico para todo servicio:
-   foto estilo G a la izquierda; al centro título, línea meta
+   foto cálida por plataforma a la izquierda; al centro etiqueta,
+   título, línea meta
    (refill/entrega reales) y UNA fila de píldoras de cantidad con
    MÁXIMO 4 cantidades + píldora final «+N más» si hay más; a la
    derecha el bloque de precio (se actualiza al elegir píldora)
@@ -23,9 +31,9 @@ let {onopen,onbuy,title='Redes',sub='',line='',benefits=[],color='#ec4899',img:b
    «+N más» y el clic en foto/título la abren.
    Filtros en píldoras arriba (plataformas, y tipos en un segundo
    renglón), contando TARJETAS; sustituyen a la barra lateral.
-   Paleta: se conserva el tratamiento K-B «plataforma suave»
-   (foto limpia sin tinte; el color de la plataforma solo en el
-   borde fino, el chip y el precio; botones oscuros neutros).
+   Paleta v37 (la del mockup): tarjeta oscura cálida, foto limpia
+   sin tinte, dorado suave en la píldora destacada sobre la foto
+   y morado en botones y en la píldora elegida.
    Los datos son los mismos de la tienda: products('redes') con
    su fusión real (46 tarjetas / 52 servicios). Comprar/Agregar
    actúan sobre la variante elegida en las píldoras (la más
@@ -66,6 +74,17 @@ const PLAT_ICON={
  Twitch:'M4.3 1L1.5 5.7v15.8h5.6V24h2.9l2.5-2.5h3.9L21.9 16V1H4.3zm15.7 13.6l-3 3h-4.8l-2.5 2.5v-2.5H5.3V3h14.7v11.6zM16.9 6.9v5.6h-2V6.9h2zm-5.3 0v5.6h-2V6.9h2z',
  Telegram:'M21.9 4.4l-3.1 14.7c-.2 1-.8 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-5L18.6 6.9c.4-.4-.1-.6-.6-.2L6.6 13.9 2.1 12.5c-1-.3-1-1 .2-1.4l17.6-6.8c.8-.3 1.5.2 2 .7z',
  X:'M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.3l7.3-8.3L2.8 2h6.4l4.4 5.9L18.9 2zm-1.1 18.1h1.7L8.1 3.8H6.3l11.5 16.3z'};
+/* Fotos NUEVAS estilo mockup M (v37, 2026-12-21): Miguel aprobó
+   el diseño M por el MOCKUP, pero la v35 dejó las fotos estilo G
+   y la paleta K-B y lo rechazó en vivo («no veo las mismas
+   imagenes y el diseño y el color tambien cambiaron»). Ahora cada
+   tarjeta usa una foto cálida por PLATAFORMA — mano sosteniendo
+   un teléfono que muestra la app, luz dorada sobre fondo oscuro,
+   como las del mockup — generadas en public/redes-m/. Nada de
+   fotos estilo G con texto impreso en las tarjetas (esas quedan
+   solo como portadas del banner de sección). */
+const PLAT_PHOTO={Instagram:'/redes-m/instagram.webp',TikTok:'/redes-m/tiktok.webp',Facebook:'/redes-m/facebook.webp',YouTube:'/redes-m/youtube.webp',Spotify:'/redes-m/spotify.webp',X:'/redes-m/x.webp',Twitch:'/redes-m/twitch.webp',Telegram:'/redes-m/telegram.webp',Kick:'/redes-m/kick.webp'};
+const photoOf=p=>PLAT_PHOTO[p]||'/redes-m/instagram.webp';
 /* Misma lectura de plataforma que data.js: «IG …» cuenta como
    Instagram y el resto manda por la primera palabra del título. */
 const platformOf=t=>/^ig\b/i.test(String(t||''))?'Instagram':(String(t||'').trim().split(/\s+/)[0]||'Redes');
@@ -79,6 +98,7 @@ $effect(()=>{loaded=false;items=[];err='';selMap={};
  products('redes').then(d=>{
   items=d.map((p,i)=>{const opts=(p.options||[]).filter(o=>o.price>0);
    return{id:'redes-'+p.id,title:p.title,platform:platformOf(p.title),type:typeOf(p.title),
+    photo:photoOf(platformOf(p.title)),
     image:serviceImage('redes',p.title),fallbackImage:serviceFallback('redes'),watermark:true,
     price:minPrice(p),from:opts.length>1,tag:'Redes',categoryLabel:'Redes',options:opts,
     desc:p.description,refill:p.refill||'',delivery:'Entrega a tu usuario o enlace',region:'Global',
@@ -132,16 +152,35 @@ function selOpt(item){const shown=shownOpts(item);if(!shown.length)return null;
  const picked=n?shown.find(o=>o.name===n):null;
  return picked||shown.find(o=>o.price===item.price)||shown[0]}
 function pick(item,o){selMap[item.id]=o.name}
-/* Etiqueta de la píldora: cantidad + unidad del servicio («5,000
-   Guardados»). En fusionadas el nombre de la variante ya trae el
-   tipo («Estándar · 500»): se quita el tipo (en la ficha va como
-   encabezado de grupo) y queda la cantidad. Si el nombre no es
-   una cantidad pura, se muestra tal cual. */
+/* Precio partido como en el mockup M: monto grande y moneda
+   chica al lado, siempre partido desde money() (una sola fuente:
+   un solo «MXN», sin sufijos a mano). */
+const moneyParts=v=>{const p=money(v).split(' ');return{n:p[0],c:p.slice(1).join(' ')}};
+/* Descuento REAL de la variante elegida, para la píldora sobre
+   la foto (el «-15%» del mockup): solo aparece si los datos
+   traen precio anterior mayor; no se inventa ningún porcentaje. */
+const discOf=o=>o&&+o.old_price>+o.price?Math.round((1-o.price/+o.old_price)*100):0;
+/* Etiqueta de la píldora: SOLO la cantidad, como en el mockup
+   («100», «500», «1,000», «5,000»). Se quita el prefijo de grupo
+   en fusionadas («Estándar · 500» → «500», el grupo va como
+   encabezado en la ficha) y la unidad cuando repite la del
+   servicio («1,000 Seguidores» → «1,000»: el título de la tarjeta
+   ya dice el servicio). Si el nombre no es una cantidad con
+   unidad del servicio («15 min en vivo»), se muestra tal cual.
+   Las píldoras compactas mantienen la fila en un solo renglón y
+   la tarjeta con el mismo alto traiga 2 o 20 variantes. */
 function unitOf(item){return item.title.startsWith(item.platform+' ')?item.title.slice(item.platform.length+1):item.title}
 function rowLabel(item,o){let n=String(o.name||'');
  if(o.variant&&n.startsWith(o.variant+' · '))n=n.slice(o.variant.length+3);
  n=n.trim();
- return /^[\d][\d.,\s]*(k|mil)?$/i.test(n)?n+' '+unitOf(item):n}
+ const unit=unitOf(item);
+ if(unit&&n.endsWith(' '+unit))n=n.slice(0,-(unit.length+1)).trim();
+ return n}
+/* Píldora dorada sobre la foto (el destacado del mockup): solo
+   con un dato real que valga la pena — el refill del servicio.
+   «Disponible» (el badge por defecto) y «Refill no indicado» no
+   se muestran: serían ruido, no un destacado. */
+const badgeOf=item=>/^Refill/.test(item.badge||'')&&!/no indicado/i.test(item.badge)?item.badge:'';
 /* Línea meta de la tarjeta: refill real del servicio; en
    fusionadas, «Refill disponible» si alguna variante lo trae. */
 function refillLine(item){const r=String(item.refill||'');
@@ -215,34 +254,36 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
  {:else}
  <div class="rm-grid">
   {#each view as item (item.id)}
-  {@const st=styleOf(item.platform)}
   {@const sel=selOpt(item)}
   {@const shown=shownOpts(item)}
-  <article class="rm-card" class:soldout={item.soldout} style="--ac:{st.ac};--ac2:{st.ac2};--gl:{st.gl}">
+  <article class="rm-card" class:soldout={item.soldout}>
    <button class="rm-img" onclick={()=>openFicha(item)} aria-label="Ver {item.title}">
-    <img loading="lazy" decoding="async" width="1200" height="750" src={img(item.image,640)} alt={item.title} onerror={e=>{e.currentTarget.src=item.fallbackImage||'/logo-vessel.webp'}}>
-    <span class="rm-shade"></span>
+    <img loading="lazy" decoding="async" width="880" height="495" src={item.photo} alt={item.title} onerror={e=>{e.currentTarget.src=item.image||item.fallbackImage||'/logo-vessel.webp'}}>
+    {#if item.soldout}<span class="rm-agotado">AGOTADO</span>
+    {:else if discOf(sel)}<span class="rm-badge disc">-{discOf(sel)}%</span>
+    {:else if badgeOf(item)}<span class="rm-badge">{badgeOf(item)}</span>{/if}
     <span class="rm-chip">{#if PLAT_ICON[item.platform]}<svg viewBox="0 0 24 24" width="14" height="14" fill={PLAT_COLOR[item.platform]||'#8b5cf6'} aria-hidden="true"><path d={PLAT_ICON[item.platform]}/></svg>{:else}<span class="rm-dot" style="background:{PLAT_COLOR[item.platform]||'#8b5cf6'}"></span>{/if}{item.platform}</span>
-    {#if item.soldout}<span class="rm-agotado">AGOTADO</span>{/if}
    </button>
    <div class="rm-main">
+    <p class="rm-kicker">{#if PLAT_ICON[item.platform]}<svg viewBox="0 0 24 24" width="15" height="15" fill={PLAT_COLOR[item.platform]||'#8b5cf6'} aria-hidden="true"><path d={PLAT_ICON[item.platform]}/></svg>{/if}<span>{item.platform} · {item.type}</span></p>
     <h3><button class="rm-title" onclick={()=>openFicha(item)}>{item.title}</button></h3>
-    <p class="rm-meta">{refillLine(item)} · {item.delivery}</p>
+    <p class="rm-meta"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>{refillLine(item)}</span></p>
     {#if shown.length}
     <div class="rm-pills">
      {#each shown as o}<button type="button" class="rm-pill" class:on={sel===o} aria-pressed={sel===o} onclick={()=>pick(item,o)}>{rowLabel(item,o)}</button>{/each}
      {#if item.options.length>shown.length}<button type="button" class="rm-pill more" onclick={()=>openFicha(item)}>+{item.options.length-shown.length} más</button>{/if}
     </div>
     {/if}
+    <p class="rm-del"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>{item.delivery}</span></p>
    </div>
    <div class="rm-buy">
-    <span class="rm-pricebox">
-     <span class="rm-desde">{sel&&sel.price===item.price?'DESDE':'PRECIO'}</span>
-     {#key cur}<span class="rm-price">{money(sel?.price??item.price)}</span>{/key}
-     {#if sel?.old_price&&sel.old_price>sel.price}<s class="rm-old">{money(sel.old_price)}</s>{/if}
-    </span>
-    <button type="button" class="rm-buybtn" disabled={item.soldout} onclick={()=>buyOpt(item,sel)}>{item.soldout?'Sin existencia':'Comprar'}</button>
-    <button type="button" class="rm-addbtn" disabled={item.soldout} onclick={()=>addOpt(item,sel)}>{sel&&addedKey===item.id+'-'+sel.name?'✓ Agregado':'+ Agregar al carrito'}</button>
+    <span class="rm-desde">{sel&&sel.price===item.price?'Desde':'Precio'}</span>
+    {#key cur}{@const mp=moneyParts(sel?.price??item.price)}<span class="rm-price">{mp.n}{#if mp.c}<small>{mp.c}</small>{/if}</span>{/key}
+    {#if sel}<span class="rm-varname">{rowLabel(item,sel)}</span>{/if}
+    {#if sel?.old_price&&sel.old_price>sel.price}<s class="rm-old">{money(sel.old_price)}</s>{/if}
+    <button type="button" class="rm-buybtn" disabled={item.soldout} onclick={()=>buyOpt(item,sel)}>{item.soldout?'Sin existencia':'Comprar'} {#if !item.soldout}<span aria-hidden="true">→</span>{/if}</button>
+    <button type="button" class="rm-addbtn" disabled={item.soldout} onclick={()=>addOpt(item,sel)}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1.4"/><circle cx="19" cy="21" r="1.4"/><path d="M2.5 3h2l2.6 12.4a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>{sel&&addedKey===item.id+'-'+sel.name?'✓ Agregado':'Agregar al carrito'}</button>
+    <span class="rm-safe"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Compra protegida</span>
    </div>
   </article>
   {/each}
@@ -250,13 +291,15 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
  {/if}
 </div>
 <style>
-/* Diseño M «tarjetas anchas» (2026-12-21): tarjetas horizontales
-   de formato fijo, 2 por fila en PC y 1 en móvil. Foto a la
-   izquierda, título + meta + píldoras de cantidad (máx. 4 +
-   «+N más») al centro, precio y botones a la derecha. Sin panel
-   expandible ni scroll interno: la tarjeta no se deforma traiga
-   el servicio 2 o 20 variantes. Paleta K-B: foto limpia, color
-   de plataforma solo en borde fino, chip y precio. */
+/* Diseño M «tarjetas anchas» FIEL AL MOCKUP (v37, 2026-12-21):
+   tarjetas horizontales de formato fijo, 2 por fila en PC y 1 en
+   móvil. Foto cálida por plataforma a todo el alto a la
+   izquierda, etiqueta + título + meta + píldoras de cantidad
+   (máx. 4 + «+N más») al centro, columna de precio separada a la
+   derecha. Sin panel expandible ni scroll interno: la tarjeta no
+   se deforma traiga el servicio 2 o 20 variantes. Paleta del
+   mockup: tarjeta oscura cálida, dorado suave en destacados y
+   morado en botones y píldora elegida; foto limpia sin tinte. */
 /* Aviso de términos (v30), sin cambios de texto ni de reglas. */
 .rm-terms{margin:18px 0 2px;border:1px solid rgba(245,184,61,.45);background:linear-gradient(180deg,rgba(245,184,61,.07),rgba(245,184,61,.02));border-radius:18px;padding:18px 20px 16px}
 .rm-terms-head{display:flex;align-items:center;gap:11px}
@@ -281,53 +324,76 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
 .rm-fpill{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.16);color:#dfe5f8;font-family:inherit;font-weight:800;font-size:13.5px;padding:8px 14px;border-radius:999px;cursor:pointer}
 .rm-fpill em{font-style:normal;background:rgba(255,255,255,.09);border-radius:999px;padding:1px 8px;font-size:12px;color:#a8b3cf}
 .rm-fpill:hover{border-color:rgba(255,255,255,.4)}
-.rm-fpill.on{border-color:#ec4899;color:#fff;background:rgba(236,72,153,.14)}
-.rm-fpill.on em{background:rgba(236,72,153,.25);color:#ffd7ea}
-/* Rejilla y tarjeta ancha */
+.rm-fpill.on{border-color:#a855f7;color:#fff;background:rgba(147,51,234,.16)}
+.rm-fpill.on em{background:rgba(147,51,234,.3);color:#e9d5ff}
+/* Rejilla y tarjeta ancha — v37 FIEL AL MOCKUP M: tarjeta oscura
+   cálida sin padding (la foto cálida por plataforma sangra a todo
+   el alto a la izquierda), centro con etiqueta «PLATAFORMA ·
+   TIPO» en versalitas, título grande, meta real y píldoras
+   rectangulares (la elegida con degradado morado), y columna de
+   precio a la derecha separada por una línea vertical, con
+   «Comprar» en degradado morado, «Agregar al carrito» oscuro con
+   borde y la nota «Compra protegida». Dorado suave solo en la
+   píldora destacada sobre la foto. Formato fijo: la tarjeta no se
+   deforma traiga el servicio 2 o 20 variantes. */
 .rm-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
 @media(max-width:1150px){.rm-grid{grid-template-columns:1fr}}
-.rm-card{display:flex;gap:16px;background:rgba(255,255,255,.028);border:1px solid var(--ac);border-radius:18px;overflow:hidden;box-shadow:0 0 12px var(--gl);padding:14px}
+.rm-card{display:flex;background:linear-gradient(180deg,#181221,#120d1a);border:1px solid rgba(245,197,107,.16);border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.38)}
 .rm-card.soldout{opacity:.75}
-.rm-img{position:relative;flex:none;width:206px;min-height:148px;border:0;padding:0;border-radius:12px;overflow:hidden;background:#0b0d16;cursor:pointer;display:block}
+.rm-img{position:relative;flex:none;width:224px;align-self:stretch;border:0;padding:0;overflow:hidden;background:#0b0d16;cursor:pointer;display:block}
 .rm-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.rm-shade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(4,4,10,.82));pointer-events:none}
-.rm-chip{position:absolute;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:6px;background:rgba(4,4,10,.72);border:1px solid var(--ac);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800;color:#f7f5ff}
+.rm-badge{position:absolute;top:10px;left:10px;background:linear-gradient(135deg,#f5c56b,#e8a33d);color:#2a1a02;font-size:11px;font-weight:800;letter-spacing:.5px;padding:4px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.rm-badge.disc{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff}
+.rm-chip{position:absolute;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:6px;background:rgba(8,6,14,.8);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800;color:#f7f5ff}
 .rm-dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
 .rm-agotado{position:absolute;top:10px;left:10px;background:#e5484d;color:#fff;font-size:11px;font-weight:800;letter-spacing:1px;padding:4px 9px;border-radius:8px}
-.rm-main{flex:1;min-width:0;display:flex;flex-direction:column}
-.rm-main h3{margin:0;font-size:19.5px;font-weight:800;line-height:1.22}
+.rm-main{flex:1;min-width:0;display:flex;flex-direction:column;padding:16px 18px}
+.rm-kicker{display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#a89ec2}
+.rm-kicker svg{flex:none}
+.rm-main h3{margin:0;font-size:23px;font-weight:800;line-height:1.2}
 .rm-title{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rm-title:hover{color:#fff;text-decoration:underline}
-.rm-meta{color:#a8b3cf;font-size:13px;margin:5px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rm-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:12px}
-.rm-pill{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.22);color:#f7f5ff;font-family:inherit;font-weight:800;font-size:13.5px;padding:8px 13px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.rm-meta{display:flex;align-items:center;gap:7px;color:#b3abcc;font-size:13.5px;margin:7px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-meta svg{flex:none;color:#a855f7}
+.rm-meta span{overflow:hidden;text-overflow:ellipsis}
+.rm-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:14px}
+.rm-pill{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.15);color:#eae6f7;font-family:inherit;font-weight:700;font-size:13.5px;padding:8px 15px;border-radius:9px;cursor:pointer;white-space:nowrap}
 .rm-pill:hover{border-color:rgba(255,255,255,.45)}
-.rm-pill.on{border-color:var(--ac);color:var(--ac);background:rgba(255,255,255,.07);box-shadow:0 0 10px var(--gl)}
+.rm-pill.on{background:linear-gradient(135deg,#7c3aed,#a855f7);border-color:transparent;color:#fff;box-shadow:0 4px 14px rgba(147,51,234,.35)}
 .rm-pill.more{border-style:dashed;color:#cfd6f2}
-.rm-buy{flex:none;width:176px;display:flex;flex-direction:column;gap:8px;border-left:1px solid rgba(255,255,255,.09);padding-left:16px}
-.rm-pricebox{display:flex;flex-direction:column;gap:1px;margin-bottom:2px}
-.rm-desde{font-size:10.5px;letter-spacing:1.6px;color:#77809e;font-weight:800}
-/* Precio en UNA línea y con UN solo «MXN» (money() ya trae la
-   moneda; nada de sufijos extra a mano). */
-.rm-price{font-size:26px;font-weight:800;color:var(--ac);line-height:1.05;white-space:nowrap}
-.rm-old{color:#77809e;font-size:13px;font-weight:400}
-.rm-buybtn{background:rgba(255,255,255,.06);color:#f7f5ff;font-family:inherit;font-weight:800;font-size:15px;padding:11px 12px;border:1px solid rgba(255,255,255,.25);border-radius:12px;cursor:pointer}
-.rm-buybtn:hover:not(:disabled){border-color:rgba(255,255,255,.45)}
-.rm-buybtn:disabled{background:#2a2f47;color:#8b93b8;cursor:default;border-color:transparent}
-.rm-addbtn{background:rgba(4,4,10,.45);color:#f7f5ff;font-family:inherit;font-weight:700;font-size:13.5px;padding:11px 10px;border:1px solid #343a55;border-radius:12px;cursor:pointer}
+.rm-del{display:flex;align-items:center;gap:6px;color:#8f89a3;font-size:12.5px;margin:11px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-del svg{flex:none}
+.rm-buy{flex:none;width:206px;display:flex;flex-direction:column;justify-content:center;gap:7px;border-left:1px solid rgba(255,255,255,.08);padding:16px 18px;text-align:center}
+.rm-desde{font-size:12.5px;color:#9a93ad;font-weight:600}
+/* Precio partido desde money(): monto grande + moneda chica, en
+   UNA línea y con UN solo «MXN» (nada de sufijos a mano). */
+.rm-price{font-size:29px;font-weight:800;color:#fff;line-height:1.05;white-space:nowrap}
+.rm-price small{font-size:15px;font-weight:700;color:#c9c3da;margin-left:5px}
+.rm-varname{font-size:12px;color:#8f89a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-old{color:#8f89a3;font-size:13px;font-weight:400}
+.rm-buybtn{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;font-family:inherit;font-weight:700;font-size:15px;padding:12px;border:0;border-radius:10px;cursor:pointer;box-shadow:0 6px 18px rgba(147,51,234,.3)}
+.rm-buybtn:hover:not(:disabled){filter:brightness(1.12)}
+.rm-buybtn:disabled{background:#2a2f47;color:#8b93b8;cursor:default;box-shadow:none}
+.rm-addbtn{display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,.04);color:#f2eefc;font-family:inherit;font-weight:700;font-size:13.5px;padding:11px 10px;border:1px solid rgba(255,255,255,.2);border-radius:10px;cursor:pointer}
 .rm-addbtn:hover:not(:disabled){border-color:rgba(255,255,255,.45)}
 .rm-addbtn:disabled{opacity:.55;cursor:default}
-.rm-sk{pointer-events:none}
-.rm-sk-img{flex:none;width:206px;min-height:148px;border-radius:12px;background:#171a2c}
-.rm-sk-main{flex:1}
+.rm-safe{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:#8f89a3}
+.rm-sk{pointer-events:none;min-height:196px}
+.rm-sk-img{flex:none;width:224px;background:#171a2c}
+.rm-sk-main{flex:1;padding:16px 18px}
 .rm-sk-line{height:13px;border-radius:6px;background:#171a2c;margin:12px 0 0}
 .rm-sk-line.short{width:45%}
 @media(max-width:760px){
- .rm-card{flex-direction:column;gap:12px}
- .rm-img{width:100%;height:158px;min-height:0}
- .rm-main h3{font-size:18px}
- .rm-buy{width:auto;border-left:0;border-top:1px solid rgba(255,255,255,.09);padding-left:0;padding-top:12px;flex-direction:row;align-items:center;flex-wrap:wrap}
- .rm-pricebox{flex:1;margin-bottom:0}
+ .rm-card{flex-direction:column}
+ .rm-img{width:100%;height:172px;align-self:auto}
+ .rm-main{padding:14px 15px}
+ .rm-main h3{font-size:20px}
+ .rm-buy{width:auto;border-left:0;border-top:1px solid rgba(255,255,255,.08);padding:13px 15px 15px;flex-direction:row;align-items:center;flex-wrap:wrap;text-align:left;justify-content:flex-start}
+ .rm-desde{width:100%}
+ .rm-price{margin-right:auto}
+ .rm-varname,.rm-old{width:100%}
  .rm-buybtn,.rm-addbtn{flex:1}
+ .rm-safe{width:100%}
+ .rm-sk-img{width:100%;height:120px}
 }
 </style>
