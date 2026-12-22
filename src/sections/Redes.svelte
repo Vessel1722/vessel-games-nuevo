@@ -69,6 +69,25 @@ let {onopen,onbuy,title='Redes',sub='',line='',benefits=[],color='#ec4899',img:b
    · SIN estrellas ni reseñas: el mockup B las trae pero son
      decoración del ejemplo (avisado a Miguel); aquí solo datos
      reales, como en v37. */
+/* v40 (2026-12-21): PALETA APROBADA por Miguel sobre el layout
+   v39, sin tocar funciones ni estructura. Miguel corrigió dos
+   veces el color de las maquetas generadas y aprobó la vista
+   previa en código real de ~/workspace/proactivity/redes-paleta-
+   real/preview.html, con los valores CSS EXACTOS medidos de su
+   captura (image-000132b7): fondo de sección negro violáceo
+   #0e0d13, superficies #17131d→#100e15, borde de tarjeta dorado
+   fino rgba(201,147,63,.38), tipo activo en degradado DORADO
+   METÁLICO (#eec27a→#d9a84e→#c9933f, texto #241703), tira de
+   condiciones con la misma familia dorada (#eec27a), etiqueta
+   «PLATAFORMA · TIPO» con la plataforma en su color y el TIPO en
+   dorado #d9a84e, píldora de cantidad elegida en degradado
+   morado #4a1d7a→#6d28d9 con borde #c026d3, y «Comprar» en
+   degradado #8b1cb8→#6224e5. Además las tarjetas de COMENTARIOS
+   PERSONALIZADOS van DESTACADAS: listón «TÚ ESCRIBES EL TEXTO»,
+   globos de chat de ejemplo sobre la foto, título completo sin
+   truncar y subtítulo explicativo (en el preview, la tarjeta
+   ancha de comentarios). La ficha modal NO se toca: su rediseño
+   sigue sin decidirse. */
 let items=$state([]),err=$state(''),loaded=$state(false),cur=$state(0);
 /* Búsqueda aplicada al llegar con link (#redes?q=seguidores): la
    vista «Ver todos» del buscador general enlaza con la q en la
@@ -233,6 +252,15 @@ function rowLabel(item,o){let n=String(o.name||'');
    «Disponible» (el badge por defecto) y «Refill no indicado» no
    se muestran: serían ruido, no un destacado. */
 const badgeOf=item=>/^Refill/.test(item.badge||'')&&!/no indicado/i.test(item.badge)?item.badge:'';
+/* Tarjetas DESTACADAS de comentarios personalizados (v40): el
+   mismo criterio que usa el checkout para su bandeja de
+   comentarios (Checkout.svelte: /comentarios\s+personalizados/i
+   sobre el título). Aplica a cualquier plataforma. Los globos
+   son textos de EJEMPLO genéricos, como los del preview
+   aprobado: enseñan que el cliente escribe el texto. */
+const isComentarios=item=>/comentarios\s+personalizados/i.test(item.title||'');
+const COMENT_BUBBLES=['¡Me encanta este video!','El mejor contenido 👏','Lo escribí yo ✨'];
+const COMENT_SUB='Comentarios con el texto que tú quieras, uno por línea';
 /* Línea meta de la tarjeta: refill real del servicio; en
    fusionadas, «Refill disponible» si alguna variante lo trae. */
 function refillLine(item){const r=String(item.refill||'');
@@ -360,18 +388,20 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
   {#each view as item (item.id)}
   {@const sel=selOpt(item)}
   {@const shown=shownOpts(item)}
-  <article class="rm-card" class:soldout={item.soldout}>
+  <article class="rm-card" class:soldout={item.soldout} class:coment={isComentarios(item)}>
    <button class="rm-img" onclick={()=>openFicha(item)} aria-label="Ver {item.title}">
     <img class="rm-imgbg" loading="lazy" decoding="async" alt="" aria-hidden="true" src={item.photo} onerror={e=>{e.currentTarget.src=item.image||item.fallbackImage||'/logo-vessel.webp'}}>
     <img class="rm-imgfg" loading="lazy" decoding="async" width="880" height="495" src={item.photo} alt={item.title} onerror={e=>{e.currentTarget.src=item.image||item.fallbackImage||'/logo-vessel.webp'}}>
     {#if item.soldout}<span class="rm-agotado">AGOTADO</span>
     {:else if discOf(sel)}<span class="rm-badge disc">-{discOf(sel)}%</span>
     {:else if badgeOf(item)}<span class="rm-badge">{badgeOf(item)}</span>{/if}
+    {#if isComentarios(item)}<span class="rm-ribbon">TÚ ESCRIBES EL TEXTO</span><span class="rm-bubbles" aria-hidden="true">{#each COMENT_BUBBLES as b}<span class="rm-bubble">{b}</span>{/each}</span>{/if}
     <span class="rm-chip">{#if PLAT_ICON[item.platform]}<svg viewBox="0 0 24 24" width="14" height="14" fill={PLAT_COLOR[item.platform]||'#8b5cf6'} aria-hidden="true"><path d={PLAT_ICON[item.platform]}/></svg>{:else}<span class="rm-dot" style="background:{PLAT_COLOR[item.platform]||'#8b5cf6'}"></span>{/if}{item.platform}</span>
    </button>
    <div class="rm-main">
-    <p class="rm-kicker">{#if PLAT_ICON[item.platform]}<svg viewBox="0 0 24 24" width="15" height="15" fill={PLAT_COLOR[item.platform]||'#8b5cf6'} aria-hidden="true"><path d={PLAT_ICON[item.platform]}/></svg>{/if}<span>{item.platform} · {item.type}</span></p>
+    <p class="rm-kicker">{#if PLAT_ICON[item.platform]}<svg viewBox="0 0 24 24" width="15" height="15" fill={PLAT_COLOR[item.platform]||'#8b5cf6'} aria-hidden="true"><path d={PLAT_ICON[item.platform]}/></svg>{/if}<span class="rm-kplat" style="color:{PLAT_COLOR[item.platform]||'#8b5cf6'}">{item.platform}</span><span class="rm-ksep" aria-hidden="true">·</span><span class="rm-ktipo">{item.type}</span></p>
     <h3><button class="rm-title" onclick={()=>openFicha(item)}>{item.title}</button></h3>
+    {#if isComentarios(item)}<p class="rm-sub">{COMENT_SUB}</p>{/if}
     <p class="rm-meta"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>{refillLine(item)}</span></p>
     {#if shown.length}
     <div class="rm-pills">
@@ -410,31 +440,40 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
    tira ámbar) y móvil idea C (tarjetas con logo deslizables +
    tarjeta vertical). La foto va COMPLETA (contain) sobre fondo
    difuminado de sí misma: ya no se corta. */
+/* v40 (2026-12-21): SOLO PALETA sobre el layout v39, con los
+   valores exactos del preview aprobado (preview.html medido de
+   la captura de Miguel): fondo #0e0d13, tarjeta #17131d→#100e15
+   con borde rgba(201,147,63,.38), dorado metálico #eec27a→
+   #d9a84e→#c9933f (texto #241703) en tipo activo/plataforma,
+   morado #4a1d7a→#6d28d9 (borde #c026d3) en la cantidad elegida
+   y #8b1cb8→#6224e5 en «Comprar». Más el destacado de las
+   tarjetas de comentarios personalizados (.rm-card.coment). */
+.rm-wrap{background:#0e0d13}
 /* --- Tira de términos (v39) y texto íntegro desplegable --- */
 .rm-stripwrap{margin:2px 0 18px}
-.rm-strip{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:linear-gradient(90deg,rgba(245,184,61,.14),rgba(245,184,61,.05));border:1px solid rgba(245,184,61,.5);border-radius:13px;padding:12px 18px;color:#f3e3bb;font-family:inherit;font-size:14.5px;line-height:1.35;cursor:pointer}
-.rm-strip:hover{border-color:rgba(245,184,61,.85)}
-.rm-strip-ico{flex:none;color:#f5b83d}
-.rm-strip-icom{display:none;flex:none;color:#f5b83d}
-.rm-strip-txt b{color:#ffc95e}
+.rm-strip{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:linear-gradient(90deg,rgba(217,168,78,.13),rgba(217,168,78,.04));border:1px solid rgba(201,147,63,.55);border-radius:13px;padding:12px 18px;color:#f3e3bb;font-family:inherit;font-size:14.5px;line-height:1.35;cursor:pointer}
+.rm-strip:hover{border-color:rgba(201,147,63,.85)}
+.rm-strip-ico{flex:none;color:#eec27a}
+.rm-strip-icom{display:none;flex:none;color:#eec27a}
+.rm-strip-txt b{color:#eec27a}
 .rm-strip-txtm{display:none}
-.rm-strip-link{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:5px;color:#ffc95e;font-weight:700;white-space:nowrap}
+.rm-strip-link{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:5px;color:#eec27a;font-weight:700;white-space:nowrap}
 .rm-strip-ver{display:none}
 .rm-strip.open .rm-strip-link svg{transform:rotate(90deg)}
 .rm-termsfull{display:none;margin-top:10px}
 .rm-termsfull.open{display:block}
 /* Texto íntegro de términos (v30), sin cambios de texto ni de
    reglas; ahora vive dentro del desplegable de la tira. */
-.rm-terms{border:1px solid rgba(245,184,61,.45);background:linear-gradient(180deg,rgba(245,184,61,.07),rgba(245,184,61,.02));border-radius:18px;padding:18px 20px 16px}
+.rm-terms{border:1px solid rgba(201,147,63,.45);background:linear-gradient(180deg,rgba(217,168,78,.07),rgba(217,168,78,.02));border-radius:18px;padding:18px 20px 16px}
 .rm-terms-head{display:flex;align-items:center;gap:11px}
-.rm-terms-ico{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:rgba(245,184,61,.16);border:1px solid rgba(245,184,61,.55);font-size:17px;line-height:1}
+.rm-terms-ico{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:rgba(217,168,78,.16);border:1px solid rgba(201,147,63,.55);font-size:17px;line-height:1}
 .rm-terms-head h2{margin:0;font-size:19.5px;font-weight:800;line-height:1.25;color:#fff}
 .rm-terms-intro{margin:9px 0 13px;color:#c3cbdf;font-size:14.5px;line-height:1.5}
 .rm-terms-box{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:14px 17px 13px}
-.rm-terms-box h3{margin:0 0 9px;font-size:14px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#ffc95e}
+.rm-terms-box h3{margin:0 0 9px;font-size:14px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#eec27a}
 .rm-terms-box ul{list-style:none;margin:0;padding:0}
 .rm-terms-box li{position:relative;padding:4.5px 0 4.5px 22px;font-size:14.5px;line-height:1.55;color:#dfe5f8}
-.rm-terms-box li::before{content:"◆";position:absolute;left:2px;top:5px;font-size:10px;color:#f5b83d}
+.rm-terms-box li::before{content:"◆";position:absolute;left:2px;top:5px;font-size:10px;color:#d9a84e}
 .rm-terms-box li b{color:#fff}
 /* --- Filtros PC (v39, idea B): logos redondos + segmentado --- */
 .rm-fbar{display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:14px 18px 12px;margin:14px 0 16px}
@@ -447,13 +486,13 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
 .rm-pname{font-size:13px;font-weight:700;color:#dfe5f8;line-height:1.1}
 .rm-pcount{font-size:11px;color:#8f89a3;line-height:1.1}
 .rm-plat:hover .rm-logo{border-color:rgba(255,255,255,.45)}
-.rm-plat.on .rm-logo{box-shadow:0 0 0 2px #f5c56b,0 0 18px rgba(245,197,107,.45);border-color:transparent}
+.rm-plat.on .rm-logo{box-shadow:0 0 0 2px #eec27a,0 0 18px rgba(217,168,78,.5);border-color:transparent}
 .rm-plat.on .rm-pname{color:#fff}
-.rm-plat.on .rm-pcount{color:#f5c56b}
+.rm-plat.on .rm-pcount{color:#eec27a}
 .rm-seg{display:flex;flex-wrap:wrap;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);border-radius:999px;padding:4px;gap:2px;flex:none;margin-left:auto}
 .rm-segbtn{border:0;background:transparent;color:#cfd6f2;font-family:inherit;font-weight:700;font-size:13.5px;padding:8px 15px;border-radius:999px;cursor:pointer;white-space:nowrap}
 .rm-segbtn:hover{color:#fff}
-.rm-segbtn.on{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;box-shadow:0 4px 12px rgba(147,51,234,.35)}
+.rm-segbtn.on{background:linear-gradient(180deg,#eec27a,#d9a84e 55%,#c9933f);color:#241703;box-shadow:0 4px 12px rgba(217,168,78,.35)}
 /* --- Filtros MÓVIL (v39, idea C): solo visibles ≤760px --- */
 .rm-mfilters{display:none}
 /* Rejilla y tarjeta ancha — v37 FIEL AL MOCKUP M: tarjeta oscura
@@ -470,21 +509,36 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
    columna es más ancha (272px). */
 .rm-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
 @media(max-width:1150px){.rm-grid{grid-template-columns:1fr}}
-.rm-card{display:flex;background:linear-gradient(180deg,#181221,#120d1a);border:1px solid rgba(245,197,107,.16);border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.38)}
+.rm-card{display:flex;background:linear-gradient(180deg,#17131d,#100e15);border:1px solid rgba(201,147,63,.38);border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.38)}
 .rm-card.soldout{opacity:.75}
 .rm-img{position:relative;flex:none;width:272px;align-self:stretch;border:0;padding:0;overflow:hidden;background:#0b0d16;cursor:pointer;display:block}
 .rm-imgbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(22px) brightness(.62) saturate(1.25);transform:scale(1.25);display:block}
 .rm-imgfg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .rm-img::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(11,13,22,.16),transparent 30%,transparent 70%,rgba(11,13,22,.26));pointer-events:none}
-.rm-badge{position:absolute;z-index:2;top:10px;left:10px;background:linear-gradient(135deg,#f5c56b,#e8a33d);color:#2a1a02;font-size:11px;font-weight:800;letter-spacing:.5px;padding:4px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
-.rm-badge.disc{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff}
+.rm-badge{position:absolute;z-index:2;top:10px;left:10px;background:linear-gradient(180deg,#eec27a,#c9933f);color:#241703;font-size:11px;font-weight:800;letter-spacing:.5px;padding:4px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.rm-badge.disc{background:linear-gradient(135deg,#4a1d7a,#6d28d9);color:#fff}
 .rm-chip{position:absolute;z-index:2;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:6px;background:rgba(8,6,14,.8);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800;color:#f7f5ff}
 .rm-dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
 .rm-agotado{position:absolute;z-index:2;top:10px;left:10px;background:#e5484d;color:#fff;font-size:11px;font-weight:800;letter-spacing:1px;padding:4px 9px;border-radius:8px}
+/* Destacado de COMENTARIOS PERSONALIZADOS (v40, del preview
+   aprobado): listón dorado «TÚ ESCRIBES EL TEXTO» arriba a la
+   izquierda de la foto (la píldora de descuento/refill o el
+   AGOTADO bajan para no encimarse), globos de chat de ejemplo
+   sobre la foto (encima del chip de plataforma), título
+   COMPLETO sin truncar y subtítulo en tono arena que explica
+   el servicio. Solo presentación: la tarjeta es la misma. */
+.rm-ribbon{position:absolute;z-index:2;top:10px;left:10px;background:linear-gradient(180deg,#eec27a,#c9933f);color:#241703;font-size:11px;font-weight:900;letter-spacing:.6px;padding:5px 11px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.4);white-space:nowrap}
+.rm-card.coment .rm-badge,.rm-card.coment .rm-agotado{top:44px}
+.rm-bubbles{position:absolute;z-index:2;left:10px;bottom:48px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
+.rm-bubble{background:rgba(10,8,16,.88);border:1px solid rgba(201,147,63,.5);color:#f3e3bb;font-size:12px;font-weight:600;line-height:1.25;padding:6px 11px;border-radius:12px 12px 12px 3px;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.rm-sub{color:#d9c9a3;font-size:14px;line-height:1.4;margin:5px 0 0}
+.rm-card.coment .rm-title{display:block;-webkit-line-clamp:unset;-webkit-box-orient:unset;overflow:visible}
 .rm-main{flex:1;min-width:0;display:flex;flex-direction:column;padding:16px 18px}
-.rm-kicker{display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#a89ec2;white-space:nowrap}
+.rm-kicker{display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#8f89a3;white-space:nowrap;overflow:hidden}
 .rm-kicker svg{flex:none}
-.rm-kicker span{overflow:hidden;text-overflow:ellipsis}
+.rm-kplat{flex:none}
+.rm-ksep{flex:none}
+.rm-ktipo{color:#d9a84e;overflow:hidden;text-overflow:ellipsis}
 .rm-main h3{margin:0;font-size:23px;font-weight:800;line-height:1.2}
 .rm-title{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rm-title:hover{color:#fff;text-decoration:underline}
@@ -494,11 +548,11 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
 .rm-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:14px}
 .rm-pill{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.15);color:#eae6f7;font-family:inherit;font-weight:700;font-size:13.5px;padding:8px 15px;border-radius:9px;cursor:pointer;white-space:nowrap}
 .rm-pill:hover{border-color:rgba(255,255,255,.45)}
-.rm-pill.on{background:linear-gradient(135deg,#7c3aed,#a855f7);border-color:transparent;color:#fff;box-shadow:0 4px 14px rgba(147,51,234,.35)}
+.rm-pill.on{background:linear-gradient(135deg,#4a1d7a,#6d28d9);border-color:#c026d3;color:#fff;box-shadow:0 4px 14px rgba(147,51,234,.4)}
 .rm-pill.more{border-style:dashed;color:#cfd6f2}
 .rm-del{display:flex;align-items:center;gap:6px;color:#8f89a3;font-size:12.5px;margin:11px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rm-del svg{flex:none}
-.rm-buy{flex:none;width:206px;display:flex;flex-direction:column;justify-content:center;gap:7px;border-left:1px solid rgba(255,255,255,.08);padding:16px 18px;text-align:center}
+.rm-buy{flex:none;width:206px;display:flex;flex-direction:column;justify-content:center;gap:7px;border-left:1px solid rgba(201,147,63,.22);padding:16px 18px;text-align:center}
 .rm-desde{font-size:12.5px;color:#9a93ad;font-weight:600}
 /* Precio partido desde money(): monto grande + moneda chica, en
    UNA línea y con UN solo «MXN» (nada de sufijos a mano). */
@@ -506,7 +560,7 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
 .rm-price small{font-size:15px;font-weight:700;color:#c9c3da;margin-left:5px}
 .rm-varname{font-size:12px;color:#8f89a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rm-old{color:#8f89a3;font-size:13px;font-weight:400}
-.rm-buybtn{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;font-family:inherit;font-weight:700;font-size:15px;padding:12px;border:0;border-radius:10px;cursor:pointer;box-shadow:0 6px 18px rgba(147,51,234,.3)}
+.rm-buybtn{background:linear-gradient(90deg,#8b1cb8,#6224e5);color:#fff;font-family:inherit;font-weight:700;font-size:15px;padding:12px;border:0;border-radius:10px;cursor:pointer;box-shadow:0 6px 18px rgba(124,58,237,.35)}
 .rm-buybtn:hover:not(:disabled){filter:brightness(1.12)}
 .rm-buybtn:disabled{background:#2a2f47;color:#8b93b8;cursor:default;box-shadow:none}
 .rm-addbtn{display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,.04);color:#f2eefc;font-family:inherit;font-weight:700;font-size:13.5px;padding:11px 10px;border:1px solid rgba(255,255,255,.2);border-radius:10px;cursor:pointer}
@@ -514,9 +568,9 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
 .rm-addbtn:disabled{opacity:.55;cursor:default}
 .rm-safe{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:#8f89a3}
 .rm-sk{pointer-events:none;min-height:196px}
-.rm-sk-img{flex:none;width:272px;background:#171a2c}
+.rm-sk-img{flex:none;width:272px;background:#17131d}
 .rm-sk-main{flex:1;padding:16px 18px}
-.rm-sk-line{height:13px;border-radius:6px;background:#171a2c;margin:12px 0 0}
+.rm-sk-line{height:13px;border-radius:6px;background:#17131d;margin:12px 0 0}
 .rm-sk-line.short{width:45%}
 @media(max-width:760px){
  /* Tira de términos: versión corta de la idea C */
@@ -526,7 +580,7 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
  .rm-strip-txt{display:none}
  .rm-strip-txtm{display:inline;color:#f3e3bb;font-weight:600}
  .rm-strip-link{display:none}
- .rm-strip-ver{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:4px;color:#ffc95e;font-weight:700;white-space:nowrap}
+ .rm-strip-ver{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:4px;color:#eec27a;font-weight:700;white-space:nowrap}
  .rm-strip.open .rm-strip-ver svg{transform:rotate(90deg)}
  .rm-terms{padding:15px 14px 13px;border-radius:16px}
  .rm-terms-head h2{font-size:16.5px}
@@ -542,22 +596,28 @@ function openFicha(item){const o=selOpt(item);onopen?.(o?{...item,price:o.price}
  .rm-mtile .rm-logo svg{width:23px;height:23px}
  .rm-mtile .rm-logotxt{font-size:9px}
  .rm-mtile .rm-pname{font-size:12.5px;font-weight:700;color:#dfe5f8;line-height:1.1}
- .rm-mtile.on{background:linear-gradient(135deg,#7c3aed,#9333ea);border-color:transparent;box-shadow:0 6px 18px rgba(147,51,234,.35)}
- .rm-mtile.on .rm-pname{color:#fff}
+ .rm-mtile.on{background:linear-gradient(180deg,#eec27a,#d9a84e 55%,#c9933f);border-color:transparent;box-shadow:0 6px 18px rgba(217,168,78,.35)}
+ .rm-mtile.on .rm-pname{color:#241703}
  .rm-mtypes{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
  .rm-mtypes::-webkit-scrollbar{display:none}
  .rm-mtype{flex:none;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.16);color:#dfe5f8;font-family:inherit;font-weight:800;font-size:13px;padding:8px 14px;border-radius:999px;cursor:pointer;white-space:nowrap}
- .rm-mtype.on{background:linear-gradient(135deg,#f5c56b,#e8a33d);border-color:transparent;color:#2a1a02}
+ .rm-mtype.on{background:linear-gradient(180deg,#eec27a,#d9a84e 55%,#c9933f);border-color:transparent;color:#241703}
  /* Tarjeta vertical (idea C): foto arriba completa, precio y
     botones en una fila al pie */
  .rm-card{flex-direction:column}
+ /* Comentarios en móvil: globos más chicos y solo 2 (la foto
+    vertical es baja; el tercero encimaría el listón) */
+ .rm-bubbles{bottom:46px;gap:5px}
+ .rm-bubble{font-size:11px;padding:5px 9px}
+ .rm-bubble:nth-child(3){display:none}
+ .rm-ribbon{font-size:10.5px;padding:5px 10px}
  .rm-img{width:100%;height:auto;aspect-ratio:2.105;align-self:auto}
  .rm-main{padding:14px 15px}
  .rm-main h3{font-size:20px}
  .rm-pills{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent 100%);mask-image:linear-gradient(90deg,#000 90%,transparent 100%)}
  .rm-pills::-webkit-scrollbar{display:none}
  .rm-pill{flex:none}
- .rm-buy{width:auto;border-left:0;border-top:1px solid rgba(255,255,255,.08);padding:13px 15px 15px;display:grid;grid-template-columns:minmax(0,auto) 1fr 1fr;grid-template-areas:"desde desde desde" "price buy add" "var buy add" "old buy add" "safe safe safe";align-items:center;column-gap:10px;row-gap:3px;text-align:left}
+ .rm-buy{width:auto;border-left:0;border-top:1px solid rgba(201,147,63,.22);padding:13px 15px 15px;display:grid;grid-template-columns:minmax(0,auto) 1fr 1fr;grid-template-areas:"desde desde desde" "price buy add" "var buy add" "old buy add" "safe safe safe";align-items:center;column-gap:10px;row-gap:3px;text-align:left}
  .rm-desde{grid-area:desde}
  .rm-price{grid-area:price}
  .rm-varname{grid-area:var}
