@@ -164,13 +164,13 @@ function selIdx(it){const v=sel[it.id];return (v!=null&&it.options[v])?v:(it.rec
 /* Píldora legendaria Free Fire: el marco es imagen (1500×480) y el
    texto se acomoda por porcentaje con unidades de contenedor (cqw)
    para que se escale igual que en la vista aprobada por Miguel. */
-.ff-pack{position:relative;aspect-ratio:1500/480;background:url('/pildoras/marco-legendario.webp') center/100% 100% no-repeat;container-type:inline-size}
+.ff-pack{position:relative;aspect-ratio:1500/434;background:url('/pildoras/marco-legendario.webp') center/100% 100% no-repeat;container-type:inline-size}
 .ff-pack.tag{background-image:url('/pildoras/marco-legendario-tag.webp')}
 .ff-main{position:absolute;inset:0;background:none;border:0;padding:0;cursor:pointer;color:#fff;font:inherit}
 .ff-main:disabled{opacity:.55;cursor:not-allowed}
-.ff-txt{position:absolute;left:17.5%;top:54.5%;transform:translateY(-50%);font-weight:800;font-size:3.95cqw;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.85);letter-spacing:0}
+.ff-txt{position:absolute;left:17.5%;top:53.5%;transform:translateY(-50%);font-weight:800;font-size:2.95cqw;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.85);letter-spacing:0}
 .ff-txt .ff-sep{opacity:.75}
 .ff-txt b{color:#ffcd3c}
-.ff-cta{position:absolute;left:73.2%;width:20.3%;top:55.5%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:2.78cqw;color:#231600;letter-spacing:0;white-space:nowrap}
-.ff-tag{position:absolute;left:59.4%;top:31.2%;transform:translate(-50%,-50%);font-weight:900;font-size:2.78cqw;color:#231600;letter-spacing:.05em;white-space:nowrap}
+.ff-cta{position:absolute;left:69.3%;width:18.7%;top:54.6%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:0;white-space:nowrap}
+.ff-tag{position:absolute;left:49.3%;top:24.3%;transform:translate(-50%,-50%);font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:.05em;white-space:nowrap}
 </style>
