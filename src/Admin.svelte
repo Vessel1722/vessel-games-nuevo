@@ -1,6 +1,7 @@
 <script>
 import {money,img,supa} from './data.js';
 import {sb,rpc,cleanPhone} from './auth.js';
+import {initNotify,notifyOnce,playTone,isMuted,setMuted} from './notify.js';
 import Chat from './Chat.svelte';
 import AnalyticsMap from './AnalyticsMap.svelte';
 let {user,profile,onclose,oncuenta}=$props();
@@ -111,10 +112,58 @@ async function load(){
   const {data,error}=await c.from('orders').select('id,created_at,status,total,items,product_title,product_option,customer_name,client_name,customer_phone,client_phone,customer_email,delivery_data,unread_admin,source').order('created_at',{ascending:false}).limit(300);
   if(error)throw error;orders=data||[];
   await refreshMessages();
+  absorbKnown();
  }catch(e){err=e.message}
  busy=false;
 }
 load();
+/* ===== Avisos al admin: pedido nuevo y mensaje de cliente =====
+   Pedido de Miguel (2026-12-21): que le suene un tono y le salga
+   notificación cuando entra un pedido nuevo, y también cuando un
+   cliente le escribe. El panel no tenía refresco automático: se
+   agrega un polling ligero cada 30 s que relee pedidos y mensajes
+   y compara contra la línea base de la primera carga (la primera
+   carga NUNCA avisa). Las recargas manuales («Actualizar», guardar
+   en Bandeja…) solo absorben lo ya visto en la línea base, sin
+   avisar. notifyOnce deduplica contra el Chat montado: si el admin
+   tiene el hilo abierto, el mismo mensaje no suena dos veces. */
+initNotify();
+let sndMuted=$state(isMuted());
+function toggleSound(){sndMuted=!sndMuted;setMuted(sndMuted);if(!sndMuted){initNotify();playTone('order')}}
+let knownOrders=new Set(),knownClientMsgs=new Set(),pollPrimed=false;
+function absorbKnown(){
+ for(const o of orders)knownOrders.add(o.id);
+ for(const m of messages)if(m.sender_role==='client')knownClientMsgs.add(m.id);
+ pollPrimed=true;
+}
+async function pollAdmin(){
+ try{
+  const c=await sb();
+  const {data,error}=await c.from('orders').select('id,created_at,status,total,items,product_title,product_option,customer_name,client_name,customer_phone,client_phone,customer_email,delivery_data,unread_admin,source').order('created_at',{ascending:false}).limit(300);
+  if(error)throw error;
+  const fresh=data||[];
+  if(pollPrimed){
+   const nuevos=fresh.filter(o=>!knownOrders.has(o.id));
+   if(nuevos.length){
+    const o=nuevos[0];
+    notifyOnce('order-'+o.id,{title:'Vessel Games · Pedido nuevo',kind:'order',
+     body:'#'+o.id+' · '+(o.product_title||o.items?.[0]?.title||'Pedido')+' · '+money(o.total)+(nuevos.length>1?(' (+'+(nuevos.length-1)+' más)'):'')});
+   }
+  }
+  orders=fresh;
+  await refreshMessages();
+  if(pollPrimed){
+   const nuevosMsg=messages.filter(m=>m.sender_role==='client'&&!knownClientMsgs.has(m.id));
+   if(nuevosMsg.length){
+    const m=nuevosMsg[0];
+    notifyOnce('msg-'+m.id,{title:'Vessel Games',kind:'msg',
+     body:'Nuevo mensaje de '+(m.sender_name||'un cliente')+': '+String(m.message||'').slice(0,80)});
+   }
+  }
+  absorbKnown();
+ }catch{/* polling en silencio: un fallo de red no debe pintar error sobre el panel */}
+}
+$effect(()=>{const iv=setInterval(pollAdmin,30000);return()=>clearInterval(iv)});
 /* ===== Mensajes: hilos de pedido y directos =====
    Antes esta pestaña era una lista plana de los últimos mensajes de
    TODOS los hilos mezclados, sin forma de abrir ninguno: por eso
@@ -417,6 +466,7 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  <button class:on={tab==='analitica'} onclick={()=>{tab='analitica';loadAnalytics()}}>Analítica / mapa</button>
  <button class:on={tab==='historial'} onclick={()=>{tab='historial';loadLog()}}>Historial</button>
  <button onclick={load}>Actualizar</button>
+ <button onclick={toggleSound} title="Sonido de aviso cuando entra un pedido o un mensaje nuevo">{sndMuted?'🔕 Sonido apagado':'🔔 Sonido activado'}</button>
  <button onclick={oncuenta}>Ver panel de cliente</button>
 </nav></aside>
 <section class="account-main">
