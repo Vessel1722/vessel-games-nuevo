@@ -75,6 +75,10 @@ function buyPack(it,i){
    la barra inferior; sel guarda el índice elegido por moneda y por
    defecto arranca en el recomendado. */
 let sel=$state({});
+/* Ver más (pedido de Miguel 2026-12-21): Free Fire tiene 16 paquetes y
+   su bloque se veía más grande que las demás monedas; se muestran los
+   primeros 5 y el resto tras una píldora «+ VER MÁS» del mismo estilo. */
+let verMas=$state(false);
 function selIdx(it){const v=sel[it.id];return (v!=null&&it.options[v])?v:(it.rec>=0?it.rec:0)}
 /* Píldoras legendarias por moneda (marco imagen sin texto + texto en
    vivo, posiciones medidas sobre cada marco): tx = izquierda del
@@ -98,7 +102,7 @@ const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.
  {:else}
  <div class="coin-chips" role="tablist" aria-label="Monedas">
   {#each items as it (it.id)}
-   <button class="coin-chip" class:on={active?.id===it.id} role="tab" aria-selected={active?.id===it.id} onclick={()=>activeId=it.id}>
+   <button class="coin-chip" class:on={active?.id===it.id} role="tab" aria-selected={active?.id===it.id} onclick={()=>{activeId=it.id;verMas=false}}>
     <img src={it.serviceImage} alt="" loading="lazy">
     <span class="chip-txt"><b>{it.short}</b><small>{it.shortSub}</small>
     {#key cur}<small class="chip-desde">desde <b>{money(it.minPrice)}</b></small>{/key}</span>
@@ -119,7 +123,7 @@ const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.
    <h2>{active.icon} {active.marketing}</h2>
    <p class="g-sub"><b>{active.title}</b> · {active.sub} · Seguro y rápido · {#key cur}Desde {money(active.minPrice)}{/key}</p>
    <div class="g-packs">
-    {#each active.options as o,i}
+    {#each (LEG[active.season]&&!verMas?active.options.slice(0,5):active.options) as o,i}
      {#if LEG[active.season]}
      <!-- Píldora LEGENDARIA de Free Fire (aprobada por Miguel 2026-12-21):
           marco dorado generado como imagen SIN texto; cantidad, precio,
@@ -145,6 +149,13 @@ const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.
      </div>
      {/if}
     {/each}
+    {#if LEG[active.season]&&active.options.length>6}
+     <div class="ff-pack" style="--bg:url('/pildoras/{LEG[active.season].img}.webp');--ar:{LEG[active.season].ar}">
+      <button class="ff-main" onclick={()=>verMas=!verMas} title={verMas?'Ver menos paquetes':'Ver más paquetes'} aria-label={verMas?'Ver menos paquetes':'Ver más paquetes'}>
+       <span class="ff-mas">{verMas?'− VER MENOS':'+ VER MÁS'} <small>{verMas?'paquetes':(active.options.length-5)+' paquetes más'}</small></span>
+      </button>
+     </div>
+    {/if}
    </div>
    <!-- Selector móvil Idea D: solo se ve en el teléfono (CSS en
         app.css); en PC se quedan las píldoras de siempre. -->
@@ -181,5 +192,7 @@ const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:17.
 .ff-txt .ff-sep{opacity:.75}
 .ff-txt b{color:#ffcd3c;font-size:1.15em}
 .ff-cta{position:absolute;left:var(--bl,69.3%);width:var(--bw,18.7%);top:54.6%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:0;white-space:nowrap}
+.ff-mas{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);font-weight:900;font-size:3.1cqw;color:#ffcd3c;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.85)}
+.ff-mas small{display:block;text-align:center;font-size:1.9cqw;font-weight:700;color:#fff;opacity:.85}
 .ff-tag{position:absolute;left:49.3%;top:var(--tt,24.3%);transform:translate(-50%,-50%);font-weight:900;font-size:2.6cqw;color:#231600;letter-spacing:.05em;white-space:nowrap}
 </style>
