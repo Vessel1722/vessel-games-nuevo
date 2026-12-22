@@ -1330,3 +1330,28 @@ aside.side .side-done{display:none}
  .pay-data b{flex:1;min-width:0;font-size:16px;letter-spacing:.03em;word-break:break-all}
  .pay-data button{flex:none}
 }
+
+/* ===== COINS selector móvil v24 · Idea D (2026-12-21) =====
+   En el teléfono la lista de paquetes se cambia por el selector:
+   rejilla de cantidades con precio, elegido en dorado y barra de
+   compra con el paquete elegido. En PC no cambia nada. */
+.g-sel{display:none}
+@media(max-width:760px){
+ .g-packs{display:none}
+ .g-sel{display:block;margin-top:14px}
+ .g-denoms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .g-den{position:relative;border:1.5px solid #2c2f45;background:#12121e;border-radius:12px;padding:11px 12px;text-align:left;color:#fff;font:inherit;cursor:pointer}
+ .g-den b{display:block;font-size:14.5px;font-weight:800;line-height:1.25}
+ .g-den-pr{color:#f5b942;font-weight:900;font-size:14px}
+ .g-den.on{border-color:#f5b942;background:linear-gradient(180deg,rgba(245,185,66,.15),#151310);box-shadow:0 0 0 1px rgba(245,185,66,.4)}
+ .g-den:disabled{opacity:.55;cursor:not-allowed}
+ .g-den-rec{display:inline-block;margin-bottom:5px;background:#f5b942;color:#191204;font-size:9px;font-weight:950;padding:2px 7px;border-radius:99px;letter-spacing:.05em}
+ .g-buybar{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+ .g-sum{flex:1 1 100%;background:#12121e;border:1px solid #2c2f45;border-radius:12px;padding:9px 12px}
+ .g-sum small{display:block;color:#aeb8d8;font-weight:800;font-size:11px}
+ .g-sum b{font-size:14.5px;color:#fff;line-height:1.3}
+ .g-sum-pr{color:#f5b942;font-weight:900;font-size:15px;white-space:nowrap}
+ .g-go{flex:1;background:#dc2626;color:#fff;font-weight:950;border:0;border-radius:12px;padding:13px 14px;font-size:14px;font-family:inherit;cursor:pointer}
+ .g-selfast{flex:none;width:48px;border-radius:12px;border:1.5px solid #19e6c1;background:#0b2f2b;color:#19e6c1;font-size:18px;cursor:pointer}
+ .g-go:disabled,.g-selfast:disabled{opacity:.55;cursor:not-allowed}
+}
