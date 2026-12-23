@@ -240,8 +240,41 @@ async function updateOrder(patch){
  return true;
 }
 async function setStatus(status){
- if(status==='proceso'&&!confirm('¿Ya verificaste el comprobante de pago?'))return;
- await updateOrder({status,unread_admin:false});
+ if(status==='proceso'){
+  /* Redes con envío automático (v45): pasar a «proceso» ES la
+     autorización de Miguel — con su clic, el pedido de Redes se
+     envía solo a SMMTurk. El confirm lo dice explícito para que
+     nunca pase por accidente; si el método de entrega del pedido
+     quedó en manual/kinguin, no se envía y el aviso es el normal. */
+  const dd=String(selected?.delivery_data||'');
+  const metodo=(dd.match(/smmturk_delivery_method=(\w+)/)||[])[1]||'';
+  const esRedesAuto=/SMMTURK:/.test(dd)&&/smmturk_status=pending/.test(dd)&&metodo!=='manual'&&metodo!=='kinguin';
+  if(!confirm(esRedesAuto
+   ?'¿Ya verificaste el comprobante de pago? Al pasar a proceso, este pedido de Redes se enviará AUTOMÁTICAMENTE a SMMTurk.'
+   :'¿Ya verificaste el comprobante de pago?'))return;
+ }
+ const hecho=await updateOrder({status,unread_admin:false});
+ if(status==='proceso'&&hecho)await enviarRedesAuto();
+}
+/* Dispara el endpoint de envío tras la autorización (proceso).
+   El endpoint re-verifica en Supabase que el pedido esté en
+   proceso antes de enviar; si algo falla, el pedido queda en
+   proceso con el envío pendiente y aquí se avisa, nunca se
+   marca enviado a mano. */
+async function enviarRedesAuto(){
+ const dd=String(selected?.delivery_data||'');
+ if(!/SMMTURK:/.test(dd)||!/smmturk_status=pending/.test(dd))return;
+ const metodo=(dd.match(/smmturk_delivery_method=(\w+)/)||[])[1]||'';
+ if(metodo==='manual'||metodo==='kinguin')return;
+ try{
+  const c=await sb();const {data:{session}}=await c.auth.getSession();
+  if(!session?.access_token){err='Redes: sin sesión válida; el pedido quedó en proceso con el envío pendiente.';return}
+  const r=await fetch('/api/smmturk-order',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'add',order_id:selected.id})});
+  const j=await r.json().catch(()=>null);
+  if(j?.ok){const oid=(j.resultados||[]).find(x=>x.smmturk_order_id)?.smmturk_order_id;ok='Pedido en proceso y enviado a SMMTurk'+(oid?' (orden '+oid+')':'')+'.'}
+  else{err='El pedido quedó en proceso, pero el envío a SMMTurk quedó pendiente: '+((j&&j.error)||('HTTP '+r.status))}
+  await load();selected=orders.find(o=>o.id===selected.id)||selected;
+ }catch(e){err='El pedido quedó en proceso; el envío a SMMTurk no respondió y quedó pendiente.'}
 }
 async function saveDelivery(){
  const base=String(selected.delivery_data||'').replace(/smmturk_delivery_method=\w+\n?/,'');

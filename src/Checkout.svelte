@@ -46,6 +46,15 @@ async function revalidate(){
      if(!opt)throw new Error(x.title+' ya no está disponible.');
      if(+opt.price!==+x.price)throw new Error('El precio de '+x.title+' cambió a '+money(opt.price)+'. Vuelve a agregarlo para pagar el precio vigente.');
     }
+    /* Envío automático Redes (v45): si la variante trae mapeo
+       SMMTurk y la cantidad se puede leer, se anota el servicio
+       para que submit() deje el bloque de máquina en el
+       delivery_data. El envío NO ocurre aquí: el pedido nace
+       «pendiente» y solo se envía cuando Miguel verifica el pago
+       y lo pasa a «proceso» en el panel (endpoint lo re-verifica). */
+    const smmId=(card.options||[]).find(o=>o.smmId)?.smmId||null;
+    const smmQty=qtyOf(x);
+    if(smmId&&smmQty)smmPorItem[x.id]={service:smmId,qty:smmQty};
    }
   }catch(e){/* Falla cerrada: si no se pudo revalidar (red, fuente caída),
      no se cobra a ciegas; antes el catch tragaba el error y seguía. */
@@ -65,7 +74,11 @@ async function submit(){
   await revalidate();
   const orderItems=items.map(x=>({id:x.id,title:x.title,option:x.desc||x.tag||'',price:+x.price,image:x.image||'',cuenta:!!x.cuenta}));
   const commentsBlock=commentItems.map(x=>`Comentarios personalizados — ${x.title}:\n`+linesOf(x).map((l,i)=>`${i+1}. ${l}`).join('\n')).join('\n');
-  const deliveryData=[method?`Método: ${method.etiqueta}`:'',delivery.trim()?(dataLabel+': '+delivery.trim()):'',commentsBlock].filter(Boolean).join('\n');
+  /* Bloque de máquina para el envío automático de Redes: queda
+     «pending» en el pedido y el endpoint lo procesa SOLO cuando
+     el pedido pase a «proceso» (autorización de pago de Miguel). */
+  const smmBlock=items.filter(x=>smmPorItem[x.id]).map(x=>{const s=smmPorItem[x.id];const link=carriedLink(x)||delivery.trim();return `SMMTURK: service ${s.service} · qty ${s.qty}`+(link?`\nLink: ${link}`:'')+`\nsmmturk_status=pending`}).join('\n');
+  const deliveryData=[method?`Método: ${method.etiqueta}`:'',delivery.trim()?(dataLabel+': '+delivery.trim()):'',commentsBlock,smmBlock].filter(Boolean).join('\n');
   const args={p_customer_name:name.trim(),p_customer_phone:cleanPhone(phone),p_customer_email:user.email||'',p_items:orderItems,p_total:total,p_delivery_data:deliveryData,p_proof_data_url:proofUrl,p_proof_file_name:proof.name||'comprobante.jpg',p_proof_mime:proof.type||'image/jpeg',p_source:'vessel-games-nuevo'};
   let created;
   try{created=await rpc('vg_create_order_v10fixed',args)}catch(e){
@@ -140,6 +153,9 @@ function dataMsg(){
    MISMO delivery_data donde hoy va el enlace/usuario de entrega,
    así la Bandeja del panel los muestra junto al pedido. */
 let comments=$state({});
+/* Mapeo SMMTurk por ítem de Redes, llenado en revalidate() y
+   usado en submit() para el bloque de máquina del delivery_data. */
+const smmPorItem={};
 const isCommentsItem=x=>{
  const base=String(x.title||'').split(' — ')[0];
  const isRedes=String(x.id||'').startsWith('redes-')||x.categoryLabel==='Redes'||x.tag==='Redes';
