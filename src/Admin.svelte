@@ -212,9 +212,14 @@ function openNewDirect(u){
 }
 let msgUsersView=$derived.by(()=>{const s=msgUsersQ.trim().toLowerCase();if(!s)return msgUsers;return msgUsers.filter(u=>[u.name,u.email,u.phone].some(v=>String(v||'').toLowerCase().includes(s)))});
 /* Método de entrega de un pedido: vive como marcador dentro de
-   delivery_data (smmturk_delivery_method=…); sin marcador = manual,
-   el mismo criterio que usa openOrder al abrir el detalle. */
-const methodOf=o=>(String(o.delivery_data||'').match(/smmturk_delivery_method=(\w+)/)||[])[1]||'manual';
+   delivery_data (smmturk_delivery_method=…); el marcador guardado
+   manda siempre. Sin marcador: un pedido de Redes (trae bloque
+   SMMTURK del checkout) nace en «smmturk» — el envío automático
+   está encendido — y cualquier otro pedido nace «manual». Miguel
+   puede pasar un pedido de Redes a Manual con el selector y
+   «Guardar método de entrega» ANTES de pasarlo a proceso, y así
+   lo entrega él a mano sin que el sistema envíe nada. */
+const methodOf=o=>{const m=(String(o.delivery_data||'').match(/smmturk_delivery_method=(\w+)/)||[])[1];if(m)return m;return /SMMTURK:/.test(String(o.delivery_data||''))?'smmturk':'manual'};
 const methodLabel={manual:'Manual',kinguin:'API Kinguin',smmturk:'SMMTurk'};
 let pedidosHoy=$derived(orders.filter(o=>today(o.created_at)).length);
 /* Ingresos de hoy: pedidos de hoy ya pagados (proceso = pago verificado)
@@ -231,7 +236,7 @@ function matchQ(o){
  return String(o.id)===s||[o.customer_name,o.client_name,o.customer_email,o.customer_phone,o.client_phone,o.product_title].some(v=>String(v||'').toLowerCase().includes(s))||(o.items||[]).some(x=>String(x.title||'').toLowerCase().includes(s));
 }
 let visibleOrders=$derived(orders.filter(o=>(filter==='todos'||o.status===filter)&&(dfilter==='todos'||methodOf(o)===dfilter)&&matchQ(o)));
-async function openOrder(o){selected=o;proof='';deliveryMethod=(String(o.delivery_data||'').match(/smmturk_delivery_method=(\w+)/)||[])[1]||'manual';
+async function openOrder(o){selected=o;proof='';deliveryMethod=methodOf(o);
  try{const c=await sb();const {data}=await c.from('orders').select('proof_data_url,proof_file_name').eq('id',o.id).maybeSingle();proof=data?.proof_data_url||''}catch{}}
 async function updateOrder(patch){
  const c=await sb();const {data,error}=await c.from('orders').update(patch).eq('id',selected.id).select().single();
@@ -247,8 +252,7 @@ async function setStatus(status){
      nunca pase por accidente; si el método de entrega del pedido
      quedó en manual/kinguin, no se envía y el aviso es el normal. */
   const dd=String(selected?.delivery_data||'');
-  const metodo=(dd.match(/smmturk_delivery_method=(\w+)/)||[])[1]||'';
-  const esRedesAuto=/SMMTURK:/.test(dd)&&/smmturk_status=pending/.test(dd)&&metodo!=='manual'&&metodo!=='kinguin';
+  const esRedesAuto=/SMMTURK:/.test(dd)&&/smmturk_status=pending/.test(dd)&&methodOf(selected)==='smmturk';
   if(!confirm(esRedesAuto
    ?'¿Ya verificaste el comprobante de pago? Al pasar a proceso, este pedido de Redes se enviará AUTOMÁTICAMENTE a SMMTurk.'
    :'¿Ya verificaste el comprobante de pago?'))return;
@@ -264,8 +268,7 @@ async function setStatus(status){
 async function enviarRedesAuto(){
  const dd=String(selected?.delivery_data||'');
  if(!/SMMTURK:/.test(dd)||!/smmturk_status=pending/.test(dd))return;
- const metodo=(dd.match(/smmturk_delivery_method=(\w+)/)||[])[1]||'';
- if(metodo==='manual'||metodo==='kinguin')return;
+ if(methodOf(selected)!=='smmturk')return;
  try{
   const c=await sb();const {data:{session}}=await c.auth.getSession();
   if(!session?.access_token){err='Redes: sin sesión válida; el pedido quedó en proceso con el envío pendiente.';return}
