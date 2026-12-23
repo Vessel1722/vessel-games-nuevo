@@ -135,7 +135,28 @@ addEventListener('cart',async()=>{if(auth.user){const m=await import('./auth.js'
 addEventListener('favs',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs,cartTs,favsTs,cartGone,favsGone)}});
 addEventListener('hashchange',()=>{const s=hashParts().sec;if(valid.has(s)&&(s!==sec||s==='cuenta'||s==='panel'))load(s)});
 addEventListener('cart',()=>items=[...cart]);
-addEventListener('favs',()=>favCount=favs.length);
+addEventListener('favs',()=>{favCount=favs.length;checkFavDrops()});
+/* Aviso de baja de precio en Favoritos (v45): el favorito guarda
+   el precio del día que se marcó (slim.price); aquí se compara
+   contra el precio ACTUAL del catálogo (códigos y cuentas, los
+   que mueve el repaso ESA) y se avisa solo si BAJÓ. Al tocar
+   «Ver» se marca como visto para no repetir el aviso. */
+let favNow=$state({});
+let favDropSeen=(()=>{try{return JSON.parse(localStorage.getItem('vg_favs_drop_seen')||'{}')}catch{return{}}})();
+async function checkFavDrops(){
+ try{
+  const cod=favs.filter(f=>String(f.id).startsWith('cod-')&&f.slug&&+f.price>0);
+  const cta=favs.filter(f=>String(f.id).startsWith('cta-')&&f.slug&&+f.price>0);
+  const now={};
+  if(cod.length){const rows=await supa('vg_xbox_games','select=slug,price&status=eq.active&slug=in.('+cod.map(f=>encodeURIComponent(f.slug)).join(',')+')');for(const r of rows||[])now['cod-'+r.slug]=+r.price}
+  if(cta.length){const rows=await supa('vg_xbox_tr','select=slug,venta_mxn&status=eq.active&slug=in.('+cta.map(f=>encodeURIComponent(f.slug)).join(',')+')');for(const r of rows||[])now['cta-'+r.slug]=+r.venta_mxn}
+  favNow=now;
+ }catch{}
+}
+const favDrop=f=>{const n=favNow[f.id];return n&&+f.price&&n<+f.price&&favDropSeen[f.id]!==n?n:null};
+let favDropCount=$derived(favs.filter(f=>favDrop(f)).length);
+function verFav(f){const n=favDrop(f);if(n){favDropSeen={...favDropSeen,[f.id]:n};try{localStorage.setItem('vg_favs_drop_seen',JSON.stringify(favDropSeen))}catch{}}showFavs=false;open(f)}
+checkFavDrops();
 addEventListener('currency',e=>cur=e.detail);
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchEl?.focus();searchEl?.select()}});
 let showTop=$state(false);
@@ -392,7 +413,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
    <button class:on={cur==='USD'} onclick={()=>setCurrency('USD')}>USD</button>
   </div>
   <button class="head-link" title={auth.user?(auth.profile?.name||auth.user.email):'Entrar'} onclick={()=>load('cuenta')}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{auth.user?(auth.admin?'Panel admin':'Mi cuenta'):'Entrar'}</button>
-  <button class="head-link fav-link" onclick={()=>showFavs=true}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S4 15.5 4 9.8A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Favoritos{#if favCount}<em>{favCount}</em>{/if}</button>
+  <button class="head-link fav-link" onclick={()=>{showFavs=true;checkFavDrops()}}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S4 15.5 4 9.8A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Favoritos{#if favCount}<em class:drop={favDropCount>0}>{favCount}{#if favDropCount} · {favDropCount}↓{/if}</em>{/if}</button>
   <button class="cartbtn" onclick={()=>showCart=true}><svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2A2 2 0 0 0 9.4 17h7.9a2 2 0 0 0 2-1.6L20.5 8H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20.4" r="1.6" fill="currentColor"/><circle cx="17.5" cy="20.4" r="1.6" fill="currentColor"/></svg>Carrito{#if items.length}<em>{items.length}</em>{/if}</button>
  </div>
 </header>
@@ -445,7 +466,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
  <button class:on={sec==='cuenta'} onclick={()=>load('cuenta')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.6 18.4c1.2-2.2 3-3.3 5.4-3.3s4.2 1.1 5.4 3.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{auth.user?(auth.admin?'Panel':'Mi cuenta'):'Entrar'}</button>
 </nav>
 {#if showFavs}<div class="overlay" style="place-items:stretch"><aside class="drawer"><button class="x" onclick={()=>showFavs=false}>×</button><h2>Favoritos</h2>
-{#each favs as f}<div class="row fav-row">{#if f.image}<img src={img(f.image,120)} alt="">{/if}<span>{f.title}<br>{#if f.price}<b>{money(f.price)}</b>{/if}</span><span><button onclick={()=>{showFavs=false;open(f)}}>Ver</button><button onclick={()=>toggleFav(f)}>Quitar</button></span></div>
+{#each favs as f}<div class="row fav-row">{#if f.image}<img src={img(f.image,120)} alt="">{/if}<span>{f.title}<br>{#if favDrop(f)}<s class="old-p">{money(f.price)}</s> <b class="new-p">{money(favNow[f.id])}</b> <span class="drop-badge">↓ Bajó {money(f.price-favNow[f.id])}</span>{:else if f.price}<b>{money(f.price)}</b>{/if}</span><span><button onclick={()=>verFav(f)}>Ver</button><button onclick={()=>toggleFav(f)}>Quitar</button></span></div>
 {:else}<p class="desc">Todavía no tienes favoritos. Toca el corazón de una tarjeta para guardarla aquí y en tu cuenta.</p>{/each}
 <button class="add buy" onclick={()=>showFavs=false}>Seguir viendo</button></aside></div>{/if}
 {#if detail}
