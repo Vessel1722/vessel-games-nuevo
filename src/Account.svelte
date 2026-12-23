@@ -74,6 +74,7 @@ function copyRef(){const url=refLink();if(!url)return;
  <button class:on={tab==='pedidos'} onclick={()=>tab='pedidos'}>Mis pedidos {#if orders.length}<em>{orders.length}</em>{/if}</button>
  <button class:on={tab==='tokens'} onclick={()=>tab='tokens'}>Tokens y regalos</button>
  <button class:on={tab==='favoritos'} onclick={()=>tab='favoritos'}>Favoritos {#if favList.length}<em>{favList.length}</em>{/if}</button>
+ <button class:on={tab==='canjear'} onclick={()=>tab='canjear'}>Cómo canjear tu código</button>
  <button class:on={tab==='mensajes'} onclick={()=>tab='mensajes'}>Mensajes</button>
  <button class:on={tab==='datos'} onclick={()=>tab='datos'}>Mis datos</button>
  {#if admin}<button class="admin-entry" onclick={onadmin}>Panel admin</button>{/if}
@@ -122,6 +123,7 @@ function copyRef(){const url=refLink();if(!url)return;
   <div class="order-detail"><h4>Pedido #{selected.id}</h4><p class="desc">{when(selected.created_at)} · <b>{statusLabel(selected.status)}</b> · {money(selected.total)}</p>
   <ol class="order-steps"><li class:on={true}>Recibido</li><li class:on={['validado','proceso','entregado'].includes(selected.status)}>Pago verificado</li><li class:on={['proceso','entregado'].includes(selected.status)}>En proceso</li><li class:on={selected.status==='entregado'}>Entregado</li></ol>
   {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
+  {#if selected.status==='entregado'}<p class="canjear-link">¿Ya tienes tu código y no sabes canjearlo? <button class="link-btn" onclick={()=>tab='canjear'}>Ver el tutorial paso a paso →</button></p>{/if}
   <Chat type="order" refId={selected.id} {user} {profile}/></div>
  {:else}{#each orders as o}<button class="order-card" onclick={()=>selected=o}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{when(o.created_at)} · {statusLabel(o.status)}{#if o.unread_client} · mensaje nuevo{/if}</small></span><b>{money(o.total)}</b></button>
  {:else}<p class="desc">Todavía no tienes pedidos.</p>{/each}{/if}
@@ -143,6 +145,25 @@ function copyRef(){const url=refLink();if(!url)return;
  <h3>Favoritos</h3><div class="fav-grid">{#each favList as f}<article class="fav-card">{#if f.image}<img src={img(f.image,320)} alt={f.title}>{/if}<h4>{f.title}</h4>{#if f.price}<b>{money(f.price)}</b>{/if}
  <div><button class="viewbtn" onclick={()=>onopen(f)}>Ver</button>{#if f.price}<button class="viewbtn" onclick={()=>addCart(f)}>Agregar</button>{/if}<button class="viewbtn danger" onclick={()=>toggleFav(f)}>Quitar</button></div></article>
  {:else}<p class="desc">Toca el corazón de una tarjeta para guardarla aquí. Se conserva en tu cuenta.</p>{/each}</div>
+{:else if tab==='canjear'}
+ <h3>Cómo canjear tu código</h3>
+ <p class="desc">Mira el video y canjea tu juego en minutos. Es el mismo proceso para todos los códigos de Xbox One / Series.</p>
+ <p class="canjear-warn">⚠ El país de la VPN puede cambiar: usa siempre el que te indiquemos cuando te mandemos tu código.</p>
+ <div class="canjear-wrap">
+  <div class="canjear-video">
+   <video controls preload="metadata" poster="/tutorial-canjear-poster.jpg" src="/tutorial-canjear.mp4"></video>
+   <a class="canjear-dl" href="/tutorial-canjear.mp4" download>⬇ Descargar el video<small>MP4 · guárdalo en tu teléfono</small></a>
+  </div>
+  <ol class="canjear-steps">
+   <li>Entra a la <b>página de canje de Microsoft</b> e inicia sesión con la cuenta donde quieres tu juego.</li>
+   <li>Llega a la pantalla de canjear y <b>todavía no pegues el código</b>. Deja Chrome abierto.</li>
+   <li>Abre <b>VPN.lat</b>, elige el <b>país que te indicamos</b> con tu código y conecta un servidor.</li>
+   <li>Regresa a Chrome, <b>pega tu código</b> de 25 caracteres y toca Siguiente.</li>
+   <li>Verifica que sea tu juego y toca <b>Confirmar</b>.</li>
+   <li>Desconecta la VPN e <b>instala el juego</b> desde tu biblioteca de Xbox.</li>
+  </ol>
+ </div>
+ <p class="desc"><b>¿Error de región?</b> Revisa que la VPN esté en el país indicado y que no hayas cerrado Chrome. Si sigue fallando, mándanos captura por Mensajes y te ayudamos.</p>
 {:else if tab==='mensajes'}
  <h3>Mensajes</h3>
  {#if profile?.phone||user?.user_metadata?.phone}<Chat type="direct" {user} {profile} title="Mensajes con Vessel Games"/>
