@@ -33,7 +33,7 @@ let checkoutDone=$state(false);
    va a la consola. Antes se pegaba e.message crudo al aviso y al entrar
    a la cuenta salía «…(Failed to fetch dynamically imported module:
    https://…/assets/Account-….js)» (reporte de Miguel, auditoría v8). */
-function showError(e,fallback){console.error(e);appError=fallback;setTimeout(()=>appError='',9000)}
+function showError(e,fallback){console.error(e);appError=fallback}
 /* Token de navegación: solo la ÚLTIMA load() puede confirmar el
    cambio de sección (ver el commit atómico más abajo). */
 let loadSeq=0;
@@ -130,7 +130,7 @@ function buySelected(){
  if(detail.options?.length){if(!effOpt)return;const it=withRd({...detail,slug:detail.slug||String(detail.id).replace(/^(cod|cta)-/,''),id:detail.id+'-'+effOpt.name,price:effOpt.price,title:modalTitle,desc:modalDesc,refill:modalRefill});detail=null;openCheckout([it])}
  else{const it=withRd(detail);detail=null;openCheckout([it])}
 }
-async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';setTimeout(()=>appError='',6000);await load('cuenta');return}try{Admin=(await dyn(import('./Admin.svelte'))).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
+async function openAdmin(){try{await ensureAuth()}catch(e){showError(e,'No se pudo verificar tu sesión, pero puedes intentar entrar.')}if(!auth.user){await openAuth();return}if(!auth.admin){appError='Tu cuenta no tiene acceso al panel admin.';await load('cuenta');return}try{Admin=(await dyn(import('./Admin.svelte'))).default;showAccount=false;showAdmin=true}catch(e){showError(e,'No se pudo abrir el panel. Intenta de nuevo.');throw e}}
 addEventListener('cart',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs,cartTs,favsTs,cartGone,favsGone)}});
 addEventListener('favs',async()=>{if(auth.user){const m=await import('./auth.js');m.syncUserData(cart,favs,cartTs,favsTs,cartGone,favsGone)}});
 addEventListener('hashchange',()=>{const s=hashParts().sec;if(valid.has(s)&&(s!==sec||s==='cuenta'||s==='panel'))load(s)});
@@ -318,7 +318,7 @@ function open(x){detail=x;customQty='';rdGroup='';rdLink='';rdTexts='';rdTerms=f
     cae directo en la caja de cantidad personalizada (visible, con el
     campo enfocado y un pulso dorado breve que la resalta). */
  if(x?.focusCustom)setTimeout(()=>{const i=document.querySelector('#rc-cq');if(!i)return;i.scrollIntoView({block:'nearest'});i.focus({preventScroll:true});const b=i.closest('.rc-custom');if(b)b.animate([{boxShadow:'0 0 0 3px rgba(238,194,122,.9),0 4px 16px rgba(147,51,234,.3)'},{boxShadow:'0 0 0 0 rgba(238,194,122,0),0 4px 16px rgba(147,51,234,.3)'}],{duration:1100,easing:'ease-out'})},90)}
-let toastT;function confirmAdd(item){addCart(item);detail=null;toast='✓ Agregado al carrito: '+item.title;clearTimeout(toastT);toastT=setTimeout(()=>toast='',3200)}
+let toastT;function confirmAdd(item){addCart(item);detail=null;toast='✓ Agregado al carrito: '+item.title;clearTimeout(toastT);toastT=setTimeout(()=>toast='',6500)}
 /* Diseño B: el botón fijo de la izquierda (y la barra móvil) agrega la
    variante ELEGIDA; el + de cada tarjeta de variante agrega ESA
    variante directo, con el mismo armado de item que ya usaba el modal. */
@@ -620,7 +620,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 </div>{/if}
 <p style="font-size:19px">Total <b>{money(total)}</b></p><button class="add buy" disabled={!items.length||(cuentaTotal>0&&cuentaTotal<200)} onclick={()=>openCheckout()}>Ir a pagar</button></aside></div>{/if}
 
-{#if showAuth&&AuthModal}<AuthModal next={sec==='panel'?'panel':'cuenta'} onclose={()=>{showAuth=false;buyItems=null;if(!auth.user&&(sec==='cuenta'||sec==='panel'))load('inicio')}} ondone={async()=>{showAuth=false;try{await ensureAuth()}catch(e){console.error('Post-login',e)}if(auth.user){if(buyItems)openCheckout(buyItems);else load(sec==='panel'?'panel':'cuenta')}else{appError='La sesión no se confirmó. Intenta entrar de nuevo.';setTimeout(()=>appError='',6000)}}}/>{/if}
+{#if showAuth&&AuthModal}<AuthModal next={sec==='panel'?'panel':'cuenta'} onclose={()=>{showAuth=false;buyItems=null;if(!auth.user&&(sec==='cuenta'||sec==='panel'))load('inicio')}} ondone={async()=>{showAuth=false;try{await ensureAuth()}catch(e){console.error('Post-login',e)}if(auth.user){if(buyItems)openCheckout(buyItems);else load(sec==='panel'?'panel':'cuenta')}else{appError='La sesión no se confirmó. Intenta entrar de nuevo.'}}}/>{/if}
 {#if showAccount&&Account}<Account user={auth.user} profile={auth.profile} admin={auth.admin} onclose={()=>load('inicio')} onopen={x=>{showAccount=false;open(x)}} onadmin={()=>load('panel')} onlogin={openAuth} recovery={auth.recovery}/>{/if}
 {#if showCheckout&&Checkout}<Checkout items={buyItems||items} buynow={!!buyItems} user={auth.user} profile={auth.profile} onclose={()=>{const done=checkoutDone;showCheckout=false;buyItems=null;checkoutDone=false;if(done&&auth.user)load('cuenta')}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>{checkoutDone=true;track('order_created',{section:sec})}}/>{/if}
 {#if showAdmin&&Admin}<Admin user={auth.user} profile={auth.profile} onclose={()=>load('inicio')} oncuenta={()=>{cuentaVista=true;load('cuenta')}}/>{/if}
