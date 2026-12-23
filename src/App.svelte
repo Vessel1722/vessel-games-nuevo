@@ -37,8 +37,19 @@ function showError(e,fallback){console.error(e);appError=fallback}
 /* Token de navegación: solo la ÚLTIMA load() puede confirmar el
    cambio de sección (ver el commit atómico más abajo). */
 let loadSeq=0;
-async function load(s){
+/* Reintento de carga de sección (2026-12-22): Miguel confirmó que la
+   píldora fugaz era «No se pudo cargar la sección. Intenta de nuevo.»
+   — el import del chunk de la sección fallaba de forma intermitente
+   (tropiezo transitorio de red o preload de CSS) y el error salía a
+   la primera, sin reintentar. Ahora load() reintenta solo 2 veces
+   con espera corta antes de mostrar el error, y cada fallo que sí
+   llega al aviso queda registrado (últimos 5, con el error técnico)
+   en localStorage «vg_load_errors» para poder diagnosticarlo. */
+let loadRetries=0;
+function logLoadError(s,e){try{const k='vg_load_errors';const arr=JSON.parse(localStorage.getItem(k)||'[]');arr.push({t:new Date().toISOString(),sec:s,err:String(e?.message||e||'').slice(0,300)});localStorage.setItem(k,JSON.stringify(arr.slice(-5)))}catch{}}
+async function load(s,retry=false){
  if(!valid.has(s))s='inicio';
+ if(!retry)loadRetries=0;
  detail=null;
  if(s==='cuenta'||s==='panel'){
   loadSeq++;
@@ -80,8 +91,11 @@ async function load(s){
   else if(s==='redes')NewComp=(await dyn(import('./sections/Redes.svelte'))).default;
   else if(s==='buscar')NewComp=(await dyn(import('./sections/Busqueda.svelte'))).default;
   else NewComp=(await dyn(import('./sections/Productos.svelte'))).default;
- }catch(e){if(my!==loadSeq)return;if(isChunkError(e)&&reloadOnce())return;showError(e,'No se pudo cargar la sección. Intenta de nuevo.');return}
+ }catch(e){if(my!==loadSeq)return;if(isChunkError(e)&&reloadOnce())return;
+  if(loadRetries<2){loadRetries++;await new Promise(r=>setTimeout(r,700*loadRetries));if(my!==loadSeq)return;return load(s,true)}
+  logLoadError(s,e);showError(e,'No se pudo cargar la sección. Intenta de nuevo.');return}
  if(my!==loadSeq)return;
+ loadRetries=0;
  sec=s;Comp=NewComp;
  if(hashParts().sec!==s)location.hash=s;
  window.scrollTo({top:0});track('page_view',{section:s});

@@ -9,7 +9,7 @@
    y se limpia segundos después de un arranque bueno, para que un
    despliegue futuro vuelva a tener su oportunidad sin ciclos. */
 const KEY = 'vg_chunk_reload_v1';
-export const isChunkError = e => /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|failed to load module script|dynamically imported module/i.test(e?.message || String(e || ''));
+export const isChunkError = e => /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|failed to load module script|dynamically imported module|unable to preload css/i.test(e?.message || String(e || ''));
 export function reloadOnce() {
   try {
     if (sessionStorage.getItem(KEY)) return false;
