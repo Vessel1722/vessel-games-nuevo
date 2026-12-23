@@ -1,6 +1,6 @@
 <script>
 import {money,img,supa} from './data.js';
-import {sb,rpc,cleanPhone} from './auth.js';
+import {sb,rpc,cleanPhone,signOut} from './auth.js';
 import {initNotify,notifyOnce,playTone,isMuted,setMuted} from './notify.js';
 import Chat from './Chat.svelte';
 import AnalyticsMap from './AnalyticsMap.svelte';
@@ -117,6 +117,13 @@ async function load(){
  busy=false;
 }
 load();
+/* Botón «Actualizar» del menú: recarga pedidos, mensajes y datos
+   del panel sin recargar la página. Antes no se veía NINGÚN efecto
+   (si no había nada nuevo, parecía que no hacía nada); ahora el
+   botón dice «Actualizando…» mientras carga y al terminar deja el
+   aviso «✓ Panel actualizado» unos segundos arriba del panel. */
+let updBusy=$state(false),updT;
+async function actualizar(){if(updBusy)return;updBusy=true;try{await load();if(!err){ok='✓ Panel actualizado: pedidos, mensajes y datos recargados.';clearTimeout(updT);updT=setTimeout(()=>{if(ok.startsWith('✓ Panel actualizado'))ok=''},4500)}}finally{updBusy=false}}
 /* ===== Avisos al admin: pedido nuevo y mensaje de cliente =====
    Pedido de Miguel (2026-12-21): que le suene un tono y le salga
    notificación cuando entra un pedido nuevo, y también cuando un
@@ -501,9 +508,10 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  <button class:on={tab==='mensajes'} onclick={()=>tab='mensajes'}>Mensajes {#if sinLeer}<em>{sinLeer}</em>{/if}</button>
  <button class:on={tab==='analitica'} onclick={()=>{tab='analitica';loadAnalytics()}}>Analítica / mapa</button>
  <button class:on={tab==='historial'} onclick={()=>{tab='historial';loadLog()}}>Historial</button>
- <button onclick={load}>Actualizar</button>
+ <button onclick={actualizar} disabled={updBusy}>{updBusy?'Actualizando…':'Actualizar'}</button>
  <button onclick={toggleSound} title="Sonido de aviso cuando entra un pedido o un mensaje nuevo">{sndMuted?'🔕 Sonido apagado':'🔔 Sonido activado'}</button>
  <button onclick={oncuenta}>Ver panel de cliente</button>
+ <button onclick={async()=>{await signOut();onclose()}}>Cerrar sesión</button>
 </nav></aside>
 <section class="account-main">
 {#if err}<p class="note">{err}</p>{/if}{#if ok}<p class="ok-note">{ok}</p>{/if}
