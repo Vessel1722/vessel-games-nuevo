@@ -309,7 +309,7 @@ function toStep2(){
 /* Actas Gob: campos por servicio (spec CyberDocs). */
 .acta-box{border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.06)}
 .acta-fl{display:block;margin:10px 0 0;font-size:13.5px;font-weight:700;color:var(--txt,#eef2ff)}
-.acta-fl input,.acta-fl select{width:100%;box-sizing:border-box;margin-top:4px}
+.acta-fl input,.acta-fl select{width:100%;box-sizing:border-box;margin-top:6px;background:#10121c;color:#fff;border:1px solid var(--line,#2a2a35);border-radius:11px;padding:12px 14px;font:inherit;font-weight:600}
 .acta-note{margin:10px 0 0;font-size:13px;color:var(--mut,#a8b3cf);font-weight:600}
 .acta-consent{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:13px;font-weight:600;color:var(--txt,#eef2ff)}
 .acta-consent input{margin-top:2px}
