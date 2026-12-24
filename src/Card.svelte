@@ -45,6 +45,7 @@ let desc=$derived(item.desc||item.description||item.generos||'');
 let badge=$derived(item.badge||'');
 let service=$derived(!!item.watermark||/streaming|software|redes|actas|coins/i.test(category+' '+(item.tag||'')));
 let cta=$derived(item.cta||(item.options?.length?'Ver opciones':'Comprar'));
+let optsLabel=$derived(/streaming/i.test(category)?'Ver planes':'Ver opciones');
 let copied=$state(false);
 function copyLink(){const url=location.origin+location.pathname+'#'+(item.sec||location.hash.slice(1)||'inicio');
  (navigator.clipboard?.writeText(url)||Promise.reject()).then(()=>{copied=true;setTimeout(()=>copied=false,1800)}).catch(()=>prompt('Copia este enlace:',url))}</script>
@@ -65,6 +66,13 @@ function copyLink(){const url=location.origin+location.pathname+'#'+(item.sec||l
   <p class="delivery">{delivery}</p>
   {#if item.tags?.length}<div class="card-tags">{#each item.tags as t}<span>{t}</span>{/each}</div>{/if}
   {#key cur}<div class="price">{#if item.from}<span class="from">DESDE</span>{/if}<span class="amt">{money(item.price)}</span>{#if showDisc}<s>{money(item.list)}</s>{/if}</div>{/key}
+  <!-- Aviso VISIBLE de que hay más opciones (pedido de Miguel 2026-12-24):
+       antes la ficha solo se abría picando la portada o el título y el
+       cliente no tenía forma de saber que había más planes/paquetes;
+       el «Comprar» de la tarjeta compra la variante principal sin
+       mostrar las demás. Este botón es de consulta (abre la ficha),
+       con estilo de enlace para que no parezca otra compra. -->
+  {#if item.options?.length>1&&!item.cuenta&&!item.soldout}<button class="ver-opts" onclick={()=>onopen?.({...item,title})}>{optsLabel}<span aria-hidden="true"> →</span></button>{/if}
   {#if item.soldout}<button class="add buy" disabled>{cta}</button>
   {:else if item.cuenta}<button class="add addcart solo" onclick={addToCart}>{added?'✓ Agregado al carrito':'+ Agregar al carrito'}</button>
   {:else}

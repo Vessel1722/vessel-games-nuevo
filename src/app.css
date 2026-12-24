@@ -403,6 +403,8 @@ img,video{max-width:100%}
 .card:not(.list) .card-tags{min-height:48px;align-content:flex-start}
 .card-tags span{background:#ffffff0d;border:1px solid #ffffff1c;color:#cfd6f2;border-radius:99px;padding:3px 8px;font-size:10px;font-weight:850}
 .card-copy{margin-top:8px;background:none;border:0;color:var(--mint);font-weight:850;font-size:12.5px;padding:2px;text-align:left}
+.ver-opts{margin:0 0 9px;width:100%;background:#2ee6a80d;border:1px solid #2ee6a845;color:var(--mint);font-weight:850;font-size:13px;padding:8px 10px;border-radius:10px;cursor:pointer}
+.ver-opts:hover{background:#2ee6a81a;border-color:var(--mint)}
 .card-copy:hover{text-decoration:underline;text-underline-offset:3px}
 .reco-grid .card.compact .cover{aspect-ratio:16/10}
 .reco-grid .card.compact .body small,.reco-grid .card.compact .delivery{display:none}
