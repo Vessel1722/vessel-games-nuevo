@@ -600,11 +600,6 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 <div class="pm-right"><small>{detail.tag||''}</small><h2>{modalTitle}</h2>
 {#if modalDesc}<p class="desc">{modalDesc}</p>{/if}
 {#if actaSpecOf(detail)}{@const aspec=actaSpecOf(detail)}<p class="desc" style="border:1px solid rgba(56,189,248,.45);background:rgba(56,189,248,.06);border-radius:10px;padding:8px 10px">📋 <b>Datos que se te pedirán al pagar:</b> {aspec.c.map(f=>typeof f==='string'?f:f.s).join(' · ')}{#if aspec.f} · Archivo para el proveedor (opcional){/if}</p>{#if aspec.nota}<p class="desc" style="border:1px solid rgba(52,211,153,.45);background:rgba(52,211,153,.07);border-radius:10px;padding:8px 10px">💬 {aspec.nota}</p>{/if}{/if}
-<div class="modal-meta">
- <span><b>Entrega</b>{detail.delivery||(detail.cuenta?'Se entrega en cuenta nueva':detail.options?.length?'Elige tu opción':'Entrega digital')}</span>
- <span><b>Región</b>{detail.region||detail.edition||'México / global según producto'}</span>
- {#if modalRefill}<span><b>Refill</b>{modalRefill}</span>{/if}
-</div>
 {#if detail.options?.length}<p class="pm-vlabel">{varLabel}</p>
 <div class="pm-vars">{#each modalGroups as g}<div class="pm-vgroup">
 {#if g.name}<div class="pm-vghead">{g.name}</div>{/if}
@@ -623,6 +618,11 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
  {#if customBad}<p class="pm-custom-err">Escribe una cantidad entre {customCtx.min.toLocaleString('es-MX')} y {customCtx.max.toLocaleString('es-MX')} para poder comprar.</p>{/if}
 </div>{/if}
 {/if}
+<div class="modal-meta">
+ <span><b>Entrega</b>{detail.delivery||(detail.cuenta?'Se entrega en cuenta nueva':detail.options?.length?'Elige tu opción':'Entrega digital')}</span>
+ <span><b>Región</b>{detail.region||detail.edition||'México / global según producto'}</span>
+ {#if modalRefill}<span><b>Refill</b>{modalRefill}</span>{/if}
+</div>
 {#if detail.cuenta}<p class="note">Compra mínima $200 MXN en juegos en cuenta nueva: agrégalo al carrito y completa los $200 con otros juegos de esta sección. Se entrega en cuenta nueva, solo para ti.</p>{/if}
 <div class="pm-trust"><span><b>✓</b> Compra protegida</span><span><b>✓</b> Precio final en MXN</span><span><b>✓</b> Soporte por chat</span></div>
 </div>

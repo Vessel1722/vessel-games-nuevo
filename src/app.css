@@ -887,12 +887,21 @@ footer .logo .logo-mark{width:82px;height:66px}
 .pm-trust b{color:var(--mint);font-weight:800}
 .pm-bar{display:none}
 @media(max-width:760px){
- .pmodal{flex-direction:column;max-height:94vh}
+ /* La ficha quedaba descentrada en el teléfono: el modal es 96vw pero
+    el overlay trae 18px de padding por lado, así que el modal era más
+    ancho que el espacio disponible y se salía por la derecha (360px:
+    terminaba en 364). Ahora el overlay respira 10px y el modal usa el
+    100% de ese espacio: centrado y sin salirse. */
+ .overlay{padding:10px}
+ .pmodal{flex-direction:column;max-height:94vh;width:100%}
  .pm-left{width:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px;overflow:visible}
  .pm-img{width:126px}
  .pm-pricebox{flex:1;min-width:118px}
  .pm-price{font-size:27px}
- .pm-left .pm-add,.pm-left .pm-pay{display:none}
+ /* El «Comprar» de la columna izquierda se oculta en móvil: la barra
+    inferior ya trae Agregar + Comprar, y ese botón extra empujaba la
+    lista de planes fuera de la vista. */
+ .pm-left .pm-add,.pm-left .pm-pay,.pm-left .pm-buy{display:none}
  .pm-right{padding:18px;flex:1;min-height:0}
  .pm-right h2{font-size:22px;padding-right:40px}
  .pm-bar{display:flex;align-items:center;gap:12px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#0a0d19;flex:none}
