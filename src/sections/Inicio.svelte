@@ -347,18 +347,14 @@ let todoVessel=$derived([
 </section>
 
 <section class="home-block tk-block">
+ <div class="tk-art"><img src="/tokens-banner.webp" alt="Vesselito cargando un token dorado"></div>
  <div class="tk-copy">
-  <span class="tk-badge">🎁 REGALOS PARA CLIENTES</span>
+  <span class="tk-badge">REGALOS PARA CLIENTES</span>
   <h2>Tokens Vessel</h2>
-  <p>Es el programa de recompensas de Vessel Games: ganas tokens con tus compras, invitando amigos con tu link y dejando reseñas, y los cambias por juegos, saldos y servicios del catálogo de tokens. Cada regalo muestra su costo en tokens antes de canjear y el canje se confirma en el chat de tu cuenta. No se cambian por dinero ni bajan el precio de otros productos.</p>
+  <p>Ganas tokens con tus compras, invitando amigos con tu link y dejando reseñas. Cámbialos por juegos, saldos y servicios del catálogo de tokens. No se cambian por dinero.</p>
+  <div class="tk-chips"><span>Con tus compras</span><span>Invita y gana</span><span>Deja reseñas</span></div>
   <button class="add buy tk-cta" onclick={()=>go('cuenta')}>Ver mis tokens y regalos</button>
-  <small class="tk-note">Entra y revisa tu saldo al instante</small>
- </div>
- <div class="tk-earn">
-  <h3>¿Cómo se ganan?</h3>
-  <div class="earn-row"><span class="earn-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2A2 2 0 0 0 9.4 17h7.9a2 2 0 0 0 2-1.6L20.5 8H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20.4" r="1.6" fill="currentColor"/><circle cx="17.5" cy="20.4" r="1.6" fill="currentColor"/></svg></span><span><b>Con tus compras</b><small>Cada compra en la tienda suma tokens a tu saldo.</small></span></div>
-  <div class="earn-row"><span class="earn-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 19.5c.9-3 3-4.5 5.5-4.5s4.6 1.5 5.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M16 5.5a3.4 3.4 0 0 1 0 6.3M17.5 15.3c1.6.7 2.6 2 3.1 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span><b>Invita y gana</b><small>Comparte tu link de referido y gana tokens cuando tus amigos compren.</small></span></div>
-  <div class="earn-row"><span class="earn-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.3 4.9 5.2.7-3.8 3.6 1 5.2-4.7-2.6-4.7 2.6 1-5.2L4.5 9.6l5.2-.7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span><b>Deja reseñas</b><small>Tus reseñas de compras también suman tokens.</small></span></div>
+  <small class="tk-note">Revisa tu saldo al instante</small>
  </div>
 </section>
 
@@ -605,22 +601,27 @@ let todoVessel=$derived([
  .k-arrow{width:42px;height:42px;background:#0d0f18cc;border:1px solid var(--line);color:#fff}
  .k-cta{padding:11px 22px;font-size:14.5px}
 }
-/* Tokens v9 (pedido de Miguel 2026-12-24): fuera el banner morado con
-   brillo animado y el texto que lo nombraba a él; ahora es una tarjeta
-   más del Inicio, en el mismo lenguaje que .gp-block/.stats-grid
-   (degradado #17102b→#0d0f18, borde #8b5cf655, radio 18), con las 3
-   formas reales de ganar tokens reusando las filas .earn-row del
-   panel del cliente. Sin Vesselito: el bloque se explica solo. */
-.tk-block{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,430px);gap:26px;align-items:center;background:linear-gradient(180deg,#17102b,#0d0f18);border:1px solid #8b5cf655;border-radius:18px;padding:24px;margin-top:36px}
+/* Tokens v10 (aprobado por Miguel 2026-12-24): arte creado desde cero
+   (/tokens-banner.webp, Vesselito cargando el token dorado) a la
+   izquierda y el texto en HTML a la derecha: qué son, las 3 formas de
+   ganarlos en chips y el botón a la cuenta. Sin nombrar a Miguel.
+   Tarjeta en el lenguaje del Inicio (#17102b→#0d0f18, borde #8b5cf655). */
+.tk-block{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:26px;align-items:stretch;background:linear-gradient(180deg,#17102b,#0d0f18);border:1px solid #8b5cf655;border-radius:18px;padding:0;overflow:hidden;margin-top:36px}
+.tk-art{min-height:100%}
+.tk-art img{width:100%;height:100%;object-fit:cover;object-position:left center;display:block}
+.tk-copy{padding:26px 26px 26px 0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-width:0}
 .tk-badge{display:inline-block;background:linear-gradient(90deg,#7c3aed,#0d9488);color:#fff;font-size:11px;font-weight:950;letter-spacing:.16em;padding:6px 13px;border-radius:99px;margin-bottom:10px}
 .tk-block h2{margin:0 0 8px;font-size:clamp(26px,2.6vw,34px)}
-.tk-block p{color:#dfe5f8;margin:0 0 16px;line-height:1.55;max-width:560px}
+.tk-block p{color:#dfe5f8;margin:0 0 14px;line-height:1.55;max-width:560px}
+.tk-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.tk-chips span{border:1px solid #ffffff2e;background:#ffffff14;color:#cfd6f2;font-weight:800;font-size:13px;padding:7px 14px;border-radius:99px}
 .tk-cta{font-size:16px;padding:14px 22px}
 .tk-note{display:block;color:var(--mut);font-weight:750;margin-top:9px}
-.tk-earn{display:flex;flex-direction:column;gap:10px;min-width:0}
-.tk-earn h3{margin:0 0 2px;font-size:16px}
 @media(max-width:760px){
- .tk-block{grid-template-columns:1fr;padding:20px 16px;gap:18px}
+ .tk-block{grid-template-columns:1fr;gap:0}
+ .tk-art{height:200px;min-height:0}
+ .tk-art img{object-position:left 22%}
+ .tk-copy{padding:18px 16px 20px}
  .tk-cta{width:100%}
 }
 </style>
