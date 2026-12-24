@@ -242,6 +242,7 @@ function toStep2(){
   <div class="comments-box acta-box">
    <label class="field">Datos para: {x.title}
    <small>Escribe exactamente los datos que pide este trámite. Sin ellos no se puede procesar.</small></label>
+   {#if s.nota}<p class="acta-note">💬 {s.nota}</p>{/if}
    {#each s.c as f}
     {#if typeof f==='string'}
     <label class="acta-fl">{f}<input type="text" autocomplete="off" value={actaVals[aKey(x,f)]||''} oninput={e=>actaVals[aKey(x,f)]=e.currentTarget.value}></label>
