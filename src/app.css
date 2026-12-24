@@ -770,12 +770,20 @@ footer .logo .logo-mark{width:82px;height:66px}
  .coins-g-pill{display:none}
  .coin-chips{display:flex;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
  .coin-chip{flex:0 0 auto;scroll-snap-align:start}
- .g-art img{width:100%;height:250px;object-position:center 25%}
- .g-veil{background:linear-gradient(180deg,#0a0a1066 0,#0a0a10 250px)}
+ /* El arte de temporada (1200×750 en las 7 monedas) trae el nombre
+    impreso a la izquierda y a Vesselito a la derecha; con la banda
+    de 250px el navegador recortaba los lados y el título se cortaba
+    a media palabra. Con la banda a 200px el encuadre lo manda el
+    ancho (escala .275 a 360px) y NO se recorta nada a los lados:
+    título y Vesselito completos; solo se recortan ~6px verticales. */
+ .g-art{top:56px}
+ .g-kicker{background:#0a0a10d9;padding:3px 9px;border-radius:99px}
+ .g-art img{width:100%;height:200px;object-position:center 25%}
+ .g-veil{background:linear-gradient(180deg,#0a0a1066 0,#0a0a10 200px)}
  .g-main{padding:18px 16px 16px}
  .g-top{flex-wrap:wrap}
  .g-fast{margin-left:0;order:-1}
- .g-main h2{margin-top:120px}
+ .g-main h2{margin-top:132px}
  .g-packs{grid-template-columns:1fr}
  .g-pack-txt{font-size:14.5px}
 }
