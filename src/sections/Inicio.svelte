@@ -1,5 +1,5 @@
 <script>
-import {supa,supaCount,countOnly,products,minPrice,money,img,addCart} from '../data.js';import {serviceImage} from '../service-images.js';import KCard from '../KCard.svelte';
+import {supa,supaCount,countOnly,products,minPrice,money,img,addCart} from '../data.js';import {serviceImage,productImage} from '../service-images.js';import KCard from '../KCard.svelte';
 let {onopen,onbuy,go}= $props();
 /* Filas de Xbox Cuentas en Inicio (regla final de botones): su botón
    «Agregar» agrega al carrito de verdad — en Cuentas no hay compra
@@ -131,7 +131,7 @@ products('streaming').then(d=>{const rank=p=>/viki/i.test(p.title)?0:/youtube/i.
     Inicio contra $90 en Streaming (auditoría 2026-12-21). La
     etiqueta muestra el nombre de esa variante mínima. */
  const mp=minPrice(p),mOpt=opts.find(o=>+o.price===mp);
- return{id:'streaming-'+p.id,title:p.title,image:serviceImage('streaming',p.title),price:mp,from:opts.length>1,tag:'Streaming',categoryLabel:'Streaming',options:opts,desc:p.description,badge:p.soldout?'Agotado':(p.badge||'Disponible'),fit:'contain',fallbackImage:'/servicios/streaming.webp',watermark:true,soldout:p.soldout,cta:'Ver opciones',delivery:'Perfil o cuenta · ver variantes',tags:[mOpt?.name].filter(Boolean)}});snapMark()}).catch(()=>{});
+ return{id:'streaming-'+p.id,title:p.title,image:productImage('streaming',p.title,p.image),price:mp,from:opts.length>1,tag:'Streaming',categoryLabel:'Streaming',options:opts,desc:p.description,badge:p.soldout?'Agotado':(p.badge||'Disponible'),fit:'contain',fallbackImage:'/servicios/streaming.webp',watermark:true,soldout:p.soldout,cta:'Ver opciones',delivery:'Perfil o cuenta · ver variantes',tags:[mOpt?.name].filter(Boolean)}});snapMark()}).catch(()=>{});
 fetch('/api/gamepass-precios').then(r=>r.ok?r.json():null).then(d=>{
  const nom={trial:'Game Pass Ultimate · Trial (cuentas nuevas)',personal:'Game Pass Ultimate · Personal (no acumulable)'};
  gp=(d?.productos||[]).filter(p=>p.estado==='activo'&&nom[p.tipo])

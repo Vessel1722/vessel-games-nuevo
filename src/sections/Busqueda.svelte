@@ -2,7 +2,7 @@
 import {supaCount,products,supa,minPrice,searchIndex,runSearch,queryPlan,matchSearch,searchPrep} from '../data.js';
 import {ACTAS_GRUPOS} from '../actas-data.js';
 import Card from '../Card.svelte';
-import {serviceImage,serviceFallback} from '../service-images.js';
+import {serviceImage,serviceFallback,productImage} from '../service-images.js';
 import {hashParts} from '../urlstate.js';
 import {onMount} from 'svelte';
 let {onopen,onbuy,go}=$props();
@@ -38,7 +38,10 @@ function mapProd(p,cat,label,i){const opts=(p.options||[]).filter(o=>o.price>0);
     esa variante mínima. */
  const minOpt=opts.reduce((a,o)=>!a||o.price<a.price?o:a,null);
  const variants=[...new Set(opts.map(o=>o.name.split(/[·-]/)[0].trim()).filter(Boolean))].slice(0,3);
- return{id:cat+'-'+p.id,title:p.title,service:base(p.title),image:serviceImage(cat,p.title),fallbackImage:serviceFallback(cat),watermark:true,
+ /* Foto: la propia de la fila (products.image, la del panel) manda
+    sobre el patrón por título; COINS ('gaming') queda fuera: usa
+    siempre su arte fijo por moneda vía serviceImage. */
+ return{id:cat+'-'+p.id,title:p.title,service:base(p.title),image:cat==='gaming'?serviceImage(cat,p.title):productImage(cat,p.title,p.image),fallbackImage:serviceFallback(cat),watermark:true,
   price:minPrice(p),list:minOpt?.old_price||null,from:opts.length>1,
   tag:label,categoryLabel:label,options:opts,desc:p.description,
   refill:p.refill||'',delivery:cat==='redes'?'Entrega a tu usuario o enlace':cat==='streaming'?'Perfil o cuenta · ver variantes':'Entrega digital · ver variantes',

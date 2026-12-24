@@ -1,5 +1,5 @@
 <script>
-import {products,minPrice,searchPrep,queryPlan,matchSearch} from '../data.js';import {serviceImage,serviceFallback} from '../service-images.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
+import {products,minPrice,searchPrep,queryPlan,matchSearch} from '../data.js';import {serviceImage,serviceFallback,productImage} from '../service-images.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';
 import {hashParts} from '../urlstate.js';
 let {cat,title,sub,line,benefits,color,img,onopen,onbuy,sec='',icon='◆'}= $props();
 /* Búsqueda aplicada al llegar con link (#streaming?q=netflix): la
@@ -26,7 +26,7 @@ $effect(()=>{loaded=false;items=[];serv='';q=qParam;min='';max='';preset=0;sort=
   items=d.map((p,i)=>{const opts=(p.options||[]).filter(o=>o.price>0);
    const minOpt=opts.reduce((a,o)=>!a||o.price<a.price?o:a,null);
    const variants=[...new Set(opts.map(o=>o.name.split(/[·-]/)[0].trim()).filter(Boolean))].slice(0,3);
-   return{id:cat+'-'+p.id,title:p.title,service:base(p.title),_sp:searchPrep(p.title+' '+base(p.title)+' '+(p.description||'')),image:serviceImage(cat,p.title),fallbackImage:serviceFallback(cat),watermark:true,
+   return{id:cat+'-'+p.id,title:p.title,service:base(p.title),_sp:searchPrep(p.title+' '+base(p.title)+' '+(p.description||'')),image:productImage(cat,p.title,p.image),fallbackImage:serviceFallback(cat),watermark:true,
     price:minPrice(p),list:minOpt?.old_price||null,from:opts.length>1,
     tag:catLabel,categoryLabel:catLabel,options:opts,desc:p.description,
     refill:p.refill||'',delivery:cat==='redes'?'Entrega a tu usuario o enlace':cat==='streaming'?'Perfil o cuenta · ver variantes':'Entrega digital · ver variantes',

@@ -1,6 +1,6 @@
 <script>
 import {products,supa,money,addCart,minPrice,searchPrep,queryPlan,matchSearch} from '../data.js';
-import {serviceImage,serviceFallback} from '../service-images.js';
+import {serviceImage,serviceFallback,productImage} from '../service-images.js';
 import {hashParts} from '../urlstate.js';
 import Banner from '../Banner.svelte';
 import {onMount} from 'svelte';
@@ -168,8 +168,8 @@ $effect(()=>{loaded=false;items=[];err='';selMap={};
  products('redes').then(d=>{
   items=d.map((p,i)=>{const opts=(p.options||[]).filter(o=>o.price>0);
    return{id:'redes-'+p.id,title:p.title,_sp:searchPrep(p.title+' '+platformOf(p.title)+' '+(p.description||'')),platform:platformOf(p.title),type:typeOf(p.title),
-    photo:photoOf(platformOf(p.title)),
-    image:serviceImage('redes',p.title),fallbackImage:serviceFallback('redes'),watermark:true,
+    photo:p.ownImage||photoOf(platformOf(p.title)),
+    image:productImage('redes',p.title,p.ownImage),fallbackImage:serviceFallback('redes'),watermark:true,
     price:minPrice(p),from:opts.length>1,tag:'Redes',categoryLabel:'Redes',options:opts,
     desc:p.description,refill:p.refill||'',delivery:'Entrega a tu usuario o enlace',region:'Global',
     badge:p.soldout?'Agotado':(p.badge||'Disponible'),soldout:p.soldout,order:i}});
