@@ -1,6 +1,7 @@
 <script>
 import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs,cartGone,favsGone,cartState,favsState,mergeSynced,warmSearchIndex,searchIndexReady,searchIndex,runSearch,queryPlan,matchSearch,searchPrep,customQtyCtx,customQtyCalc,optQty} from './data.js';
 import {hashParts,legacySection} from './urlstate.js';
+import {ACTAS_CAMPOS} from './actas-data.js';
 import {dyn,isChunkError,reloadOnce} from './chunkreload.js';
 import {track} from './analytics.js';
 import Inicio from './sections/Inicio.svelte';
@@ -206,6 +207,10 @@ let customOpt=$derived(customCalc?{name:(customCtx.group?customCtx.group+' · ':
 let customBad=$derived(!!customCtx&&customQty!==''&&!customCalc);
 let effOpt=$derived(customOpt||selOpt);
 let modalTitle=$derived(detail?(effOpt?detail.title+' — '+effOpt.name:detail.title):'');
+/* Actas Gob: si el servicio tiene spec de datos de CyberDocs
+   (actas-data.js), la ficha avisa qué se pedirá al pagar, igual que
+   el modal de CyberDocs lo muestra al elegir el servicio. */
+const actaSpecOf=x=>{if(!x||!String(x.id||'').startsWith('acta-'))return null;const t=String(x.title||'');return ACTAS_CAMPOS[t]||ACTAS_CAMPOS[t.toUpperCase()]||null};
 let modalDesc=$derived(detail?String(effOpt?.description||detail.desc||'').replace(/\s*·\s*/g,' · '):'');
 let modalRefill=$derived(effOpt?.refill||detail?.refill||'');
 let modalPrice=$derived(effOpt?.price??detail?.price??0);
@@ -594,6 +599,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 </aside>
 <div class="pm-right"><small>{detail.tag||''}</small><h2>{modalTitle}</h2>
 {#if modalDesc}<p class="desc">{modalDesc}</p>{/if}
+{#if actaSpecOf(detail)}{@const aspec=actaSpecOf(detail)}<p class="desc" style="border:1px solid rgba(56,189,248,.45);background:rgba(56,189,248,.06);border-radius:10px;padding:8px 10px">📋 <b>Datos que se te pedirán al pagar:</b> {aspec.c.map(f=>typeof f==='string'?f:f.s).join(' · ')}{#if aspec.f} · Archivo para el proveedor (opcional){/if}</p>{/if}
 <div class="modal-meta">
  <span><b>Entrega</b>{detail.delivery||(detail.cuenta?'Se entrega en cuenta nueva':detail.options?.length?'Elige tu opción':'Entrega digital')}</span>
  <span><b>Región</b>{detail.region||detail.edition||'México / global según producto'}</span>
