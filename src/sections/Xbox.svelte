@@ -139,7 +139,7 @@ supa('vg_xbox_games','select=image&status=eq.active&image=not.is.null&order=orde
    <div class="grid g4 gp-grid">{#each gp as item}<Card {item} {onopen} {onbuy}/>{/each}</div>
   </section>{/if}
   <div class="tools results-head" bind:this={gridEl}>
-   <span class="count">{#if total!=null}<b>{total.toLocaleString('es-MX')}</b> juegos · 50 por página{:else}Juegos en código{/if}</span>
+   <span class="count">{#if total!=null}<b>{total.toLocaleString('es-MX')}</b> {total===1?'juego':'juegos'} · 50 por página{:else}Juegos en código{/if}</span>
    <input placeholder="Buscar juego…" bind:value={q} oninput={later} aria-label="Buscar juego">
    <button class="copy-link" onclick={copiar} aria-label="Copiar link con estos filtros" title="Copiar link con estos filtros">{copied?'✓ ¡Copiado!':'🔗 Copiar link'}</button>
    <div class="view-toggle" role="group" aria-label="Vista">
