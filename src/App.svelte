@@ -1,7 +1,25 @@
 <script>
-import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs,cartGone,favsGone,cartState,favsState,mergeSynced,warmSearchIndex,searchIndexReady,searchIndex,runSearch,queryPlan,matchSearch,searchPrep,customQtyCtx,customQtyCalc,optQty} from './data.js';
+import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs,cartGone,favsGone,cartState,favsState,mergeSynced,warmSearchIndex,searchIndexReady,searchIndex,runSearch,queryPlan,matchSearch,searchPrep,customQtyCtx,customQtyCalc,optQty,siteConfig} from './data.js';
 import {hashParts,legacySection} from './urlstate.js';
-import {ACTAS_CAMPOS} from './actas-data.js';
+import {fetchActasCamposDb,specActaDe} from './actas-data.js';
+/* Campos de Actas editados en el panel (vg_site_config, clave
+   «actas_campos»): la ficha avisa los datos que se pedirán al
+   pagar con la spec EFECTIVA (la del panel si hay cambios, la de
+   fábrica de actas-data.js si no). Sin respuesta de la base,
+   actasDb queda null y el aviso es el de siempre. */
+let actasDb=$state(null);
+fetchActasCamposDb().then(m=>{if(m)actasDb=m}).catch(()=>{});
+/* ===== Interruptor de tienda / mantenimiento (Lote 5, punto 36) =====
+   El panel guarda el estado en vg_site_config, clave «tienda_estado»
+   ({mantenimiento, mensaje}), y la tienda lo lee al cargar con el
+   mismo siteConfig() del Lote 4. Con mantenimiento activo, el
+   visitante ve SOLO el letrero; la sesión ADMIN nunca se bloquea
+   (ve la tienda y el panel normales, con una franja que avisa).
+   Respaldo seguro: sin clave, valor inválido o base caída,
+   mantCfg queda null y la tienda abre exactamente como hoy. */
+let mantCfg=$state(null);
+siteConfig('tienda_estado').then(v=>{if(v&&typeof v==='object')mantCfg=v}).catch(()=>{});
+let mantActivo=$derived(!!mantCfg?.mantenimiento&&!auth.admin);
 import {dyn,isChunkError,reloadOnce} from './chunkreload.js';
 import {track} from './analytics.js';
 import Inicio from './sections/Inicio.svelte';
@@ -176,10 +194,27 @@ addEventListener('currency',e=>cur=e.detail);
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchEl?.focus();searchEl?.select()}});
 let showTop=$state(false);
 addEventListener('scroll',()=>{showTop=scrollY>600},{passive:true});
-const props={
+/* Encabezados de sección: los valores de fábrica son los de
+   siempre; el panel puede cambiar título, subtítulo, línea de
+   marcas y beneficios guardándolos en vg_site_config (clave
+   «secciones_encabezados») y aquí se aplican encima en cuanto la
+   base responde. Si no hay cambios guardados o la base no
+   responde, cada sección se encabeza exactamente como hoy. El
+   color, el icono y la imagen de cada sección NO se editan. */
+let props=$state({
 streaming:{cat:'streaming',sec:'streaming',pill:'STREAMING',icon:'🍿',title:'Streaming',sub:'Perfiles y cuentas completas de entretenimiento, en la misma ficha y con entrega rápida.',line:'Netflix · MAX · Disney+ · Prime Video · Spotify · Crunchyroll · Apple TV · YouTube Premium',benefits:['Entrega inmediata','Garantía del servicio'],color:'#ef4444',img:'/pose-streaming-atuendo.webp'},
 software:{cat:'software',sec:'software',pill:'SOFTWARE',icon:'💻',title:'Software',sub:'Office, IA, VPN, edición y herramientas digitales.',line:'Office 365 · ChatGPT · Canva · Adobe · CCleaner',benefits:['Entrega inmediata','Activación guiada'],color:'#60a5fa',img:'/pose-software.webp'},
-redes:{cat:'redes',sec:'redes',pill:'REDES',icon:'📱',title:'Redes',sub:'Seguidores, likes, vistas y comentarios para hacer crecer tus cuentas.',line:'Instagram · TikTok · Facebook · YouTube · X · Spotify',benefits:['Entrega automática','Refill 10 días'],color:'#ec4899',img:'/pose-redes.webp'}};
+redes:{cat:'redes',sec:'redes',pill:'REDES',icon:'📱',title:'Redes',sub:'Seguidores, likes, vistas y comentarios para hacer crecer tus cuentas.',line:'Instagram · TikTok · Facebook · YouTube · X · Spotify',benefits:['Entrega automática','Refill 10 días'],color:'#ec4899',img:'/pose-redes.webp'}});
+siteConfig('secciones_encabezados').then(cfg=>{
+ if(!cfg||typeof cfg!=='object')return;
+ for(const k of ['streaming','software','redes']){
+  const o=cfg[k];if(!o||typeof o!=='object')continue;
+  if(o.title)props[k].title=String(o.title);
+  if(o.sub)props[k].sub=String(o.sub);
+  if(o.line)props[k].line=String(o.line);
+  if(Array.isArray(o.benefits)&&o.benefits.length)props[k].benefits=o.benefits.map(String);
+ }
+}).catch(()=>{});
 let overlayOpen=$derived(showAdmin||showAccount||showAuth||showCheckout||showCart||showFavs||!!detail);
 $effect(()=>{document.documentElement.classList.toggle('modal-open',overlayOpen);document.body.classList.toggle('modal-open',overlayOpen);return()=>{document.documentElement.classList.remove('modal-open');document.body.classList.remove('modal-open')}});
 let cuentaTotal=$derived(items.filter(x=>x.cuenta).reduce((a,x)=>a+x.price,0));
@@ -210,7 +245,7 @@ let modalTitle=$derived(detail?(effOpt?detail.title+' — '+effOpt.name:detail.t
 /* Actas Gob: si el servicio tiene spec de datos de CyberDocs
    (actas-data.js), la ficha avisa qué se pedirá al pagar, igual que
    el modal de CyberDocs lo muestra al elegir el servicio. */
-const actaSpecOf=x=>{if(!x||!String(x.id||'').startsWith('acta-'))return null;const t=String(x.title||'');return ACTAS_CAMPOS[t]||ACTAS_CAMPOS[t.toUpperCase()]||null};
+const actaSpecOf=x=>{if(!x||!String(x.id||'').startsWith('acta-'))return null;return specActaDe(actasDb,x.title)};
 let modalDesc=$derived(detail?String(effOpt?.description||detail.desc||'').replace(/\s*·\s*/g,' · '):'');
 let modalRefill=$derived(effOpt?.refill||detail?.refill||'');
 let modalPrice=$derived(effOpt?.price??detail?.price??0);
@@ -405,6 +440,17 @@ function verTodos(){const s=q.trim();if(s.length<2)return;res=null;searchEl?.blu
 const year=new Date().getFullYear();
 function openConditions(){const d=document.getElementById('condiciones-servicio');if(d){d.open=true;d.scrollIntoView({behavior:'smooth'})}}
 </script>
+{#if mantActivo}
+<div class="mant-wrap">
+ <img class="mant-logo" src="/logo-vessel.webp" alt="Vessel Games">
+ <h1>Estamos haciendo mejoras</h1>
+ <p>Volvemos pronto. La tienda está en mantenimiento un momento; tus pedidos y tu cuenta están seguros.</p>
+ {#if mantCfg.mensaje}<p class="mant-msg">{mantCfg.mensaje}</p>{/if}
+ <a class="mant-wa" href="https://wa.me/526611078412" target="_blank" rel="noopener">Escríbenos por WhatsApp</a>
+ <button class="mant-admin" onclick={openAuth}>Acceso administrador</button>
+</div>
+{:else}
+{#if mantCfg?.mantenimiento&&auth.admin}<div class="mant-bar">🟠 La tienda está en MANTENIMIENTO: los clientes solo ven el letrero. Tú la ves abierta porque eres admin. Se apaga en el panel → Mando → Estado de la tienda.</div>{/if}
 <header>
  <button class="logo" onclick={()=>load('inicio')} aria-label="Vessel Games inicio">
   <img class="logo-mark" src="/logo-vessel.webp" alt="Vesselito rompiendo el marco">
@@ -640,6 +686,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 </div>{/if}
 <p style="font-size:19px">Total <b>{money(total)}</b></p><button class="add buy" disabled={!items.length||(cuentaTotal>0&&cuentaTotal<200)} onclick={()=>openCheckout()}>Ir a pagar</button></aside></div>{/if}
 
+{/if}
 {#if showAuth&&AuthModal}<AuthModal next={sec==='panel'?'panel':'cuenta'} onclose={()=>{showAuth=false;buyItems=null;if(!auth.user&&(sec==='cuenta'||sec==='panel'))load('inicio')}} ondone={async()=>{showAuth=false;try{await ensureAuth()}catch(e){console.error('Post-login',e)}if(auth.user){if(buyItems)openCheckout(buyItems);else load(sec==='panel'?'panel':'cuenta')}else{appError='La sesión no se confirmó. Intenta entrar de nuevo.'}}}/>{/if}
 {#if showAccount&&Account}<Account user={auth.user} profile={auth.profile} admin={auth.admin} onclose={()=>load('inicio')} onopen={x=>{showAccount=false;open(x)}} onadmin={()=>load('panel')} onlogin={openAuth} recovery={auth.recovery}/>{/if}
 {#if showCheckout&&Checkout}<Checkout items={buyItems||items} buynow={!!buyItems} user={auth.user} profile={auth.profile} onclose={()=>{const done=checkoutDone;showCheckout=false;buyItems=null;checkoutDone=false;if(done&&auth.user)load('cuenta')}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>{checkoutDone=true;track('order_created',{section:sec})}}/>{/if}

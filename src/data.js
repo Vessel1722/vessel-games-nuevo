@@ -15,6 +15,24 @@ export function getJSON(url,opts){
  return job.finally(()=>pending.delete(url));
 }
 export const supa=(t,q='')=>getJSON(`${SUPA}/rest/v1/${t}?${q}`,{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
+/* ===== Configuración editable del panel (vg_site_config, Lote 4) =====
+   La tabla vg_site_config (clave/valor) guarda los cambios que
+   Miguel hace en el panel sobre contenido que antes vivía quemado
+   en el código: oferta hero, textos del frente, encabezados de
+   sección, alias del buscador, campos de Actas y control de la
+   fila de ofertas. siteConfig(clave) devuelve el JSON parseado o
+   null si la clave no existe, el valor no es JSON o la base no
+   responde: CADA consumidor cae entonces a sus valores actuales
+   en código (los de inicio-contenido.js o los de este archivo),
+   así que un fallo de la base nunca cambia ni rompe la tienda. */
+export async function siteConfig(clave){
+ try{
+  const d=await supa('vg_site_config',`select=valor&clave=eq.${encodeURIComponent(clave)}`);
+  const v=d?.[0]?.valor;
+  if(v==null||v==='')return null;
+  try{const o=JSON.parse(v);return o==null?null:o}catch{return null}
+ }catch{return null}
+}
 /* Un reintento automático (600 ms) para la llamada principal de
    products(): la red puede fallar de forma intermitente y la sección
    quedaba en error aunque el segundo intento sí pasaba. Si el
@@ -333,7 +351,7 @@ const STOPW=new Set(['de','la','el','los','las','un','una','unos','unas','y','e'
    palabras que empiezan «ac…» (ruido). «gow» va a Gears of War
    porque God of War no existe en Xbox; si un día entra al
    catálogo, hay que revisar ese alias. */
-const ALIAS={gta:['grand','theft','auto'],gtav:['grand','theft','auto','5'],gta5:['grand','theft','auto','5'],
+const ALIAS_FABRICA={gta:['grand','theft','auto'],gtav:['grand','theft','auto','5'],gta5:['grand','theft','auto','5'],
  gtavi:['grand','theft','auto','6'],gta6:['grand','theft','auto','6'],gtaonline:['grand','theft','auto','online'],
  cod:['call','duty'],bo6:['black','ops','6'],bo7:['black','ops','7'],mw2:['modern','warfare','2'],mw3:['modern','warfare','3'],
  coldwar:['cold','war'],rdr:['red','dead','redemption'],rdr2:['red','dead','redemption','2'],
@@ -344,6 +362,32 @@ const ALIAS={gta:['grand','theft','auto'],gtav:['grand','theft','auto','5'],gta5
  re2:['resident','evil','2'],re3:['resident','evil','3'],re4:['resident','evil','4'],
  re7:['resident','evil','7'],re8:['resident','evil','village'],
  d4:['diablo','4'],d2:['destiny','2'],fo4:['fallout','4'],fo76:['fallout','76'],ow2:['overwatch','2']};
+export {ALIAS_FABRICA};
+/* ALIAS efectivos: arrancan como los de fábrica y se ajustan con
+   los cambios guardados en el panel (vg_site_config, clave
+   «buscador_alias»): cada clave presente MANDA sobre la de fábrica
+   (su expansión la sustituye) y una clave guardada con la lista
+   VACÍA borra ese alias de fábrica. Si la base no responde, quedan
+   los de fábrica y el buscador funciona como siempre. La carga se
+   dispara al calentar el índice de búsqueda (warmSearchIndex),
+   que es cuando el cliente empieza a buscar. */
+let ALIAS={...ALIAS_FABRICA};
+let aliasDbPromise=null;
+export function cargarAliasDb(){
+ if(aliasDbPromise)return aliasDbPromise;
+ aliasDbPromise=siteConfig('buscador_alias').then(cfg=>{
+  if(!cfg||typeof cfg!=='object'||Array.isArray(cfg))return;
+  const ef={...ALIAS_FABRICA};
+  for(const [k,v] of Object.entries(cfg)){
+   const key=norm(k);if(!key)continue;
+   if(!Array.isArray(v)||!v.length){delete ef[key];continue}
+   const words=v.flatMap(w=>norm(w).split(' ')).filter(Boolean);
+   if(words.length)ef[key]=words;else delete ef[key];
+  }
+  ALIAS=ef;
+ }).catch(()=>{});
+ return aliasDbPromise;
+}
 export function searchPrep(s){const raw=norm(s);const toks=[];
  for(const t of (raw?raw.split(' '):[])){
   /* El apóstrofo posesivo («Assassin's», «Let's») parte la palabra
@@ -399,6 +443,10 @@ async function fetchAllIdx(t,select,extra){
 }
 export function warmSearchIndex(){
  if(idxPromise)return idxPromise;
+ /* Los alias editados en el panel se cargan en paralelo a la
+    descarga del índice: cuando el cliente teclea, queryPlan ya
+    lee los efectivos (o los de fábrica si la base no respondió). */
+ cargarAliasDb();
  idxPromise=(async()=>{
   const [cod,cta,prod]=await Promise.all([
    fetchAllIdx('vg_xbox_games','select=slug,title,edicion,platform,price,precio_lista,image,generos','status=eq.active'),

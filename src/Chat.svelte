@@ -3,6 +3,31 @@ import {sb,rpc,cleanPhone} from './auth.js';
 import {initNotify,notifyOnce,playTone,isMuted,setMuted} from './notify.js';
 let {type='order',refId='',user=null,profile=null,admin=false,title='Chat de entrega',onactivity=null}=$props();
 let msgs=$state([]),text=$state(''),busy=$state(false),err=$state(''),box;
+/* Adjuntos (Lote 3, 2026-12-24): el RPC vg_live_chat_send_v10fixed
+   ya recibía p_attachment_url en todos sus llamados (siempre null)
+   y la lectura ya devuelve attachment_url, que esta misma vista
+   pinta como «Ver adjunto»: lo único que faltaba era subir el
+   archivo y pasar la URL. La subida va al bucket público
+   «catalogo» (el mismo de las fotos de producto del panel),
+   carpeta chat/, con la sesión de quien escribe; si Storage
+   rechaza la subida, se muestra el error real y no se finge el
+   adjunto. */
+let attUrl=$state(''),attName=$state(''),attBusy=$state(false),attErr=$state(''),fileEl=null;
+async function pickFile(ev){
+ const f=ev.target.files?.[0];ev.target.value='';
+ if(!f)return;attBusy=true;attErr='';
+ try{
+  const c=await sb();
+  const ext=(f.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
+  const path='chat/'+type+'-'+(threadRef()||'hilo')+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+  const {error}=await c.storage.from('catalogo').upload(path,f,{contentType:f.type||undefined});
+  if(error)throw error;
+  const {data}=c.storage.from('catalogo').getPublicUrl(path);
+  if(!data?.publicUrl)throw new Error('Subió el archivo pero no se obtuvo la URL pública.');
+  attUrl=data.publicUrl;attName=f.name;
+ }catch(e){attErr='No se pudo subir el adjunto ('+(e.message||'error')+').'}
+ attBusy=false;
+}
 let muted=$state(isMuted());
 initNotify();
 function toggleSound(){muted=!muted;setMuted(muted);if(!muted){initNotify();playTone('msg')}}
@@ -56,11 +81,11 @@ $effect(()=>{const iv=setInterval(()=>load(),15000);return()=>clearInterval(iv)}
 let canWrite=$derived(admin||type!=='direct'||msgs.some(m=>m.sender_role==='admin'));
 $effect(()=>{refId;profile?.phone;load()});
 async function send(){
- const ref=threadRef();if(!text.trim()||!ref)return;busy=true;err='';
+ const ref=threadRef();if((!text.trim()&&!attUrl)||!ref)return;busy=true;err='';
  const role=admin?'admin':'client';
  try{
-  await rpc('vg_live_chat_send_v10fixed',{p_thread_type:type,p_thread_ref:ref,p_sender_role:role,p_sender_name:admin?'Vessel Games':(profile?.name||'Cliente'),p_sender_phone:role==='client'?ref:null,p_message:text.trim(),p_attachment_url:null});
-  text='';await load();
+  await rpc('vg_live_chat_send_v10fixed',{p_thread_type:type,p_thread_ref:ref,p_sender_role:role,p_sender_name:admin?'Vessel Games':(profile?.name||'Cliente'),p_sender_phone:role==='client'?ref:null,p_message:text.trim()||'Adjunto',p_attachment_url:attUrl||null});
+  text='';attUrl='';attName='';attErr='';await load();
  }catch(e){err=/row-level|violates/i.test(e.message||'')?'Espera a que Vessel Games te escriba primero para responder aquí.':(e.message||'No se pudo enviar.')}
  busy=false;
 }
@@ -76,7 +101,11 @@ const when=v=>v?new Date(v).toLocaleString('es-MX',{dateStyle:'short',timeStyle:
 {#if err}<p class="note">{err}</p>{/if}
 {#if canWrite}
 <div class="chat-send"><textarea rows="2" bind:value={text} placeholder="Escribe tu mensaje..." onkeydown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}}></textarea>
-<button class="add" disabled={busy||!text.trim()} onclick={send}>{busy?'Enviando...':'Enviar'}</button></div>
+<input type="file" bind:this={fileEl} onchange={pickFile} style="display:none" aria-hidden="true">
+<button class="viewbtn" disabled={busy||attBusy} onclick={()=>fileEl&&fileEl.click()} title="Adjuntar una imagen o archivo: se sube y se manda con tu mensaje">{attBusy?'Subiendo…':'📎 Adjuntar'}</button>
+<button class="add" disabled={busy||attBusy||(!text.trim()&&!attUrl)} onclick={send}>{busy?'Enviando...':'Enviar'}</button></div>
+{#if attUrl}<p class="desc">Adjunto listo: <b>{attName||'archivo'}</b> — se envía con tu mensaje. <button class="link-btn" onclick={()=>{attUrl='';attName=''}}>Quitar</button></p>{/if}
+{#if attErr}<p class="note">{attErr}</p>{/if}
 {:else}
 <p class="desc">Vessel Games todavía no te escribe por este chat. Cuando te escriban, aquí mismo podrás responder.</p>
 {/if}

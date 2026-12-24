@@ -1,7 +1,15 @@
 <script>
 import {money,clearCart,supa,products,customQtyCtx,customQtyCalc} from './data.js';
 import {sb,rpc,cleanPhone} from './auth.js';
-import {ACTAS_CAMPOS,ACTAS_CONSENT,ACTAS_LUGARES} from './actas-data.js';
+import {ACTAS_CONSENT,ACTAS_LUGARES,fetchActasCamposDb,specActaDe} from './actas-data.js';
+/* Campos por trámite editados en el panel (vg_site_config, clave
+   «actas_campos»): se bajan al abrir el checkout y specActaDe
+   resuelve la spec efectiva por servicio. Si la base no responde
+   o no hay cambios guardados, camposDb queda null y TODAS las
+   specs son las de fábrica de actas-data.js: el checkout se
+   comporta exactamente como antes (respaldo total). */
+let camposDb=$state(null);
+fetchActasCamposDb().then(m=>{if(m)camposDb=m}).catch(()=>{});
 let {items,user,profile,onclose,onlogin,ondone,buynow=false}=$props();
 let step=$state(1),methods=$state([]),method=$state(null),name=$state(profile?.name||''),phone=$state(profile?.phone||''),delivery=$state(''),proof=$state(null),proofUrl=$state(''),busy=$state(false),err=$state(''),order=$state(null),copied=$state('');
 let total=$derived(items.reduce((a,x)=>a+ +x.price,0));
@@ -122,7 +130,7 @@ function dataReq(x){
   /* Con spec de CyberDocs, los datos se piden por campo en su propio
      bloque (actaItems, más abajo); este genérico queda solo para los
      servicios sin tarjeta vigente en CyberDocs. */
-  if(ACTAS_CAMPOS[t]||ACTAS_CAMPOS[t.toUpperCase()])return null;
+  if(specActaDe(camposDb,t))return null;
   return{label:'Datos para el trámite',hint:'Escribe los datos que pide tu trámite (nombre completo, CURP y lo que aplique). Sin ellos no se puede procesar.'}}
  if(id.startsWith('redes-')||cat==='Redes'||tag==='Redes')
   return{label:'Enlace o usuario de tu red social',hint:'Pega el enlace de tu perfil o publicación, o tu @usuario, según el servicio. Sin eso no se puede entregar.'};
@@ -194,7 +202,7 @@ function commentsMsg(){
    checkbox de descargo Genérico obligatorio. Los valores viajan en
    el delivery_data como bloque por servicio, igual que los
    comentarios de Redes, y la Bandeja los muestra con el pedido. */
-const actaSpec=x=>{const t=String(x?.title||'');return ACTAS_CAMPOS[t]||ACTAS_CAMPOS[t.toUpperCase()]||null};
+const actaSpec=x=>specActaDe(camposDb,x?.title);
 const isActaItem=x=>String(x?.id||'').startsWith('acta-')||x?.tag==='Actas Gob'||x?.categoryLabel==='Actas Gob';
 let actaItems=$derived(items.filter(x=>isActaItem(x)&&actaSpec(x)));
 let actaVals=$state({}),actaConsent=$state({});

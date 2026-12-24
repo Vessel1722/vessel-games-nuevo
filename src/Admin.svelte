@@ -1,5 +1,7 @@
 <script>
-import {money,img,supa} from './data.js';
+import {money,img,supa,ALIAS_FABRICA} from './data.js';
+import {ACTAS_CAMPOS,ACTAS_GRUPOS} from './actas-data.js';
+import {HERO_DEF,TXT_DEF,ENCAB_DEF,OFERTAS_DEF} from './inicio-contenido.js';
 import {sb,rpc,cleanPhone,signOut} from './auth.js';
 import {initNotify,notifyOnce,playTone,isMuted,setMuted} from './notify.js';
 import Chat from './Chat.svelte';
@@ -21,11 +23,25 @@ async function logAdmin(accion,tabla,fila,detalle='',seccion=section){
  }catch{/* silencio a propósito: sin tabla no hay historial, pero el panel sigue */}
 }
 let logRows=$state([]),logOff=$state(false);
+/* Lote 5 (punto 34): buscador y filtros del Historial (por texto,
+   sección y usuario) sobre lo cargado; la carga sube de 200 a 500
+   registros para que el filtro tenga con qué trabajar. */
+let logQ=$state(''),logSeccion=$state('todas'),logUsuario=$state('todos');
+let logSecciones=$derived([...new Set(logRows.map(l=>l.seccion).filter(Boolean))].sort());
+let logUsuarios=$derived([...new Set(logRows.map(l=>l.usuario).filter(Boolean))].sort());
+let logView=$derived.by(()=>{
+ let v=logRows;
+ if(logSeccion!=='todas')v=v.filter(l=>l.seccion===logSeccion);
+ if(logUsuario!=='todos')v=v.filter(l=>l.usuario===logUsuario);
+ const s=logQ.trim().toLowerCase();
+ if(s)v=v.filter(l=>[l.accion,l.tabla,l.fila_id,l.detalle,l.usuario].some(x=>String(x||'').toLowerCase().includes(s)));
+ return v;
+});
 async function loadLog(){
  logOff=false;logRows=[];
  try{
   const c=await sb();
-  const {data,error}=await c.from('vg_admin_log').select('id,created_at,seccion,tabla,accion,fila_id,usuario,detalle').order('created_at',{ascending:false}).limit(200);
+  const {data,error}=await c.from('vg_admin_log').select('id,created_at,seccion,tabla,accion,fila_id,usuario,detalle').order('created_at',{ascending:false}).limit(500);
   if(error)throw error;
   logRows=data||[];
  }catch{logOff=true}
@@ -40,6 +56,18 @@ async function loadLog(){
    sin tabla, avisa y el botón cae a «Buscar en Kinguin» por nombre,
    igual que hacía repaso-auto.html. Nada de costos inventados. */
 let pkRows=$state([]),pkOff=$state(false),pkSinDatos=$state(false),pkConCosto=$state(0),pkFecha=$state(''),pkBusy=$state(false),pkCargado=$state(false),pkQ=$state(''),pkSoloBaratos=$state(false),pkSort=$state('ganancia'),pkError=$state('');
+/* Lote 5 (puntos 27–29): la pestaña deja de ser de solo lectura.
+   · Editar: corregir el precio de venta (vg_xbox_games.price) y el
+     costo Kinguin cargado (vg_precios_kinguin.costo_mxn) por juego,
+     con confirmación, verificación de la fila devuelta y registro
+     en el Historial, igual que el resto del panel.
+   · Ocultos: incluir los juegos con status «hidden» para ver la
+     ganancia que dejarían si volvieran (precio − costo cargado).
+   · Salud del repaso: la base NO guarda historial de corridas ESA;
+     lo único real que se sabe es la fecha del costo más reciente
+     cargado (actualizado) y cuántos costos se cargaron en las
+     últimas 24 h. Eso es lo que se muestra, sin inventar estados. */
+let pkIncluirOcultos=$state(false),pkRecientes=$state(0),pkEditSlug=$state(null),pkEditPrice=$state(''),pkEditCosto=$state(''),pkEditBusy=$state(false),pkEditErr=$state('');
 let pkSeq=0;
 /* Tope de espera por consulta: si el servidor o el cliente con
    sesión no responden, la carga FALLA a la vista (error + botón de
@@ -59,8 +87,9 @@ async function loadPrecios(){
      es pública (la tienda la lee con la misma llave anon), así
      que sale por REST con paginación estable (orden + slug). */
   let games=[];
+  const statusQ=pkIncluirOcultos?'':'&status=eq.active';
   for(let from=0;from<10000;from+=1000){
-   const rows=await pkTimeout(supa('vg_xbox_games',`select=slug,title,image,price,precio_lista,platform,status&status=eq.active&order=orden.asc,slug.asc&limit=1000&offset=${from}`),20000);
+   const rows=await pkTimeout(supa('vg_xbox_games',`select=slug,title,image,price,precio_lista,platform,status${statusQ}&order=orden.asc,slug.asc&limit=1000&offset=${from}`),20000);
    games=games.concat(rows||[]);
    if(!rows||rows.length<1000)break;
   }
@@ -83,15 +112,60 @@ async function loadPrecios(){
    if(!mapa.size)pkSinDatos=true;
   }catch{pkOff=true}
   if(mySeq!==pkSeq)return;
-  pkConCosto=0;pkFecha='';
+  pkConCosto=0;pkFecha='';pkRecientes=0;
+  const hace24h=new Date(Date.now()-864e5).toISOString();
   pkRows=games.map(g=>{const k=mapa.get(g.slug);const costo=k&&k.costo_mxn!=null?Number(k.costo_mxn):null;
-   if(k){pkConCosto++;if(k.actualizado&&String(k.actualizado)>pkFecha)pkFecha=String(k.actualizado)}
-   return {...g,costo,kgUrl:k?.url_kinguin||'',kgRegion:k?.region||'',ganancia:costo==null||Number.isNaN(costo)?null:Math.round((+g.price||0)-costo)}});
+   if(k){pkConCosto++;if(k.actualizado&&String(k.actualizado)>pkFecha)pkFecha=String(k.actualizado);if(k.actualizado&&String(k.actualizado)>=hace24h)pkRecientes++}
+   return {...g,costo,tieneCosto:!!k,kgUrl:k?.url_kinguin||'',kgRegion:k?.region||'',ganancia:costo==null||Number.isNaN(costo)?null:Math.round((+g.price||0)-costo)}});
   pkCargado=true;
  }catch(e){if(mySeq===pkSeq)pkError='No se pudo cargar la lista de juegos ('+(e.message||'error de red')+'). Revisa tu conexión y reintenta.'}
  finally{if(mySeq===pkSeq)pkBusy=false}
 }
 const kgSearch=t=>'https://www.kinguin.net/listing?phrase='+encodeURIComponent(t||'')+'&platforms=10,20&hideUnavailable=1&active=1';
+/* Corrección de precio/costo desde la propia pestaña (punto 27):
+   antes había que ir a Secciones para el precio y el costo cargado
+   no se podía corregir en ninguna parte. Cada guardado pide
+   confirmación, verifica que la fila devuelta traiga el valor
+   exacto (0 filas o valor distinto = error real, patrón del panel)
+   y queda en el Historial. Corregir el costo NO corre el repaso:
+   solo enmienda el dato cargado; la próxima corrida ESA lo vuelve
+   a calcular y puede pisar la corrección, y el aviso lo dice. */
+function pkOpenEdit(r){pkEditSlug=r.slug;pkEditPrice=r.price??'';pkEditCosto=r.costo??'';pkEditErr=''}
+function pkCloseEdit(){pkEditSlug=null;pkEditErr=''}
+async function pkSaveEdit(r){
+ const nuevoPrecio=Number(pkEditPrice);
+ const nuevoCosto=(pkEditCosto===''||pkEditCosto==null)?null:Number(pkEditCosto);
+ pkEditErr='';
+ if(Number.isNaN(nuevoPrecio)||nuevoPrecio<0){pkEditErr='El precio de venta no es válido.';return}
+ if(nuevoCosto!=null&&(Number.isNaN(nuevoCosto)||nuevoCosto<0)){pkEditErr='El costo Kinguin no es válido.';return}
+ const cambiaPrecio=nuevoPrecio!==Number(r.price);
+ const cambiaCosto=nuevoCosto!==r.costo;
+ if(!cambiaPrecio&&!cambiaCosto){pkCloseEdit();return}
+ if(!confirm('¿Corregir «'+r.title+'»?\n'+(cambiaPrecio?('· Precio de venta: '+money(r.price)+' → '+money(nuevoPrecio)+'\n'):'')+(cambiaCosto?('· Costo Kinguin cargado: '+(r.costo==null?'sin costo':money(r.costo))+' → '+(nuevoCosto==null?'sin costo':money(nuevoCosto))+'\n'):'')+'El precio nuevo se ve en la tienda al momento; el costo corregido puede cambiar en la próxima corrida ESA.'))return;
+ pkEditBusy=true;err='';ok='';
+ try{
+  const c=await sb();
+  if(cambiaPrecio){
+   const {data,error}=await c.from('vg_xbox_games').update({price:nuevoPrecio}).eq('slug',r.slug).select('slug,price');
+   if(error)throw error;
+   if(!data?.length||Number(data[0].price)!==nuevoPrecio)throw new Error('Supabase no confirmó el precio nuevo en vg_xbox_games (permiso RLS). No se guardó el precio.');
+   logAdmin('corregir precio','vg_xbox_games',r.slug,'Precio '+money(r.price)+' → '+money(nuevoPrecio),'precios');
+  }
+  if(cambiaCosto){
+   const ahora=new Date().toISOString();
+   let res;
+   if(r.tieneCosto)res=await c.from('vg_precios_kinguin').update({costo_mxn:nuevoCosto,actualizado:ahora}).eq('slug',r.slug).select('slug,costo_mxn');
+   else res=await c.from('vg_precios_kinguin').insert({slug:r.slug,costo_mxn:nuevoCosto,actualizado:ahora}).select('slug,costo_mxn');
+   if(res.error)throw res.error;
+   if(!res.data?.length||(res.data[0].costo_mxn==null?null:Number(res.data[0].costo_mxn))!==nuevoCosto)throw new Error('Supabase no confirmó el costo en vg_precios_kinguin (permiso RLS). No se guardó el costo.');
+   logAdmin('corregir costo','vg_precios_kinguin',r.slug,'Costo '+(r.costo==null?'sin costo':money(r.costo))+' → '+(nuevoCosto==null?'sin costo':money(nuevoCosto)),'precios');
+  }
+  pkRows=pkRows.map(x=>x.slug===r.slug?{...x,price:nuevoPrecio,costo:nuevoCosto,tieneCosto:nuevoCosto!=null||x.tieneCosto,ganancia:nuevoCosto==null?null:Math.round(nuevoPrecio-nuevoCosto)}:x);
+  ok='«'+r.title+'» corregido desde Precios.';
+  pkCloseEdit();
+ }catch(e){pkEditErr=e.message||'No se pudo corregir.'}
+ pkEditBusy=false;
+}
 let pkBaratos=$derived(pkRows.filter(r=>r.ganancia!=null&&r.ganancia>0&&+r.price<=300).length);
 let pkView=$derived.by(()=>{
  let v=pkRows;
@@ -102,17 +176,50 @@ let pkView=$derived.by(()=>{
  else v=[...v].sort((a,b)=>String(a.title).localeCompare(String(b.title)));
  return v;
 });
+/* Lote 5 (punto 12): los hilos ya no se quedan en los últimos 500
+   mensajes: «Cargar más mensajes» sube el tope de 500 en 500 y el
+   buscador filtra hilos por cliente, pedido o texto del mensaje. */
+let msgLimit=$state(500),msgQ=$state('');
 async function refreshMessages(){
- try{const c=await sb();const {data,error}=await c.from('vg_live_chat_messages').select('id,thread_type,thread_ref,sender_role,sender_name,sender_phone,message,read_by_admin,created_at').order('created_at',{ascending:false}).limit(500);
+ try{const c=await sb();const {data,error}=await c.from('vg_live_chat_messages').select('id,thread_type,thread_ref,sender_role,sender_name,sender_phone,message,read_by_admin,created_at').order('created_at',{ascending:false}).limit(msgLimit);
   if(!error)messages=data||[]}catch{}
 }
+async function loadMoreMessages(){msgLimit+=500;await refreshMessages()}
+/* ===== Bandeja completa (Lote 3, 2026-12-24) =====
+   Pedido de Miguel: la Bandeja no debe quedarse en los últimos 300
+   pedidos ni ser de solo lectura. Fuentes reales verificadas contra
+   la base el 2026-12-24 (sondeo REST con la llave anon: PostgREST
+   confirma qué columnas existen aunque RLS no deje ver las filas):
+   · orders.payment_method EXISTE como columna, pero el checkout
+     actual no la llena (ni el RPC vg_create_order_v10fixed ni el
+     respaldo la traen): el método confiable viaja como texto en la
+     PRIMERA línea del delivery_data («Método: BBVA» / «Método:
+     Spin by OXXO» / «Método: Binance Pay», etiquetas de
+     Checkout.svelte). El filtro lee ese texto y usa la columna
+     solo como respaldo; sin ninguna de las dos, «Sin identificar».
+   · orders.admin_notes EXISTE y ningún código de la tienda (ni el
+     panel del cliente, que pide columnas explícitas) la lee: es la
+     nota interna del pedido. orders.notes también existe pero no
+     se usa aquí: admin_notes es la columna del admin por nombre y
+     por uso (ninguno).
+   · El chat de pedido SÍ acepta adjuntos: el RPC
+     vg_live_chat_send_v10fixed recibe p_attachment_url en todos
+     sus llamados, la lectura devuelve attachment_url y Chat.svelte
+     ya lo pinta como «Ver adjunto»; solo faltaba subir el archivo
+     (bucket «catalogo», carpeta chat/) y pasar la URL. */
+const ORDCOLS='id,created_at,status,total,items,product_title,product_option,customer_name,client_name,customer_phone,client_phone,customer_email,delivery_data,unread_admin,source,payment_method,admin_notes';
+const ORD_PAGE=300;
+let ordTotal=$state(0),ordBusy=$state(false),pfilter=$state('todos');
 async function load(){
  busy=true;err='';
  try{const c=await sb();
-  const {data,error}=await c.from('orders').select('id,created_at,status,total,items,product_title,product_option,customer_name,client_name,customer_phone,client_phone,customer_email,delivery_data,unread_admin,source').order('created_at',{ascending:false}).limit(300);
+  const {data,error,count}=await c.from('orders').select(ORDCOLS,{count:'exact'}).order('created_at',{ascending:false}).limit(ORD_PAGE);
   if(error)throw error;orders=data||[];
+  if(count!=null)ordTotal=count;
   await refreshMessages();
   absorbKnown();
+  loadMando();
+  loadTiendaEstado();
  }catch(e){err=e.message}
  busy=false;
 }
@@ -146,7 +253,7 @@ function absorbKnown(){
 async function pollAdmin(){
  try{
   const c=await sb();
-  const {data,error}=await c.from('orders').select('id,created_at,status,total,items,product_title,product_option,customer_name,client_name,customer_phone,client_phone,customer_email,delivery_data,unread_admin,source').order('created_at',{ascending:false}).limit(300);
+  const {data,error}=await c.from('orders').select(ORDCOLS).order('created_at',{ascending:false}).limit(ORD_PAGE);
   if(error)throw error;
   const fresh=data||[];
   if(pollPrimed){
@@ -157,7 +264,12 @@ async function pollAdmin(){
      body:'#'+o.id+' · '+(o.product_title||o.items?.[0]?.title||'Pedido')+' · '+money(o.total)+(nuevos.length>1?(' (+'+(nuevos.length-1)+' más)'):'')});
    }
   }
-  orders=fresh;
+  /* El refresco trae la primera página, pero NO borra las páginas
+     extra que Miguel haya cargado con «Cargar más pedidos»: se
+     fusiona por id y se reordena por fecha. */
+  const freshIds=new Set(fresh.map(o=>o.id));
+  orders=[...fresh,...orders.filter(o=>!freshIds.has(o.id))].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+  if(orders.length>ordTotal)ordTotal=orders.length;
   await refreshMessages();
   if(pollPrimed){
    const nuevosMsg=messages.filter(m=>m.sender_role==='client'&&!knownClientMsgs.has(m.id));
@@ -200,6 +312,16 @@ const threadLabel=t=>{
  if(t.type==='direct')return (t.clientName||'Cliente')+' · '+t.ref;
  return t.type+' '+t.ref;
 };
+/* Hilos visibles según el buscador de Mensajes: casa por la etiqueta
+   del hilo (cliente o pedido) o por el texto de cualquier mensaje
+   cargado de ese hilo. */
+let threadsView=$derived.by(()=>{
+ const s=msgQ.trim().toLowerCase();
+ if(!s)return threads;
+ const conTexto=new Set();
+ for(const m of messages)if(String(m.message||'').toLowerCase().includes(s))conTexto.add(m.thread_type+'|'+m.thread_ref);
+ return threads.filter(t=>threadLabel(t).toLowerCase().includes(s)||conTexto.has(t.type+'|'+t.ref));
+});
 async function markRead(t){
  try{const c=await sb();await c.from('vg_live_chat_messages').update({read_by_admin:true}).eq('thread_type',t.type).eq('thread_ref',t.ref).eq('sender_role','client').eq('read_by_admin',false)}catch{}
  messages=messages.map(m=>(m.thread_type===t.type&&String(m.thread_ref)===t.ref&&m.sender_role==='client')?{...m,read_by_admin:true}:m);
@@ -390,14 +512,278 @@ let sinLeer=$derived(messages.filter(m=>m.sender_role==='client'&&!m.read_by_adm
 /* Pendientes por tipo de entrega: lo que falta atender (pendiente o en
    proceso) agrupado por el método guardado en cada pedido. */
 let porEntrega=$derived(['manual','kinguin','smmturk'].map(m=>({m,label:methodLabel[m],n:orders.filter(o=>(o.status==='pendiente'||o.status==='proceso')&&methodOf(o)===m).length})));
+/* ===== Lote 2 (2026-12-24): ganancia visible y proveedores =====
+   Pedido de Miguel: ver la ganancia, no solo lo que entra, y el
+   saldo/seguimiento de SMMTurk sin salir del panel. Fuentes REALES,
+   verificadas contra la base el 2026-12-24:
+   · El único costo guardado por juego es vg_precios_kinguin.costo_mxn
+     (la corrida ESA), la misma tabla que lee la pestaña Precios; es
+     solo-admin por RLS y se lee con la sesión (sb()), paginada y con
+     tope de espera, igual que loadPrecios. Sin tabla o sin fila para
+     el juego, el costo es «sin registro» y la ganancia NO se estima.
+   · Un pedido liga a su juego por el id del artículo: el checkout
+     guarda items [{id,title,option,price}] y los códigos Xbox van
+     con id «cod-<slug>» (así lo revalida el propio Checkout); el
+     slug es la llave de vg_precios_kinguin.
+   · Saldo/estado/refill/cancel de SMMTurk van por el endpoint que
+     ya usa el panel, POST /api/smmturk-order con el JWT de la
+     sesión admin (el endpoint verifica is_admin y reenvía la
+     respuesta del proveedor tal cual): balance sin parámetros;
+     status/refill/cancel con order = id de orden de SMMTurk, que
+     vive anotado en el delivery_data del pedido (smmturk_order_id).
+   · Saldo Kinguin ESA: NO se construye. La llave ESA no vive en
+     ningún endpoint de Vercel (decisión de Miguel: no meterla a
+     Vercel; vive solo en el conector de Muse) y el navegador no
+     tiene forma segura de consultarla. Queda documentado en el
+     reporte del lote con la alternativa (acción nueva reutilizando
+     una función existente + la llave puesta por Miguel en Vercel). */
+const slugCod=x=>{const id=String(x?.id||'');return id.startsWith('cod-')?id.slice(4):''};
+let costoMap=$state(null),costoOff=$state(false),costoBusy=false;
+async function loadCostos(){
+ if(costoMap||costoBusy)return costoMap;
+ costoBusy=true;
+ try{
+  const c=await sb();const mapa=new Map();
+  for(let from=0;;from+=1000){
+   const {data,error}=await pkTimeout(c.from('vg_precios_kinguin').select('slug,costo_mxn').order('slug').range(from,from+999),25000);
+   if(error)throw error;
+   for(const r of data||[])if(r.costo_mxn!=null&&!Number.isNaN(Number(r.costo_mxn)))mapa.set(r.slug,Number(r.costo_mxn));
+   if(!data||data.length<1000)break;
+  }
+  if(!mapa.size)costoOff=true;
+  costoMap=mapa;
+ }catch{costoOff=true;costoMap=new Map()}
+ costoBusy=false;
+ return costoMap;
+}
+/* Ganancia de UN pedido: suma solo los artículos en código con
+   costo cargado. venta = lo cobrado por esos artículos; el resto
+   del pedido queda fuera y se reporta como sin costo. */
+function profitOf(o,mapa){
+ let costo=0,venta=0,nCod=0,nCosto=0;
+ for(const x of o?.items||[]){
+  const s=slugCod(x);if(!s)continue;nCod++;
+  const cst=mapa?mapa.get(s):undefined;
+  if(cst==null)continue;
+  nCosto++;costo+=cst;venta+=+x.price||0;
+ }
+ return {nCod,nCosto,costo,venta,ganancia:venta-costo};
+}
+/* Ingresos del periodo: se consultan aparte de la Bandeja (que
+   solo carga 300 pedidos) trayendo los pedidos desde el inicio de
+   la semana o del mes — lo que empiece antes — y se agregan en el
+   cliente. «Pagado» = proceso o entregado, la misma regla que
+   ingresosHoy; pendiente y cancelado no cuentan como ingreso. */
+let mandoStats=$state(null),mandoBusy=$state(false),mandoErr=$state('');
+async function loadMando(){
+ if(mandoBusy)return;mandoBusy=true;mandoErr='';
+ try{
+  const mapa=await loadCostos();
+  const c=await sb();
+  const now=new Date();
+  const iniMes=new Date(now.getFullYear(),now.getMonth(),1);
+  const lunes=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7));
+  const desde=lunes<iniMes?lunes:iniMes;
+  const {data,error}=await c.from('orders').select('id,created_at,status,total,items').gte('created_at',desde.toISOString()).order('created_at',{ascending:false}).limit(3000);
+  if(error)throw error;
+  const pagado=o=>o.status==='proceso'||o.status==='entregado';
+  const agg=lim=>{
+   let ing=0,gan=0,ventaCod=0,sinCosto=0,nPed=0;
+   for(const o of data||[]){
+    if(new Date(o.created_at)<lim||!pagado(o))continue;
+    nPed++;ing+=+o.total||0;
+    const p=profitOf(o,mapa);
+    gan+=p.ganancia;ventaCod+=p.venta;sinCosto+=(+o.total||0)-p.venta;
+   }
+   return {ing,gan,ventaCod,sinCosto,nPed};
+  };
+  mandoStats={semana:agg(lunes),mes:agg(iniMes)};
+ }catch(e){mandoErr='No se pudieron cargar los ingresos del periodo ('+(e.message||'error')+').'}
+ mandoBusy=false;
+}
+/* --- SMMTurk por el endpoint del panel (mismo contrato que
+   enviarRedesAuto): POST JSON + Bearer de la sesión; el endpoint
+   responde {ok,data} con la respuesta del proveedor o {ok:false,
+   error} con el error real, y eso es lo que se muestra. --- */
+async function smmCall(payload){
+ const c=await sb();const {data:{session}}=await c.auth.getSession();
+ if(!session?.access_token)throw new Error('sin sesión válida: vuelve a entrar al panel.');
+ const r=await fetch('/api/smmturk-order',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(payload)});
+ const j=await r.json().catch(()=>null);
+ if(!r.ok||!j?.ok)throw new Error((j&&j.error)||('HTTP '+r.status));
+ return j.data;
+}
+let smmSaldo=$state(null),smmSaldoBusy=$state(false),smmSaldoErr=$state('');
+async function loadSmmSaldo(){
+ if(smmSaldoBusy)return;smmSaldoBusy=true;smmSaldoErr='';
+ try{const d=await smmCall({action:'balance'});
+  smmSaldo=d&&d.balance!=null?(String(d.balance)+' '+(d.currency||'')).trim():('Respuesta sin saldo: '+JSON.stringify(d).slice(0,140));
+ }catch(e){smmSaldoErr=e.message||'No se pudo consultar el saldo.'}
+ smmSaldoBusy=false;
+}
+/* Bloques SMMTURK del delivery_data, con el mismo parseo que hace
+   el endpoint: servicio, cantidad, estado anotado y el id de orden
+   del proveedor cuando el envío ya ocurrió. */
+function smmBlocksOf(o){
+ const t=String(o?.delivery_data||'');const out=[];const re=/SMMTURK:\s*service\s+(\d+)\s*·\s*qty\s+(\d+)/g;let m;
+ while((m=re.exec(t))){
+  const nx=t.indexOf('SMMTURK:',m.index+1);const region=t.slice(m.index,nx===-1?t.length:nx);
+  const oid=(/smmturk_order_id=(\d+)/.exec(region)||[])[1];
+  const st=(/smmturk_status=(\w+)/.exec(region)||[])[1];
+  out.push({service:+m[1],qty:+m[2],oid:oid?+oid:null,estadoLocal:st||''});
+ }
+ return out;
+}
+let smmTrack=$state({});
+const smmSet=(oid,patch)=>{smmTrack={...smmTrack,[oid]:{...(smmTrack[oid]||{}),...patch}}};
+async function smmStatus(b){
+ if(!b.oid)return;smmSet(b.oid,{busy:true,err:''});
+ try{const d=await smmCall({action:'status',order:b.oid});
+  smmSet(b.oid,{busy:false,estado:(d&&d.status)||'(sin estado)',detalle:d?('Cobro del proveedor: '+(d.charge??'—')+' '+(d.currency||'')+' · Empezó en: '+(d.start_count??'—')+' · Restan: '+(d.remains??'—')):'',msg:''});
+ }catch(e){smmSet(b.oid,{busy:false,err:e.message||'No se pudo consultar el estado.'})}
+}
+async function smmAccion(b,accion){
+ if(!b.oid)return;
+ const esRefill=accion==='refill';
+ if(!confirm(esRefill
+  ?'¿Pedir REFILL a SMMTurk para la orden '+b.oid+' (servicio '+b.service+')?\n\nSMMTurk repone lo caído según su garantía y puede crear una orden de refill nueva. El pedido de Vessel Games no cambia.'
+  :'¿CANCELAR la orden '+b.oid+' en SMMTurk (servicio '+b.service+')?\n\nSMMTurk detiene el envío y devuelve lo no entregado según sus reglas. Esto NO cambia el estado del pedido en Vessel Games.'))return;
+ smmSet(b.oid,{busy:true,err:''});
+ try{const d=await smmCall({action:accion,order:b.oid});
+  const msg=esRefill
+   ?(d&&d.refill?'Refill aceptado por SMMTurk: nueva orden #'+d.refill:'SMMTurk respondió: '+JSON.stringify(d).slice(0,160))
+   :(d&&d.success===true?'Cancelación aceptada por SMMTurk.':'SMMTurk respondió: '+JSON.stringify(d).slice(0,160));
+  smmSet(b.oid,{busy:false,msg});
+  logAdmin(esRefill?'refill SMMTurk':'cancelar SMMTurk','orders',selected?.id,'orden SMMTurk '+b.oid+' · servicio '+b.service,'bandeja');
+  if(!esRefill)smmStatus(b);
+ }catch(e){smmSet(b.oid,{busy:false,err:e.message||'SMMTurk no respondió.'})}
+}
+let smmBlocks=$derived(selected?smmBlocksOf(selected):[]);
+let selProfit=$derived(selected?profitOf(selected,costoMap):null);
+let selCod=$derived((selected?.items||[]).map(x=>({x,slug:slugCod(x)})).filter(y=>y.slug));
 let dfilter=$state('todos');
 function matchQ(o){
  if(!q.trim())return true;const s=q.trim().toLowerCase().replace(/^#/,'');
  return String(o.id)===s||[o.customer_name,o.client_name,o.customer_email,o.customer_phone,o.client_phone,o.product_title].some(v=>String(v||'').toLowerCase().includes(s))||(o.items||[]).some(x=>String(x.title||'').toLowerCase().includes(s));
 }
-let visibleOrders=$derived(orders.filter(o=>(filter==='todos'||o.status===filter)&&(dfilter==='todos'||methodOf(o)===dfilter)&&matchQ(o)));
-async function openOrder(o){selected=o;proof='';deliveryMethod=methodOf(o);
+/* Método de pago de un pedido: primero la columna payment_method
+   si trae algo (pedidos viejos), y si no, la línea «Método: …» con
+   la que el checkout abre el delivery_data. Las etiquetas reales
+   del checkout son «BBVA», «Spin by OXXO» y «Binance Pay». */
+function payMethodOf(o){
+ const col=String(o?.payment_method||'');
+ const txt=(String(o?.delivery_data||'').match(/Método:\s*([^\n]+)/)||[])[1]||'';
+ const s=(col||txt).toLowerCase();
+ if(/bbva/.test(s))return 'BBVA';
+ if(/binance/.test(s))return 'Binance';
+ if(/oxxo|spin/.test(s))return 'OXXO';
+ return 'Sin identificar';
+}
+let visibleOrders=$derived(orders.filter(o=>(filter==='todos'||o.status===filter)&&(dfilter==='todos'||methodOf(o)===dfilter)&&(pfilter==='todos'||payMethodOf(o)===pfilter)&&matchQ(o)));
+/* «Cargar más pedidos»: trae la siguiente página DESPUÉS de los ya
+   cargados y la agrega sin duplicar (por si el refresco de 30 s ya
+   metió alguno). El total sale del conteo exacto de la consulta. */
+async function loadMoreOrders(){
+ if(ordBusy||(ordTotal&&orders.length>=ordTotal))return;
+ ordBusy=true;err='';
+ try{
+  const c=await sb();
+  const {data,error,count}=await c.from('orders').select(ORDCOLS,{count:'exact'}).order('created_at',{ascending:false}).range(orders.length,orders.length+ORD_PAGE-1);
+  if(error)throw error;
+  if(count!=null)ordTotal=count;
+  const ids=new Set(orders.map(o=>o.id));
+  orders=[...orders,...(data||[]).filter(o=>!ids.has(o.id))];
+ }catch(e){err='No se pudieron cargar más pedidos ('+(e.message||'error')+').'}
+ ordBusy=false;
+}
+/* Exportar a CSV lo que la Bandeja está mostrando (con los filtros
+   y la búsqueda actuales y las páginas cargadas): es la lista para
+   la contabilidad de Miguel. Se genera en su navegador, sin tocar
+   la base. */
+function exportCSV(){
+ const rows=visibleOrders;
+ if(!rows.length){err='No hay pedidos visibles para exportar: ajusta los filtros o carga más pedidos.';return}
+ err='';
+ const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const head=['Folio','Fecha','Cliente','Teléfono','Correo','Producto','Total','Estado','Método de pago','Método de entrega'];
+ const lines=rows.map(o=>[o.id,new Date(o.created_at).toLocaleString('es-MX'),o.customer_name||o.client_name||'',o.customer_phone||o.client_phone||'',o.customer_email||'',(o.items?.length?o.items.map(x=>x.title+(x.option?' ('+x.option+')':'')).join(' + '):(o.product_title||'')),o.total??'',o.status||'',payMethodOf(o),methodLabel[methodOf(o)]||methodOf(o)].map(esc).join(','));
+ const csv='\uFEFF'+head.map(esc).join(',')+'\n'+lines.join('\n');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ a.download='pedidos-vessel-games.csv';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ ok='CSV descargado con '+rows.length+' pedidos (los visibles con los filtros actuales).';
+}
+let noteText=$state(''),noteBusy=$state(false),noteErr=$state(''),noteOk=$state('');
+let corrMode=$state(false),corr=$state(null),corrBusy=$state(false),corrErr=$state('');
+async function openOrder(o){selected=o;proof='';deliveryMethod=methodOf(o);smmTrack={};loadCostos();
+ noteText=o.admin_notes||'';noteErr='';noteOk='';corrMode=false;corr=null;corrErr='';
  try{const c=await sb();const {data}=await c.from('orders').select('proof_data_url,proof_file_name').eq('id',o.id).maybeSingle();proof=data?.proof_data_url||''}catch{}}
+/* Nota interna del pedido (columna admin_notes): la guarda el
+   panel y SOLO la lee el panel — el panel del cliente pide las
+   columnas de sus pedidos una por una y admin_notes no está entre
+   ellas, así que el cliente nunca la ve en la tienda. Guardado
+   verificado como el resto: la fila devuelta debe traer la nota
+   exacta; si no, se muestra el error y no se finge el guardado. */
+async function saveNote(){
+ if(!selected||noteBusy)return;noteBusy=true;noteErr='';noteOk='';
+ try{
+  const c=await sb();
+  const val=noteText.trim();
+  const {data,error}=await c.from('orders').update({admin_notes:val||null}).eq('id',selected.id).select('id,admin_notes').single();
+  if(error)throw error;
+  if(!data||String(data.admin_notes||'')!==val)throw new Error('Supabase no devolvió la nota tal como se escribió. Revisa el pedido antes de reintentar.');
+  selected={...selected,admin_notes:data.admin_notes};
+  orders=orders.map(o=>o.id===selected.id?{...o,admin_notes:data.admin_notes}:o);
+  noteOk='Nota interna guardada. Solo la ve el panel.';
+  logAdmin('nota interna','orders',selected.id,val.slice(0,120),'bandeja');
+ }catch(e){noteErr=e.message||'No se pudo guardar la nota interna.'}
+ noteBusy=false;
+}
+/* Corrección de un pedido mal capturado: total, producto/título,
+   opción y datos de entrega. El título y la opción también viven
+   en items[0] (de ahí los leen la lista y Mi cuenta), así que se
+   sincronizan en el mismo guardado. Solo se manda lo que cambió,
+   la confirmación lista los cambios (y advierte si el pedido ya
+   está entregado) y el Historial registra el antes → después. */
+function openCorr(){
+ if(!selected)return;
+ corr={total:selected.total??'',title:selected.product_title||selected.items?.[0]?.title||'',option:selected.product_option||selected.items?.[0]?.option||'',delivery:String(selected.delivery_data||'')};
+ corrErr='';corrMode=true;
+}
+async function saveCorrection(){
+ if(!selected||!corr||corrBusy)return;
+ const total=Number(corr.total);
+ if(Number.isNaN(total)||total<0){corrErr='El total debe ser un número válido (0 o más).';return}
+ const patch={},cambios=[];
+ if(total!==Number(selected.total)){patch.total=total;cambios.push('total: '+money(selected.total)+' → '+money(total))}
+ const nt=corr.title.trim();
+ if(nt&&nt!==(selected.product_title||'')){patch.product_title=nt;cambios.push('producto: «'+(selected.product_title||'—')+'» → «'+nt+'»')}
+ const nop=corr.option.trim();
+ if(nop!==(selected.product_option||'')){patch.product_option=nop;cambios.push('opción: «'+(selected.product_option||'—')+'» → «'+(nop||'—')+'»')}
+ if(corr.delivery!==String(selected.delivery_data||'')){patch.delivery_data=corr.delivery;cambios.push('datos de entrega actualizados')}
+ if(patch.product_title!==undefined||patch.product_option!==undefined){
+  if(Array.isArray(selected.items)&&selected.items.length)patch.items=selected.items.map((x,i)=>i===0?{...x,title:patch.product_title??x.title,option:patch.product_option??x.option}:x);
+ }
+ if(!cambios.length){corrErr='No cambiaste nada: ajusta algún campo antes de guardar.';return}
+ if(!confirm('¿Corregir el pedido #'+selected.id+'?\n\n'+cambios.join('\n')+(selected.status==='entregado'?'\n\nOJO: este pedido ya está ENTREGADO. La corrección cambia lo que se ve de un pedido ya cerrado.':'')))return;
+ corrBusy=true;corrErr='';err='';ok='';
+ try{
+  const c=await sb();
+  const {data,error}=await c.from('orders').update(patch).eq('id',selected.id).select().single();
+  if(error)throw error;
+  if(!data)throw new Error('Supabase no devolvió el pedido corregido. No se sabe si se guardó: recarga el pedido antes de reintentar.');
+  if(patch.total!==undefined&&Number(data.total)!==patch.total)throw new Error('El total devuelto ('+data.total+') no coincide con el corregido ('+patch.total+'). Revisa el pedido.');
+  if(patch.product_title!==undefined&&data.product_title!==patch.product_title)throw new Error('El título devuelto no coincide con el corregido. Revisa el pedido.');
+  selected={...selected,...data};
+  orders=orders.map(o=>o.id===data.id?{...o,...data}:o);
+  deliveryMethod=methodOf(selected);
+  ok='Pedido #'+selected.id+' corregido: '+cambios.join(' · ');
+  logAdmin('corregir','orders',selected.id,cambios.join(' · '),'bandeja');
+  corrMode=false;corr=null;
+ }catch(e){corrErr=e.message||'No se pudo corregir el pedido.'}
+ corrBusy=false;
+}
 async function updateOrder(patch){
  const c=await sb();const {data,error}=await c.from('orders').update(patch).eq('id',selected.id).select().single();
  if(error){err=error.message;return false}selected={...selected,...data};orders=orders.map(o=>o.id===data.id?{...o,...data}:o);ok='Pedido actualizado.';
@@ -445,9 +831,14 @@ async function saveDelivery(){
 }
 async function deliver(){
  if(!deliverText.trim())return;busy=true;err='';
- try{await rpc('vg_deliver_order_v17',{p_order_id:selected.id,p_message:deliverText.trim()});ok='Entrega enviada y pedido marcado entregado.';deliverText='';await load();selected=orders.find(o=>o.id===selected.id)||selected}
+ /* Lote 5 (punto 33): la entrega también queda en el Historial.
+    Antes deliver() no se anotaba y no había forma de rastrear
+    quién entregó qué desde el panel. Se registra el pedido, el
+    producto y un extracto corto de lo entregado. */
+ const detalleEntrega=((selected.product_title||selected.items?.[0]?.title||'Pedido')+' · '+deliverText.trim().slice(0,80));
+ try{await rpc('vg_deliver_order_v17',{p_order_id:selected.id,p_message:deliverText.trim()});ok='Entrega enviada y pedido marcado entregado.';logAdmin('entregar','orders',selected.id,detalleEntrega,'bandeja');deliverText='';await load();selected=orders.find(o=>o.id===selected.id)||selected}
  catch(e){
-  try{await rpc('vg_live_chat_send_v10fixed',{p_thread_type:'order',p_thread_ref:String(selected.id),p_sender_role:'admin',p_sender_name:'Vessel Games',p_sender_phone:null,p_message:deliverText.trim(),p_attachment_url:null});await updateOrder({status:'entregado'});deliverText=''}
+  try{await rpc('vg_live_chat_send_v10fixed',{p_thread_type:'order',p_thread_ref:String(selected.id),p_sender_role:'admin',p_sender_name:'Vessel Games',p_sender_phone:null,p_message:deliverText.trim(),p_attachment_url:null});await updateOrder({status:'entregado'});logAdmin('entregar','orders',selected.id,detalleEntrega,'bandeja');deliverText=''}
   catch{err=e.message||'No se pudo entregar.'}
  }
  busy=false;
@@ -476,7 +867,7 @@ const editors={
     (tipo «cinta»); las láminas del carrusel NO viven aquí: sus
     textos son fijos en la sección y sus precios salen de su fuente
     (oferta hero vigente y Game Pass, que tiene su propio editor). */
- inicio:{label:'Inicio · Frente completo',desc:'Todo el contenido editable del frente (vg_inicio_contenido): la cinta y cualquier otra fila guardada.',table:'vg_inicio_contenido',select:'id,tipo,titulo,orden,activo',search:'titulo',orderBy:'orden',active:'activo',activeLabel:'Visible',sub:r=>(r.tipo||'sin tipo')+' · posición '+(r.orden??''),fields:[F('tipo','Tipo'),F('titulo','Texto','text',{wide:1}),F('orden','Orden','number')],hint:'El Inicio lee de esta tabla las filas activas de tipo «cinta» para la cinta que corre bajo el carrusel; cualquier fila de la tabla se puede editar aquí. Los precios de la oferta del carrusel (GTA VI / Office) y de Game Pass NO viven en esta tabla: salen de su fuente y se editan en su propio editor.'},
+ inicio:{label:'Inicio · Frente completo',desc:'Todo el contenido editable del frente (vg_inicio_contenido): la cinta y cualquier otra fila guardada.',table:'vg_inicio_contenido',select:'id,tipo,titulo,orden,activo',search:'titulo',orderBy:'orden',active:'activo',activeLabel:'Visible',sub:r=>(r.tipo||'sin tipo')+' · posición '+(r.orden??''),fields:[F('tipo','Tipo'),F('titulo','Texto','text',{wide:1}),F('orden','Orden','number')],hint:'El Inicio lee de esta tabla las filas activas de tipo «cinta» para la cinta que corre bajo el carrusel; cualquier fila de la tabla se puede editar aquí. La oferta del carrusel (GTA VI / Office) se edita en «Oferta hero», los textos del frente en «Textos del frente» y Game Pass en su propio editor.'},
  xbox:{label:'Xbox · Códigos',desc:'Juegos en código One / Series que vende la sección Xbox.',table:'vg_xbox_games',select:'slug,title,image,price,precio_lista,platform,status,generos,orden',search:'title',key:'slug',orderBy:'orden',sub:r=>(r.platform||'')+' · '+(r.slug||''),fields:[F('title','Título'),F('image','Imagen (URL)'),F('price','Precio (MXN)','number'),F('precio_lista','Precio de lista (MXN)','number'),F('platform','Plataforma'),F('status','Estado','select',{options:ESTADO_SEL.options}),F('generos','Géneros'),F('orden','Orden','number')]},
  cuentas:{label:'Xbox Cuentas',desc:'Juegos en cuenta nueva (México vs Turquía).',table:'vg_xbox_tr',select:'slug,title,image,venta_mxn,platform,status',search:'title',key:'slug',sub:r=>(r.platform||'')+' · '+(r.slug||''),fields:[F('title','Título'),F('image','Imagen (URL)'),F('venta_mxn','Precio de venta (MXN)','number'),F('platform','Plataforma'),F('status','Estado','select',{options:ESTADO_SEL.options})]},
  streaming:prodEditor('Streaming','streaming','Series, películas y música (products, categoría streaming).'),
@@ -486,9 +877,18 @@ const editors={
  temporadas:{label:'COINS · Temporadas',desc:'El banner y la temporada vigente de cada moneda.',table:'vg_coins_temporadas',select:'*',search:'juego',active:'activo',sub:r=>(r.juego||'')+(r.etiqueta?' · '+r.etiqueta:''),fields:[F('juego','Juego'),F('temporada','Temporada'),F('etiqueta','Etiqueta'),F('imagen','Imagen del banner (URL)'),F('inicio','Inicio','date'),F('fin','Fin','date')],hint:'La imagen es el arte del banner de COINS (diseño G): al guardar, la sección lee la temporada vigente de esta misma tabla. Un juego sin fila vigente usa su imagen de servicio.'},
  actas:{label:'Actas Gob · Precios',desc:'Precio por trámite; esta tabla manda sobre la lista fija.',table:'vg_actas_precios',select:'tramite,precio',search:'tramite',key:'tramite',orderBy:'tramite',sub:()=>'',fields:[F('tramite','Trámite','text',{wide:1}),F('precio','Precio (MXN)','number')],hint:'La lista de 127 trámites es fija en la tienda; los precios guardados en esta tabla son los que el cliente ve y paga.'},
  gamepass:{label:'Game Pass',desc:'Precios de Trial y Personal (en código).',table:'vg_gamepass_precios',select:'*',search:'tipo',key:'tipo',sub:r=>'Tipo: '+(r.tipo||''),fields:[F('tipo','Tipo'),F('precio_venta','Precio de venta (MXN)','number'),F('xbox_precio','Precio en Xbox (MXN)','number'),F('estado','Estado','select',{options:[['activo','Activo'],['inactivo','Inactivo']]})]},
- pagos:{label:'Datos de pago',desc:'Cuentas que ve el cliente al pagar (BBVA, OXXO, Binance).',table:'vg_datos_pago',select:'clave,etiqueta,banco,numero,titular,nota,activo,orden',search:'etiqueta',key:'clave',active:'activo',orderBy:'orden',sub:r=>r.banco||'',fields:[F('clave','Clave'),F('etiqueta','Etiqueta visible'),F('banco','Banco'),F('numero','Número / CLABE / correo'),F('titular','Titular'),F('nota','Nota','textarea',{wide:1}),F('orden','Orden','number')]}
+ pagos:{label:'Datos de pago',desc:'Cuentas que ve el cliente al pagar (BBVA, OXXO, Binance).',table:'vg_datos_pago',select:'clave,etiqueta,banco,numero,titular,nota,activo,orden',search:'etiqueta',key:'clave',active:'activo',orderBy:'orden',sub:r=>r.banco||'',fields:[F('clave','Clave'),F('etiqueta','Etiqueta visible'),F('banco','Banco'),F('numero','Número / CLABE / correo'),F('titular','Titular'),F('nota','Nota','textarea',{wide:1}),F('orden','Orden','number')]},
+ /* Lote 5 (punto 17): el catálogo de regalos de tokens vive en
+    vg_token_rewards (id, nombre, descripcion, costo, icono,
+    imagen, activo, orden) — es la tabla que el RPC
+    vg_mis_recompensas lee para «Tokens y regalos» de Mi cuenta.
+    Hasta hoy solo se podía tocar por base; ahora es un editor más
+    de Secciones, con la misma maquinaria verificada (saveRow /
+    deleteRow) y su alta propia (addRegalo). Abajo del editor va la
+    bandeja de canjes (punto 18). */
+ regalos:{label:'Regalos · Tokens',desc:'El catálogo de regalos que el cliente canjea con tokens (vg_token_rewards).',table:'vg_token_rewards',select:'id,nombre,descripcion,costo,icono,imagen,activo,orden',search:'nombre',orderBy:'orden',active:'activo',activeLabel:'Activo',sub:r=>(r.costo??'')+' tokens',fields:[F('nombre','Nombre'),F('descripcion','Descripción','textarea',{wide:1}),F('costo','Costo (tokens)','number'),F('icono','Icono'),F('imagen','Imagen (URL)'),F('orden','Orden','number')],hint:'Estos regalos son los que el cliente ve en Mi cuenta → Tokens y regalos (el RPC vg_mis_recompensas lee esta tabla). Desactivar un regalo lo esconde del catálogo sin borrarlo; el costo es en tokens, no en pesos.'}
 };
-const cardTitle=r=>r.title||r.titulo||r.tramite||r.etiqueta||r.tipo||r.juego||'Fila';
+const cardTitle=r=>r.title||r.titulo||r.nombre||r.tramite||r.etiqueta||r.tipo||r.juego||'Fila';
 /* ===== Secciones · Layout C «dos columnas tipo app» (2026-12-20) =====
    Propuesta C aprobada por Miguel: lista de productos a la izquierda
    (buscador, miniatura, precio «desde», punto de estado) y formulario
@@ -532,6 +932,7 @@ function discardSel(){
    simplemente no pintan bloque de precio. */
 function desdeTxt(e,r){
  if(e.optionsEditor){const ps=(r.options||[]).map(o=>+o.price).filter(n=>!Number.isNaN(n)&&n>0);return ps.length?money(Math.min(...ps)):null}
+ if(section==='regalos')return r.costo!=null&&r.costo!==''?Number(r.costo).toLocaleString('es-MX')+' tokens':null;
  const k={xbox:'price',cuentas:'venta_mxn',actas:'precio',gamepass:'precio_venta'}[section];
  if(k&&r[k]!=null&&r[k]!=='')return money(r[k]);
  return null;
@@ -554,18 +955,42 @@ function pillTxt(e,r){
 }
 function addOpt(r){if(!Array.isArray(r.options))r.options=[];r.options.push({name:'',price:0})}
 function removeOpt(r,i){if(Array.isArray(r.options))r.options.splice(i,1)}
-function pickSection(id){section=id;editQ='';selId=null;showNew=false;newProd=null;imgMsg='';loadSection()}
+function pickSection(id){section=id;editQ='';selId=null;showNew=false;newProd=null;showNewReg=false;newReg=null;imgMsg='';loadSection();if(id==='regalos')loadCanjes()}
+/* ===== Editores sin tope de 80 (Lote 4, punto 25) =====
+   Antes cada editor cargaba máximo 80 filas por búsqueda y en
+   catálogos de miles (Xbox) había que dar con la fila exacta en el
+   buscador. Ahora la carga es por páginas de 80 con conteo exacto
+   y botón «Cargar más filas» en la lista, como la Bandeja: la
+   búsqueda y los filtros se mantienen entre páginas y el pie de
+   la lista dice cuántas filas hay cargadas de cuántas. */
+const SEC_PAGE=80;
+let secTotal=$state(0),secMoreBusy=$state(false);
+function secQuery(c,e){
+ let query=c.from(e.table).select(e.select,{count:'exact'});
+ if(e.where)query=query.eq(e.where[0],e.where[1]);
+ if(editQ)query=query.ilike(e.search,'%'+editQ+'%');
+ if(e.orderBy)query=query.order(e.orderBy,{ascending:true});
+ /* Desempate estable: sin él, dos filas con el mismo valor de
+    orden pueden repetirse o saltarse entre páginas. En los
+    editores sin orden propio (Cuentas, Temporadas, Game Pass)
+    el desempate queda como orden único de la paginación. */
+ const tie=e.key||'id';
+ if(tie!==e.orderBy)query=query.order(tie,{ascending:true});
+ return query;
+}
+function secMapRows(e,data){
+ return (data||[]).map(r=>{const x={...r};
+  /* Los inputs type=date necesitan YYYY-MM-DD pelón: la base puede
+     traer la fecha con hora y el campo se vería vacío. */
+  for(const f of e.fields)if(f.type==='date'&&x[f.k])x[f.k]=String(x[f.k]).slice(0,10);
+  return {...x,_orig:JSON.stringify(x)}});
+}
 async function loadSection(){
- busy=true;err='';rows=[];const e=editors[section];
- try{const c=await sb();let query=c.from(e.table).select(e.select).limit(80);
-  if(e.where)query=query.eq(e.where[0],e.where[1]);
-  if(editQ)query=query.ilike(e.search,'%'+editQ+'%');
-  if(e.orderBy)query=query.order(e.orderBy,{ascending:true});
-  const {data,error}=await query;if(error)throw error;rows=(data||[]).map(r=>{const x={...r};
-   /* Los inputs type=date necesitan YYYY-MM-DD pelón: la base puede
-      traer la fecha con hora y el campo se vería vacío. */
-   for(const f of e.fields)if(f.type==='date'&&x[f.k])x[f.k]=String(x[f.k]).slice(0,10);
-   return {...x,_orig:JSON.stringify(x)}});
+ if(CFG_SECTIONS.includes(section)||section==='fortnite')return;
+ busy=true;err='';rows=[];secTotal=0;bulkSel=[];bulkMode=false;const e=editors[section];
+ try{const c=await sb();
+  const {data,error,count}=await secQuery(c,e).range(0,SEC_PAGE-1);
+  if(error)throw error;rows=secMapRows(e,data);secTotal=count??rows.length;
   /* Game Pass: si RLS regresa 0 filas sin error, igual se cae al
      respaldo de solo lectura de la API en vez de fingir editor vacío. */
   if(section==='gamepass'&&!rows.length)throw new Error('vg_gamepass_precios no devolvió filas con esta sesión.');
@@ -573,14 +998,32 @@ async function loadSection(){
   if(section==='gamepass'){try{const d=await fetch('/api/gamepass-precios').then(r=>r.json());rows=(d.productos||[]).map(r=>({...r,_readonly:true}));err='Game Pass se lee de la misma fuente del panel; para editarlo aquí falta permiso de escritura en vg_gamepass_precios.'}catch{err=ex.message}}
   else err=ex.message;
  }
+ if(secTotal<rows.length)secTotal=rows.length;
  /* Layout C: la selección sobrevive a la recarga (p. ej. tras Guardar);
     si la fila elegida ya no está en la lista, se elige la primera. */
  const eSel=editors[section];
  if(eSel){if(!rows.some(r=>rowId(eSel,r)===selId))selId=rows.length?rowId(eSel,rows[0]):null}
  busy=false;
 }
+async function loadMoreSection(){
+ const e=editors[section];
+ if(!e||secMoreBusy||busy||rows.length>=secTotal)return;
+ secMoreBusy=true;err='';
+ try{const c=await sb();
+  const {data,error}=await secQuery(c,e).range(rows.length,rows.length+SEC_PAGE-1);
+  if(error)throw error;
+  const seen=new Set(rows.map(r=>rowId(e,r)));
+  rows=[...rows,...secMapRows(e,data).filter(r=>!seen.has(rowId(e,r)))];
+ }catch(ex){err=ex.message}
+ secMoreBusy=false;
+}
 async function saveRow(r){
- const e=editors[section];busy=true;err='';ok='';
+ const e=editors[section];
+ /* Regalos no se guarda con update directo: la base ya trae los
+    RPC de admin de la fase 33 (vg_admin_guardar_premio y compañía,
+    con candado is_admin) y son la vía segura pensada para esto. */
+ if(section==='regalos')return saveRegalo(r);
+ busy=true;err='';ok='';
  const payload={};for(const f of e.fields){let v=r[f.k];if(f.type==='number')v=(v===''||v==null)?null:Number(v);payload[f.k]=v}
  if(e.active)payload[e.active]=!!r[e.active];
  if(e.optionsEditor&&r.options)payload.options=r.options;
@@ -624,6 +1067,7 @@ async function addTemporada(){
    borró nada (RLS) y se muestra el error real. */
 async function deleteRow(r){
  const e=editors[section];
+ if(section==='regalos')return deleteRegalo(r);
  const fid=e.key?JSON.parse(r._orig)[e.key]:r.id;
  if(!confirm('¿Eliminar «'+cardTitle(r)+'» de '+e.label+'? Se borra la fila de '+e.table+' y NO se puede deshacer. Si solo quieres ocultarlo de la tienda, cancela y usa el campo «Activo».'))return;
  busy=true;err='';ok='';
@@ -643,6 +1087,98 @@ async function deleteRow(r){
   await loadSection();
  }catch(ex){err=ex.message}
  busy=false;
+}
+/* ===== Regalos y canjes (Lote 5, puntos 17–18) =====
+   Fuentes reales verificadas el 2026-12-24 contra la base y el
+   historial del proyecto (fase 33 + arreglo de regalos del
+   2026-12-13, workspace/vessel-precios/regalos-migracion-completa.md):
+   · Catálogo: vg_token_rewards (id, nombre, descripcion, costo,
+     icono, imagen, activo, orden) — lo lee vg_mis_recompensas.
+   · Escritura SOLO por los RPC de admin (candado is_admin dentro):
+     vg_admin_guardar_premio(p_id, p_nombre, p_descripcion,
+     p_costo int, p_icono, p_activo, p_orden, p_imagen) crea con
+     p_id null y edita con el id; vg_admin_borrar_premio(p_id).
+   · Canjes: vg_token_redemptions (reward_nombre, costo, estado
+     «solicitada»/«entregada»/«rechazada», cliente_nombre/email/
+     phone, nota_admin, entregada_at). Se resuelven con
+     vg_admin_resolver_canje(p_canje, p_estado, p_nota): al
+     rechazar, EL RPC devuelve los tokens a la wallet del cliente
+     y lo registra en vg_token_tx; el panel no toca saldos a mano.
+   Cada guardado se verifica releyendo la fila real. */
+async function saveRegalo(r){
+ busy=true;err='';ok='';
+ const nombre=String(r.nombre||'').trim();
+ const costo=Math.round(Number(r.costo));
+ try{
+  if(!nombre)throw new Error('El regalo necesita nombre.');
+  if(Number.isNaN(costo)||costo<0)throw new Error('El costo debe ser un número entero de tokens (el RPC lo espera entero).');
+  await rpc('vg_admin_guardar_premio',{p_id:r.id,p_nombre:nombre,p_descripcion:r.descripcion||'',p_costo:costo,p_icono:r.icono||'🎁',p_activo:!!r.activo,p_orden:Math.round(Number(r.orden)||0),p_imagen:r.imagen||null});
+  const c=await sb();const {data,error}=await c.from('vg_token_rewards').select('id,nombre,costo,activo').eq('id',r.id);
+  if(error)throw error;
+  if(!data?.length||data[0].nombre!==nombre||Number(data[0].costo)!==costo||!!data[0].activo!==!!r.activo)throw new Error('El RPC respondió, pero la fila no quedó como se guardó; recarga la lista y revisa el regalo.');
+  ok='Regalo guardado: es el mismo catálogo que el cliente ve en Tokens y regalos.';
+  logAdmin('guardar','vg_token_rewards',r.id,nombre+' · '+costo+' tokens');
+  await loadSection();
+ }catch(ex){err=ex.message}
+ busy=false;
+}
+async function deleteRegalo(r){
+ if(!confirm('¿Eliminar el regalo «'+(r.nombre||'')+'» del catálogo? Se borra de vg_token_rewards con el RPC de admin y el cliente ya no lo verá. Si solo quieres esconderlo, cancela y quítale el «Activo».'))return;
+ busy=true;err='';ok='';
+ try{
+  await rpc('vg_admin_borrar_premio',{p_id:r.id});
+  const c=await sb();const {data,error}=await c.from('vg_token_rewards').select('id').eq('id',r.id);
+  if(error)throw error;
+  if(data?.length)throw new Error('El RPC respondió, pero el regalo sigue en la tabla; no se borró.');
+  ok='Regalo eliminado del catálogo.';
+  logAdmin('eliminar','vg_token_rewards',r.id,String(r.nombre||''));
+  await loadSection();
+ }catch(ex){err=ex.message}
+ busy=false;
+}
+let showNewReg=$state(false),newReg=$state(null);
+function openNewReg(){newReg={nombre:'',descripcion:'',costo:'',icono:'🎁',imagen:'',orden:'',activo:true};showNewReg=true;err='';ok=''}
+async function addRegalo(){
+ if(!newReg)return;
+ const nombre=newReg.nombre.trim();
+ const costo=Math.round(Number(newReg.costo));
+ if(!nombre){err='Pon el nombre del regalo.';return}
+ if(newReg.costo===''||Number.isNaN(costo)||costo<0){err='Pon el costo en tokens (número entero).';return}
+ busy=true;err='';ok='';
+ try{
+  await rpc('vg_admin_guardar_premio',{p_id:null,p_nombre:nombre,p_descripcion:newReg.descripcion||'',p_costo:costo,p_icono:newReg.icono||'🎁',p_activo:!!newReg.activo,p_orden:Math.round(Number(newReg.orden)||0),p_imagen:newReg.imagen||null});
+  showNewReg=false;newReg=null;
+  ok='Regalo «'+nombre+'» creado en el catálogo.';
+  logAdmin('agregar','vg_token_rewards','',nombre+' · '+costo+' tokens');
+  await loadSection();
+ }catch(ex){err=ex.message}
+ busy=false;
+}
+let canjes=$state([]),canjesBusy=$state(false),canjesErr=$state(''),canjeNota=$state({});
+let canjesPend=$derived(canjes.filter(x=>x.estado==='solicitada'));
+let canjesResueltos=$derived(canjes.filter(x=>x.estado!=='solicitada').slice(0,10));
+async function loadCanjes(){
+ canjesBusy=true;canjesErr='';
+ try{const c=await sb();
+  const {data,error}=await c.from('vg_token_redemptions').select('id,user_id,reward_id,reward_nombre,costo,estado,cliente_nombre,cliente_email,cliente_phone,nota_admin,created_at,entregada_at').order('created_at',{ascending:false}).limit(60);
+  if(error)throw error;canjes=data||[];
+ }catch(e){canjesErr='No se pudieron cargar los canjes ('+(e.message||'error')+').'}
+ canjesBusy=false;
+}
+async function resolverCanje(cj,estado){
+ const nota=(canjeNota[cj.id]||'').trim();
+ const txt=estado==='entregada'
+  ?'¿Marcar como ENTREGADO el canje de «'+cj.reward_nombre+'» de '+(cj.cliente_nombre||'el cliente')+'? Queda registrado con tu nota.'
+  :'¿RECHAZAR el canje de «'+cj.reward_nombre+'» de '+(cj.cliente_nombre||'el cliente')+'? El sistema le devuelve sus '+cj.costo+' tokens a su wallet y lo registra en sus movimientos.';
+ if(!confirm(txt))return;
+ canjesBusy=true;canjesErr='';
+ try{
+  await rpc('vg_admin_resolver_canje',{p_canje:cj.id,p_estado:estado,p_nota:nota||null});
+  logAdmin(estado==='entregada'?'canje entregado':'canje rechazado','vg_token_redemptions',cj.id,(cj.reward_nombre||'')+' · '+(cj.cliente_nombre||'')+(nota?' · '+nota:''));
+  ok=estado==='entregada'?'Canje marcado como entregado.':'Canje rechazado: los tokens volvieron a la wallet del cliente.';
+  await loadCanjes();
+ }catch(e){canjesErr=e.message||'No se pudo resolver el canje.'}
+ canjesBusy=false;
 }
 /* ===== Alta de servicios + subida de foto en products (2026-12-24) =====
    Pedido de Miguel: el panel debe ser un editor completo. Los editores
@@ -726,16 +1262,400 @@ async function addProduct(){
  }catch(ex){err=ex.message}
  busy=false;
 }
+/* ===== Activar / ocultar en lote en Xbox (Lote 4, punto 26) =====
+   En los editores de Xbox Códigos y Xbox Cuentas, «Seleccionar
+   varios» pone la lista en modo selección: tocar una fila la
+   marca o desmarca en vez de abrirla, y la barra aplica Activar
+   u Ocultar a todas las marcadas de una vez. El guardado verifica
+   que vuelvan tantas filas como se pidieron (si RLS filtra
+   alguna, se dice cuántas se aplicaron y cuántas no, sin fingir)
+   y queda registrado en el Historial. Los valores de estado son
+   los del propio editor («active» / «inactive» del campo Estado). */
+let bulkMode=$state(false),bulkSel=$state([]);
+function toggleBulk(r){
+ const e=editors[section];const id=rowId(e,r);
+ bulkSel=bulkSel.includes(id)?bulkSel.filter(x=>x!==id):[...bulkSel,id];
+}
+async function bulkSetStatus(status){
+ const e=editors[section];
+ const ids=[...bulkSel];
+ if(!ids.length)return;
+ const accion=status==='active'?'Activar':'Ocultar';
+ if(!confirm('¿'+accion+' '+ids.length+' juegos de '+e.label+'? El cambio se aplica en '+e.table+' y se refleja en la tienda al momento.'))return;
+ busy=true;err='';ok='';
+ try{
+  const c=await sb();
+  const {data,error}=await c.from(e.table).update({status}).in(e.key,ids).select();
+  if(error)throw error;
+  if(!data||data.length!==ids.length)throw new Error('Supabase actualizó '+(data?.length||0)+' de '+ids.length+' filas (permiso RLS o registros no encontrados). Lo no actualizado sigue como estaba; recarga la lista para ver el estado real.');
+  ok=accion+' en lote: '+ids.length+' juegos actualizados en '+e.table+'.';
+  logAdmin(status==='active'?'activar en lote':'ocultar en lote',e.table,ids.length+' filas',ids.slice(0,6).join(', ')+(ids.length>6?'…':''));
+  bulkSel=[];bulkMode=false;
+  await loadSection();
+ }catch(ex){err=ex.message}
+ busy=false;
+}
+/* ===== Contenido editable en vg_site_config (Lote 4, puntos 19–24) =====
+   Contenido que antes vivía quemado en el código (oferta hero,
+   textos del frente, encabezados de sección, alias del buscador,
+   campos de Actas y control de la fila de ofertas) ahora se edita
+   aquí y se guarda en vg_site_config (clave/valor JSON), que es
+   LA MISMA fuente que la tienda lee al cargar (data.js →
+   siteConfig). Cada consumidor de la tienda cae a sus valores de
+   fábrica (inicio-contenido.js / data.js / actas-data.js) si la
+   clave no existe o la base no responde: guardar aquí nunca puede
+   dejar la tienda peor que hoy. Los guardados se verifican igual
+   que en el resto del panel: la fila devuelta debe traer el valor
+   exacto que se mandó; si no, se muestra el error real. */
+const CFG_SECTIONS=['hero','textos','encabezados','alias','actascampos','ofertas'];
+let cfgBusy=$state(false);
+async function cfgLoad(clave){
+ const c=await sb();
+ const {data,error}=await c.from('vg_site_config').select('clave,valor').eq('clave',clave);
+ if(error)throw error;
+ const v=data?.[0]?.valor;
+ if(!v)return null;
+ try{return JSON.parse(v)}catch{return null}
+}
+async function cfgSave(clave,obj,detalle){
+ const valor=JSON.stringify(obj);
+ const c=await sb();
+ const upd=await c.from('vg_site_config').update({valor}).eq('clave',clave).select();
+ if(upd.error)throw upd.error;
+ if(upd.data?.length){
+  if(upd.data[0].valor!==valor)throw new Error('Supabase devolvió un valor distinto al guardado en «'+clave+'»; no se aplicó el cambio.');
+ }else{
+  const ins=await c.from('vg_site_config').insert({clave,valor}).select();
+  if(ins.error)throw ins.error;
+  if(!ins.data?.length||ins.data[0].valor!==valor)throw new Error('Supabase no confirmó el guardado en vg_site_config (permiso RLS). No se guardó nada; revisa el permiso de escritura de vg_site_config.');
+ }
+ logAdmin('guardar','vg_site_config',clave,detalle);
+}
+function pickConfig(id){
+ section=id;editQ='';selId=null;showNew=false;newProd=null;imgMsg='';err='';ok='';
+ if(id==='hero')loadHeroCfg();
+ else if(id==='textos')loadTxtCfg();
+ else if(id==='encabezados')loadEncCfg();
+ else if(id==='alias')loadAliasCfg();
+ else if(id==='actascampos')loadActasCfg();
+ else if(id==='ofertas')loadOfertasCfg();
+}
+/* --- Punto 19: oferta hero del carrusel --- */
+let heroForm=$state(null),heroDb=$state(false);
+async function loadHeroCfg(){
+ cfgBusy=true;heroForm=null;err='';
+ try{
+  const cfg=await cfgLoad('inicio_hero');
+  heroDb=Array.isArray(cfg);
+  heroForm=HERO_DEF.map(d=>{
+   const o=heroDb?cfg.find(x=>x&&x.key===d.key):null;
+   const m={...d};
+   if(o)for(const k of Object.keys(d)){
+    if(k==='key'||k==='id')continue;
+    const v=o[k];
+    if(v===undefined||v===null||v==='')continue;
+    m[k]=(k==='price'||k==='list')?Number(v):v;
+   }
+   return m;
+  });
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
+async function saveHeroCfg(){
+ if(!heroForm)return;
+ for(const it of heroForm){
+  if(!String(it.title||'').trim()){err='Cada oferta necesita el título del producto (revisa la oferta «'+it.key+'»).';return}
+  if(!(Number(it.price)>0)){err='Cada oferta necesita un precio mayor a 0 (revisa la oferta «'+it.key+'»).';return}
+ }
+ cfgBusy=true;err='';ok='';
+ try{
+  const out=heroForm.map(it=>({...it,price:Number(it.price),list:(it.list===''||it.list==null)?null:Number(it.list)}));
+  await cfgSave('inicio_hero',out,'Oferta hero: '+out.map(x=>x.title+' $'+x.price).join(' · '));
+  heroDb=true;
+  ok='Oferta hero guardada en la base: el carrusel del Inicio ya lee estos productos, precios y textos.';
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
+/* --- Punto 20: textos del frente (tres pasos, testimonios, FAQ) --- */
+let txtForm=$state(null),txtDb=$state(false);
+async function loadTxtCfg(){
+ cfgBusy=true;txtForm=null;err='';
+ try{
+  const cfg=await cfgLoad('inicio_textos');
+  txtDb=!!cfg;
+  const pick=(arr,def)=>Array.isArray(arr)&&arr.length?arr:def;
+  txtForm={
+   pasos:pick(cfg?.pasos,TXT_DEF.pasos).map(x=>({t:String(x?.t??''),p:String(x?.p??'')})),
+   testimonios:pick(cfg?.testimonios,TXT_DEF.testimonios).map(x=>({b:String(x?.b??''),p:String(x?.p??'')})),
+   faq:pick(cfg?.faq,TXT_DEF.faq).map(x=>({q:String(x?.q??''),a:String(x?.a??'')}))};
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
+async function saveTxtCfg(){
+ if(!txtForm)return;
+ const clean=(arr,ks)=>arr.map(x=>{const o={};for(const k of ks)o[k]=String(x[k]||'').trim();return o}).filter(x=>ks.every(k=>x[k]));
+ const out={pasos:clean(txtForm.pasos,['t','p']),testimonios:clean(txtForm.testimonios,['b','p']),faq:clean(txtForm.faq,['q','a'])};
+ if(!out.pasos.length||!out.testimonios.length||!out.faq.length){err='Cada bloque necesita al menos un renglón completo (sin campos vacíos): tres pasos, testimonios y preguntas frecuentes.';return}
+ cfgBusy=true;err='';ok='';
+ try{
+  await cfgSave('inicio_textos',out,'Textos del frente: '+out.pasos.length+' pasos, '+out.testimonios.length+' testimonios, '+out.faq.length+' preguntas');
+  txtDb=true;txtForm=out;
+  ok='Textos del frente guardados: el Inicio los lee desde la base.';
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
+/* --- Punto 21: encabezados de Streaming, Software y Redes --- */
+const ENC_KEYS=['streaming','software','redes'];
+let encForm=$state(null),encDb=$state(false);
+async function loadEncCfg(){
+ cfgBusy=true;encForm=null;err='';
+ try{
+  const cfg=await cfgLoad('secciones_encabezados');
+  encDb=!!cfg;
+  encForm={};
+  for(const k of ENC_KEYS){
+   const d=ENCAB_DEF[k],o=(cfg&&typeof cfg==='object')?cfg[k]:null;
+   encForm[k]={title:o?.title||d.title,sub:o?.sub||d.sub,line:o?.line||d.line,
+    benefitsTxt:(Array.isArray(o?.benefits)&&o.benefits.length?o.benefits:d.benefits).join('\n')};
+  }
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
+async function saveEncCfg(){
+ if(!encForm)return;
+ const out={};
+ for(const k of ENC_KEYS){
+  const f=encForm[k];
+  const benefits=String(f.benefitsTxt||'').split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!String(f.title||'').trim()){err='El encabezado de '+k+' necesita título.';return}
+  if(!benefits.length){err='El encabezado de '+k+' necesita al menos un beneficio (uno por línea).';return}
+  out[k]={title:String(f.title).trim(),sub:String(f.sub||'').trim(),line:String(f.line||'').trim(),benefits};
+ }
+ cfgBusy=true;err='';ok='';
+ try{
+  await cfgSave('secciones_encabezados',out,'Encabezados: '+ENC_KEYS.join(', '));
+  encDb=true;
+  ok='Encabezados guardados: Streaming, Software y Redes ya leen título, subtítulo, marcas y beneficios desde la base.';
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
+/* --- Punto 22: alias del buscador --- */
+let aliasRows=$state(null),aliasDbMap=$state({});
+async function loadAliasCfg(){
+ cfgBusy=true;aliasRows=null;err='';
+ try{
+  const cfg=await cfgLoad('buscador_alias');
+  aliasDbMap=(cfg&&typeof cfg==='object'&&!Array.isArray(cfg))?cfg:{};
+  aliasRows=Object.entries(aliasDbMap).map(([k,v])=>({k,v:Array.isArray(v)?v.join(' '):''}));
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
+async function saveAliasCfg(){
+ if(!aliasRows)return;
+ const out={};
+ for(const r of aliasRows){
+  const k=String(r.k||'').trim().toLowerCase();
+  if(!k)continue;
+  out[k]=String(r.v||'').trim().split(/\s+/).filter(Boolean);
+ }
+ cfgBusy=true;err='';ok='';
+ try{
+  await cfgSave('buscador_alias',out,'Alias del buscador: '+Object.keys(out).length+' cambios');
+  aliasDbMap=out;
+  ok='Alias guardados: el buscador lee estos cambios desde la base (los de fábrica siguen aplicando donde no haya cambio).';
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
+/* --- Punto 23: campos por trámite de Actas Gob --- */
+const ACT_SRV_NAMES=ACTAS_GRUPOS.flatMap(g=>g.items.map(x=>x.n));
+let actDb=$state(null),actSrv=$state(''),actForm=$state(null),actLoaded=$state(false);
+const actHasOverride=()=>!!(actDb&&Object.prototype.hasOwnProperty.call(actDb,actSrv));
+function actSpecActual(){
+ if(actHasOverride())return actDb[actSrv];
+ return ACTAS_CAMPOS[actSrv]||null;
+}
+function actFillForm(){
+ const spec=actSpecActual();
+ actForm={
+  campos:(spec?.c||[]).map(f=>typeof f==='string'?f:'▾ '+f.s).join('\n'),
+  op:(spec?.op||[]).join('\n'),
+  f:!!spec?.f,consent:!!spec?.consent,nota:spec?.nota||'',
+  sinSpec:!spec,override:actHasOverride()};
+}
+async function loadActasCfg(){
+ cfgBusy=true;actLoaded=false;actForm=null;err='';
+ try{
+  actDb=await cfgLoad('actas_campos');
+  if(!actSrv||!ACT_SRV_NAMES.includes(actSrv))actSrv=ACT_SRV_NAMES[0];
+  actFillForm();
+  actLoaded=true;
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
+function actPickSrv(name){actSrv=name;actFillForm()}
+async function saveActasCfg(){
+ if(!actSrv||!actForm)return;
+ const c=actForm.campos.split('\n').map(s=>s.trim()).filter(Boolean)
+  .map(l=>l.startsWith('▾')?{s:l.replace(/^▾\s*/,'').trim()}:l);
+ if(!c.length){err='Pon al menos un campo para el trámite (uno por línea). Si quieres que quede SIN campos propios, usa «Quitar campos propios».';return}
+ const spec={c};
+ const op=actForm.op.split('\n').map(s=>s.trim()).filter(Boolean);
+ if(op.length)spec.op=op;
+ if(actForm.f)spec.f=1;
+ if(actForm.consent)spec.consent=1;
+ if(String(actForm.nota||'').trim())spec.nota=String(actForm.nota).trim();
+ const out={...(actDb||{}),[actSrv]:spec};
+ cfgBusy=true;err='';ok='';
+ try{
+  await cfgSave('actas_campos',out,'Campos de Actas: '+actSrv);
+  actDb=out;actFillForm();
+  ok='Campos de «'+actSrv+'» guardados: el checkout pide exactamente estos datos para ese trámite.';
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
+async function clearActasCfg(){
+ if(!actSrv)return;
+ const fabrica=!!ACTAS_CAMPOS[actSrv];
+ if(!confirm(fabrica
+  ?'¿Quitar los campos propios de «'+actSrv+'»? El trámite vuelve a pedir los campos de fábrica (los levantados de CyberDocs).'
+  :'¿Quitar los campos propios de «'+actSrv+'»? Este trámite NO tiene campos de fábrica: quedará sin campos propios y el checkout le pedirá el dato genérico, como a los servicios sin tarjeta vigente.'))return;
+ const out={...(actDb||{})};
+ /* Con spec de fábrica basta borrar la clave; sin fábrica, el
+    valor null es la marca explícita de «sin campos propios». */
+ if(fabrica)delete out[actSrv];else out[actSrv]=null;
+ cfgBusy=true;err='';ok='';
+ try{
+  await cfgSave('actas_campos',out,'Campos de Actas (quitar): '+actSrv);
+  actDb=out;actFillForm();
+  ok=fabrica?'«'+actSrv+'» volvió a los campos de fábrica.':'«'+actSrv+'» quedó sin campos propios: el checkout pedirá el dato genérico.';
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
+/* --- Punto 24: control de la fila de Ofertas destacadas --- */
+let ofForm=$state(null),ofDb=$state(false);
+async function loadOfertasCfg(){
+ cfgBusy=true;ofForm=null;err='';
+ try{
+  const cfg=await cfgLoad('ofertas_control');
+  ofDb=!!cfg;
+  ofForm={
+   fijados:(Array.isArray(cfg?.fijados)&&cfg.fijados.length?cfg.fijados:OFERTAS_DEF.fijados).join('\n'),
+   excluidos:(Array.isArray(cfg?.excluidos)?cfg.excluidos:[]).join('\n')};
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
+async function saveOfertasCfg(){
+ if(!ofForm)return;
+ const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
+ const out={fijados:lines(ofForm.fijados),excluidos:lines(ofForm.excluidos)};
+ cfgBusy=true;err='';ok='';
+ try{
+  await cfgSave('ofertas_control',out,'Ofertas destacadas: '+out.fijados.length+' fijados, '+out.excluidos.length+' excluidos');
+  ofDb=true;
+  ok='Control de ofertas guardado: la fila del Inicio respeta estos fijados y excluidos.';
+ }catch(ex){err=ex.message}
+ cfgBusy=false;
+}
 let anaLoaded=$state(false);
+/* Lote 5 (puntos 30–32): rango de fechas (hoy / 7 días / 30 días /
+   todo lo cargado), embudo visita → abrió pago → pedido creado con
+   los eventos que la tienda YA registra (page_view, checkout_open,
+   order_created) y exportar CSV de lo mostrado. Ojo honesto: el
+   evento order_created solo trae la sección, NO el producto, así
+   que «ventas por producto» no sale de la analítica; sale de los
+   pedidos reales (Bandeja). Lo que sí se puede: pedidos y aperturas
+   de pago por sección. */
+let anaRango=$state('todo');
+const ANA_RANGOS=[['hoy','Hoy'],['7d','Últimos 7 días'],['30d','Últimos 30 días'],['todo','Todo']];
+function anaDesde(){
+ const n=new Date();
+ if(anaRango==='hoy')return new Date(n.getFullYear(),n.getMonth(),n.getDate());
+ if(anaRango==='7d')return new Date(Date.now()-7*864e5);
+ if(anaRango==='30d')return new Date(Date.now()-30*864e5);
+ return null;
+}
 async function loadAnalytics(){
  busy=true;err='';anaLoaded=false;
- try{const c=await sb();const {data,error}=await c.from('vg_analytics_events').select('id,created_at,session_id,event_type,product_name,section,city,region,country').order('created_at',{ascending:false}).limit(5000);if(error)throw error;analytics=data||[]}
+ try{const c=await sb();let query=c.from('vg_analytics_events').select('id,created_at,session_id,event_type,product_name,section,city,region,country').order('created_at',{ascending:false}).limit(5000);
+  const d=anaDesde();if(d)query=query.gte('created_at',d.toISOString());
+  const {data,error}=await query;if(error)throw error;analytics=data||[]}
  catch(e){err=e.message}
  busy=false;anaLoaded=true;
 }
-const top=(key)=>{const m=new Map();for(const r of analytics){const v=r[key]||'Sin dato';m.set(v,(m.get(v)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1]).slice(0,12)};
-let visits=$derived(analytics.filter(r=>r.event_type==='page_view').length);
-let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
+let anaView=$derived.by(()=>{const d=anaDesde();if(!d)return analytics;return analytics.filter(r=>new Date(r.created_at)>=d)});
+const top=(key,src=anaView)=>{const m=new Map();for(const r of src){const v=r[key]||'Sin dato';m.set(v,(m.get(v)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1]).slice(0,12)};
+const topEvent=(tipo,key)=>top(key,anaView.filter(r=>r.event_type===tipo));
+let visits=$derived(anaView.filter(r=>r.event_type==='page_view').length);
+let sessions=$derived(new Set(anaView.map(r=>r.session_id)).size);
+let funnel=$derived.by(()=>{
+ const v=visits,co=anaView.filter(r=>r.event_type==='checkout_open').length,oc=anaView.filter(r=>r.event_type==='order_created').length;
+ const pct=(a,b)=>b?Math.round(a/b*1000)/10:0;
+ return {v,co,oc,coPct:pct(co,v),ocPct:pct(oc,co),totPct:pct(oc,v)};
+});
+function exportAnalyticsCSV(){
+ const rows=[['fecha','tipo','seccion','producto','ciudad','region','pais','sesion']];
+ for(const r of anaView)rows.push([r.created_at||'',r.event_type||'',r.section||'',r.product_name||'',r.city||'',r.region||'',r.country||'',r.session_id||'']);
+ descargarCSV('analitica-vessel-games.csv',rows);
+ ok='Analítica exportada: '+anaView.length+' eventos del rango elegido.';
+}
+/* ===== Respaldo desde el panel (Lote 5, punto 35) =====
+   Descargas CSV generadas en el navegador con la sesión del admin,
+   paginando la tabla completa de 1,000 en 1,000. No escribe nada
+   en la base: es solo lectura. Sirve de respaldo y para trabajar
+   los datos fuera (Excel, contabilidad). */
+function descargarCSV(nombre,rows){
+ const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const csv='\uFEFF'+rows.map(r=>r.map(esc).join(',')).join('\n');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ a.download=nombre;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+let bkBusy=$state(''),bkMsg=$state('');
+async function respaldo(tabla,clave){
+ if(bkBusy)return;bkBusy=clave;bkMsg='';err='';
+ try{
+  const c=await sb();
+  let todas=[];
+  for(let from=0;from<20000;from+=1000){
+   const {data,error}=await c.from(tabla).select('*').range(from,from+999);
+   if(error)throw error;
+   todas=todas.concat(data||[]);
+   if(!data||data.length<1000)break;
+  }
+  if(!todas.length)throw new Error('La tabla '+tabla+' no devolvió filas con esta sesión.');
+  const cols=[...new Set(todas.flatMap(r=>Object.keys(r)))];
+  const cell=v=>v==null?'':(typeof v==='object'?JSON.stringify(v):v);
+  descargarCSV('respaldo-'+clave+'.csv',[cols,...todas.map(r=>cols.map(k=>cell(r[k])))]);
+  bkMsg='Respaldo descargado: '+todas.length+' filas de '+tabla+'.';
+  logAdmin('respaldo',tabla,todas.length+' filas','Descarga CSV desde el panel','mando');
+ }catch(e){err='Respaldo de '+tabla+': '+(e.message||'error')}
+ bkBusy='';
+}
+/* ===== Interruptor de tienda / mantenimiento (Lote 5, punto 36) =====
+   Vive en vg_site_config, clave «tienda_estado» (la misma fuente
+   de configuración del Lote 4): {mantenimiento: bool, mensaje}.
+   La tienda lo lee al cargar (App.svelte → siteConfig): con
+   mantenimiento activo, el visitante ve solo el letrero; la sesión
+   ADMIN sigue viendo la tienda y el panel normales, así que el
+   interruptor nunca puede dejar fuera a Miguel. Sin clave o con la
+   base caída, la tienda abre como siempre (respaldo seguro). */
+let mantSt=$state(null),mantMsg=$state(''),mantBusy=$state(false);
+async function loadTiendaEstado(){
+ try{const v=await cfgLoad('tienda_estado');mantSt=v&&typeof v==='object'?v:{mantenimiento:false,mensaje:''};mantMsg=mantSt.mensaje||''}
+ catch{mantSt={mantenimiento:false,mensaje:''}}
+}
+async function setTiendaEstado(on){
+ if(mantBusy)return;
+ if(!confirm(on?'¿Poner la tienda en MANTENIMIENTO? Los clientes verán solo el letrero de «Estamos haciendo mejoras». Tú sigues viendo la tienda normal con tu sesión de admin.':'¿Abrir la tienda? Los clientes vuelven a ver el catálogo completo.'))return;
+ mantBusy=true;err='';ok='';
+ try{
+  await cfgSave('tienda_estado',{mantenimiento:on,mensaje:mantMsg.trim()},on?'Tienda en mantenimiento':'Tienda abierta');
+  mantSt={mantenimiento:on,mensaje:mantMsg.trim()};
+  ok=on?'Tienda en mantenimiento: los clientes ven el letrero; tú la sigues viendo abierta.':'Tienda abierta para todos.';
+ }catch(e){err=e.message}
+ mantBusy=false;
+}
 </script>
 <div class="overlay account-overlay" role="dialog" aria-label="Panel admin"><div class="account admin">
 <button class="x" onclick={onclose} aria-label="Cerrar">×</button>
@@ -768,20 +1688,104 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  {#each porEntrega as p}<article><small>{p.label}</small><b>{p.n}</b><span>pendientes o en proceso</span></article>{/each}
  </div>
  <p class="desc">{orders.length} pedidos recientes cargados. El tipo de entrega sale del método guardado en cada pedido; sin método guardado cuenta como Manual.</p>
+ <h4>Ingresos y ganancia · semana y mes</h4>
+ {#if mandoErr}<p class="note">{mandoErr}</p>
+ {:else if !mandoStats}<p class="desc">{mandoBusy?'Cargando ingresos del periodo…':'Sin datos del periodo todavía.'}</p>
+ {:else}
+ <div class="kpis">
+ <article><small>Ingresos · semana</small><b>{money(mandoStats.semana.ing)}</b><span>{mandoStats.semana.nPed} pedidos pagados, desde el lunes</span></article>
+ <article><small>Ingresos · mes</small><b>{money(mandoStats.mes.ing)}</b><span>{mandoStats.mes.nPed} pedidos pagados del mes</span></article>
+ <article><small>Ganancia códigos · semana</small><b>{mandoStats.semana.gan>0?'+':''}{money(mandoStats.semana.gan)}</b><span>solo códigos con costo Kinguin cargado</span></article>
+ <article><small>Ganancia códigos · mes</small><b>{mandoStats.mes.gan>0?'+':''}{money(mandoStats.mes.gan)}</b><span>solo códigos con costo Kinguin cargado</span></article></div>
+ <p class="desc">«Pagado» = en proceso o entregado, igual que Ingresos hoy. La ganancia se calcula SOLO con juegos en código cuyo costo Kinguin está cargado (pestaña Precios): este mes se vendieron {money(mandoStats.mes.ventaCod)} en códigos con costo conocido. Los otros {money(mandoStats.mes.sinCosto)} de ingresos (cuentas nuevas, servicios y códigos sin costo cargado) no tienen costo registrado y NO se estiman.{#if costoOff} ⚠ Hoy no hay costos Kinguin cargados (vg_precios_kinguin sin datos): la ganancia sale en $0 porque no hay con qué calcularla, no porque no haya.{/if}</p>
+ {/if}
+ <h4>Saldo SMMTurk</h4>
+ <div class="row"><span><b>{smmSaldo||'Sin consultar'}</b><br><small>Saldo real en SMMTurk para los envíos automáticos de Redes. Se consulta al momento por el endpoint del panel, con tu sesión de admin; se muestra la respuesta o el error tal cual.</small></span>
+ <button class="viewbtn" disabled={smmSaldoBusy} onclick={loadSmmSaldo}>{smmSaldoBusy?'Consultando…':'Consultar saldo'}</button></div>
+ {#if smmSaldoErr}<p class="note">{smmSaldoErr}</p>{/if}
+ <p class="desc">El saldo de Kinguin ESA no se puede consultar desde el panel: su llave no vive en ningún endpoint de la tienda (solo en el conector de Muse, por decisión de seguridad), así que el navegador no tiene forma segura de pedirla. Queda anotado como pendiente en el reporte del lote.</p>
+ <h4>Estado de la tienda</h4>
+ {#if !mantSt}<p class="desc">Cargando el estado de la tienda…</p>
+ {:else}
+ <div class="row"><span><b>{mantSt.mantenimiento?'🟠 En mantenimiento':'🟢 Abierta'}</b><br><small>{mantSt.mantenimiento?'Los clientes solo ven el letrero de «Estamos haciendo mejoras». Con tu sesión de admin tú sigues viendo la tienda y el panel normales: el interruptor nunca te deja fuera.':'Los clientes ven la tienda completa.'} El estado se guarda en la base (vg_site_config) y la tienda lo lee al cargar; si la base no responde, la tienda abre como siempre.</small></span>
+ {#if mantSt.mantenimiento}<button class="add" disabled={mantBusy} onclick={()=>setTiendaEstado(false)}>Abrir tienda</button>{:else}<button class="viewbtn danger" disabled={mantBusy} onclick={()=>setTiendaEstado(true)}>Poner en mantenimiento</button>{/if}</div>
+ <label class="field">Mensaje del letrero (opcional)<input bind:value={mantMsg} placeholder="Ej. Volvemos hoy a las 6 pm"></label>
+ <p class="desc">Si escribes un mensaje, se guarda junto con el próximo cambio de estado y sale bajo el letrero. El letrero siempre trae el botón de WhatsApp de la tienda.</p>
+ {/if}
+ <h4>Respaldo de datos</h4>
+ <p class="desc">Descargas CSV generadas en tu navegador con tu sesión de admin, con la tabla completa (no solo lo cargado en pantalla). No cambian nada en la base: son solo lectura, para tu respaldo y tu contabilidad.</p>
+ <div class="tools">
+  <button class="viewbtn" disabled={!!bkBusy} onclick={()=>respaldo('products','catalogo-productos')}>{bkBusy==='catalogo-productos'?'Generando…':'Catálogo · Servicios'}</button>
+  <button class="viewbtn" disabled={!!bkBusy} onclick={()=>respaldo('vg_xbox_games','catalogo-xbox-codigos')}>{bkBusy==='catalogo-xbox-codigos'?'Generando…':'Catálogo · Xbox códigos'}</button>
+  <button class="viewbtn" disabled={!!bkBusy} onclick={()=>respaldo('orders','pedidos')}>{bkBusy==='pedidos'?'Generando…':'Pedidos'}</button>
+  <button class="viewbtn" disabled={!!bkBusy} onclick={()=>respaldo('vg_users','usuarios')}>{bkBusy==='usuarios'?'Generando…':'Usuarios'}</button>
+ </div>
+ {#if bkMsg}<p class="ok-note">{bkMsg}</p>{/if}
  <h4>Cola de atención</h4>
  {#each orders.filter(o=>o.status==='pendiente').slice(0,10) as o}<button class="order-card" onclick={()=>{tab='bandeja';openOrder(o)}}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)}</small></span><b>{money(o.total)}</b></button>
  {:else}<p class="desc">Sin pedidos pendientes.</p>{/each}
 {:else if tab==='bandeja'}
- <h3>Bandeja de pedidos</h3><p class="tab-sub">Busca por folio, cliente, correo, teléfono o producto; filtra por estado y tipo de entrega.</p>
+ <h3>Bandeja de pedidos</h3><p class="tab-sub">Busca por folio, cliente, correo, teléfono o producto; filtra por estado, tipo de entrega y método de pago. Con «Cargar más pedidos» llegas a los pedidos viejos, y «Exportar CSV» baja los visibles para tu contabilidad.</p>
  <div class="tools"><input bind:value={q} placeholder="Folio (#id), cliente, correo, teléfono o producto">
  <select bind:value={filter}><option value="todos">Todos los estados</option><option value="pendiente">Pendiente</option><option value="proceso">Proceso</option><option value="entregado">Entregado</option><option value="cancelado">Cancelado</option></select>
  <select bind:value={dfilter}><option value="todos">Toda entrega</option><option value="manual">Manual</option><option value="kinguin">API Kinguin</option><option value="smmturk">SMMTurk</option></select>
- <span class="count">{visibleOrders.length} pedidos</span></div>
+ <select bind:value={pfilter}><option value="todos">Todo pago</option><option value="BBVA">BBVA</option><option value="OXXO">OXXO</option><option value="Binance">Binance</option><option value="Sin identificar">Sin identificar</option></select>
+ <button class="viewbtn" onclick={exportCSV}>Exportar CSV</button>
+ <span class="count">{visibleOrders.length} visibles · {orders.length} cargados{#if ordTotal} de {ordTotal}{/if}</span></div>
  {#if selected}<button class="link-btn" onclick={()=>selected=null}>← Bandeja</button>
   <div class="order-detail"><h4>Pedido #{selected.id} · {money(selected.total)}</h4>
   <p class="desc">{selected.customer_name||selected.client_name} · {selected.customer_phone||selected.client_phone||'sin teléfono'} · {selected.customer_email||''}<br>{when(selected.created_at)} · Estado: <b>{selected.status}</b></p>
   {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
+  {#if selCod.length}
+  <h4>Costo y ganancia</h4>
+  {#if !costoMap}<p class="desc">Cargando costos Kinguin…</p>
+  {:else}
+  {#each selCod as y}
+   <div class="row"><span>{y.x.title}<br><small>{#if costoMap.get(y.slug)!=null}Costo Kinguin: {money(costoMap.get(y.slug))} · se vendió en {money(y.x.price)}{:else}Este código no tiene costo Kinguin cargado en vg_precios_kinguin.{/if}</small></span>
+   <b>{#if costoMap.get(y.slug)!=null}{(+y.x.price-costoMap.get(y.slug))>=0?'+':''}{money(+y.x.price-costoMap.get(y.slug))}{:else}Costo: sin registro{/if}</b></div>
+  {/each}
+  {#if selProfit&&selProfit.nCosto}<p class="desc">Ganancia en los códigos con costo cargado de este pedido: <b>{selProfit.ganancia>=0?'+':''}{money(selProfit.ganancia)}</b> (costo total {money(selProfit.costo)}).{#if selProfit.nCosto<selProfit.nCod} {selProfit.nCod-selProfit.nCosto} código(s) sin costo cargado quedan fuera del cálculo.{/if}</p>
+  {:else}<p class="desc">Ningún código de este pedido tiene costo Kinguin cargado: la ganancia no se puede calcular y no se estima.</p>{/if}
+  {/if}
+  {:else}<p class="desc">Costo: sin registro — este pedido no trae juegos en código; la ganancia solo se calcula en códigos Xbox con costo Kinguin cargado.</p>{/if}
+  <p class="desc">Método de pago: <b>{payMethodOf(selected)}</b></p>
   {#if selected.delivery_data}<p class="desc" style="white-space:pre-line"><b>Datos:</b> {selected.delivery_data}</p>{/if}
+  <h4>Nota interna</h4>
+  <p class="desc">Solo la ve el panel: el cliente no la ve en su cuenta ni en el chat. Sirve para recordatorios del pedido («paga el viernes», «pedir a tal proveedor»).</p>
+  <label class="field">Nota<textarea rows="2" bind:value={noteText} placeholder="Escribe tu nota interna de este pedido"></textarea></label>
+  {#if noteErr}<p class="note">{noteErr}</p>{/if}{#if noteOk}<p class="ok-note">{noteOk}</p>{/if}
+  <button class="viewbtn" disabled={noteBusy} onclick={saveNote}>{noteBusy?'Guardando…':'Guardar nota interna'}</button>
+  <h4>Corregir pedido</h4>
+  {#if !corrMode}
+  <p class="desc">¿El pedido quedó mal capturado? Corrige el total, el producto o los datos de entrega; la corrección queda registrada en el Historial con el antes y el después.</p>
+  <button class="viewbtn" onclick={openCorr}>Corregir este pedido</button>
+  {:else if corr}
+  <div class="corr-form">
+   <label class="field">Total (MXN)<input type="number" min="0" step="0.01" bind:value={corr.total}></label>
+   <label class="field">Producto / título<input bind:value={corr.title}></label>
+   <label class="field">Opción<input bind:value={corr.option}></label>
+   <label class="field">Datos de entrega<textarea rows="4" bind:value={corr.delivery}></textarea></label>
+  </div>
+  {#if selected.status==='entregado'}<p class="note">OJO: este pedido ya está ENTREGADO. La corrección cambia lo que se ve de un pedido ya cerrado.</p>{/if}
+  {#if corrErr}<p class="note">{corrErr}</p>{/if}
+  <div class="checkout-actions"><button class="add" disabled={corrBusy} onclick={saveCorrection}>{corrBusy?'Guardando…':'Guardar corrección'}</button><button class="viewbtn" disabled={corrBusy} onclick={()=>{corrMode=false;corr=null}}>Cancelar</button></div>
+  {/if}
+  {#if smmBlocks.length}
+  <h4>Seguimiento SMMTurk</h4>
+  {#each smmBlocks as b}
+   <div class="row"><span><b>Servicio {b.service} · cantidad {b.qty}</b><br><small>{#if b.oid}Orden SMMTurk #{b.oid} · anotado en el pedido: {b.estadoLocal||'—'}{:else}Aún no enviado a SMMTurk: el pedido no trae id de orden del proveedor.{/if}</small>
+   {#if b.oid&&smmTrack[b.oid]?.estado}<br><small>Estado en SMMTurk: <b>{smmTrack[b.oid].estado}</b><br>{smmTrack[b.oid].detalle}</small>{/if}
+   {#if b.oid&&smmTrack[b.oid]?.msg}<br><small>{smmTrack[b.oid].msg}</small>{/if}
+   {#if b.oid&&smmTrack[b.oid]?.err}<br><small style="color:#ff9c9c">{smmTrack[b.oid].err}</small>{/if}</span>
+   {#if b.oid}<span class="smm-btns">
+    <button class="viewbtn" disabled={smmTrack[b.oid]?.busy} onclick={()=>smmStatus(b)}>Estado</button>
+    <button class="viewbtn" disabled={smmTrack[b.oid]?.busy} onclick={()=>smmAccion(b,'refill')}>Refill</button>
+    <button class="viewbtn danger" disabled={smmTrack[b.oid]?.busy} onclick={()=>smmAccion(b,'cancel')}>Cancelar</button>
+   </span>{/if}
+   </div>
+  {/each}
+  <p class="desc">El estado, el refill y la cancelación se piden a SMMTurk en el momento por el endpoint del panel; lo que el proveedor responda es lo que se muestra, sin marcar nada a mano.</p>
+  {/if}
   {#if proof}<h4>Comprobante</h4><img class="proof-img" src={proof} alt="Comprobante de pago">{/if}
   <h4>Entrega</h4><div class="pay-methods">
    <button class="pay-method" class:on={deliveryMethod==='manual'} onclick={()=>deliveryMethod='manual'}><b>Manual</b><span>Lo entrego yo</span></button>
@@ -796,16 +1800,163 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
   <button class="add buy" disabled={busy||!deliverText.trim()} onclick={deliver}>Enviar entrega al chat</button>
   <Chat type="order" refId={selected.id} {user} {profile} admin={true}/></div>
  {:else}{#each visibleOrders as o}<button class="order-card" onclick={()=>openOrder(o)}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)} · {o.status} · entrega {methodLabel[methodOf(o)]}{#if o.unread_admin} · sin leer{/if}</small></span><b>{money(o.total)}</b></button>
- {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}{/if}
+ {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
+ {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos ('+orders.length+' de '+ordTotal+')'}</button>{/if}{/if}
 {:else if tab==='secciones'}
  <div class="sec-edit">
  <h3>Secciones</h3><p class="tab-sub">Elige la sección: cada editor guarda en la misma fuente que la tienda lee. Si un guardado no se aplica, verás el error aquí en vez de un «Guardado» falso.</p>
  <div class="sec-picker">
   {#each Object.entries(editors) as [id,e]}<button class:on={section===id} onclick={()=>pickSection(id)}><b>{e.label}</b><small>{e.desc}</small></button>{/each}
   <button class:on={section==='fortnite'} onclick={()=>{section='fortnite'}}><b>Fortnite · Tienda diaria</b><small>Sin editor: se alimenta sola de la API diaria.</small></button>
+  <button class:on={section==='hero'} onclick={()=>pickConfig('hero')}><b>Oferta hero</b><small>Las ofertas del carrusel: producto, precios y textos.</small></button>
+  <button class:on={section==='textos'} onclick={()=>pickConfig('textos')}><b>Textos del frente</b><small>Tres pasos, testimonios y preguntas frecuentes.</small></button>
+  <button class:on={section==='encabezados'} onclick={()=>pickConfig('encabezados')}><b>Encabezados de sección</b><small>Título, subtítulo, marcas y beneficios de Streaming, Software y Redes.</small></button>
+  <button class:on={section==='alias'} onclick={()=>pickConfig('alias')}><b>Alias del buscador</b><small>Equivalencias que teclea el cliente: gta, cod, rdr, fifa…</small></button>
+  <button class:on={section==='actascampos'} onclick={()=>pickConfig('actascampos')}><b>Actas · Campos por trámite</b><small>Qué datos pide el checkout por cada servicio.</small></button>
+  <button class:on={section==='ofertas'} onclick={()=>pickConfig('ofertas')}><b>Ofertas destacadas · Control</b><small>Fijar o excluir juegos de la fila de ofertas del Inicio.</small></button>
  </div>
  {#if section==='fortnite'}
   <article class="sec-info"><h4>Fortnite no se edita desde el panel</h4><p>La tienda de Fortnite se actualiza sola cada día desde la API pública de Fortnite (fortnite-api.com): los artículos y precios del día no viven en la base de datos de Vessel Games, así que no hay filas que editar aquí. No existe un editor posible sin inventar una fuente nueva; si un día se guarda una copia propia de la tienda, este espacio se convierte en su editor.</p></article>
+ {:else if CFG_SECTIONS.includes(section)}
+ <!-- ===== Editores de contenido en vg_site_config (Lote 4) =====
+      Cada uno guarda en vg_site_config la MISMA clave que la
+      tienda lee al cargar; sin cambios guardados, la tienda usa
+      sus valores de fábrica y se ve como siempre. -->
+ {#if section==='hero'}
+ <article class="sec-card">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Oferta hero del carrusel</b><small>Las dos ofertas grandes del carrusel del Inicio: qué producto se muestra, su precio de oferta y su precio tachado. Se guarda en la base (vg_site_config) y el Inicio lee de ahí.</small></div></header>
+  {#if cfgBusy&&!heroForm}<p class="desc">Cargando…</p>
+  {:else if heroForm}
+  <p class="desc">{heroDb?'Hay cambios guardados en la base: el Inicio muestra lo que pongas aquí.':'Todavía no hay cambios guardados: el formulario trae los valores actuales de la tienda y al guardar pasan a mandar desde la base.'} Las láminas de Xbox Cuentas y Game Pass del mismo carrusel salen de sus fuentes reales (conteo de juegos y precios vigentes) y no se editan aquí.</p>
+  {#each heroForm as it,i}
+   <h4 class="cfg-sub">Oferta {i+1} · ranura «{it.key}»</h4>
+   <div class="sec-fields">
+    <label class="sec-field"><span>Producto (título de la ficha)</span><input bind:value={it.title}></label>
+    <label class="sec-field"><span>Subtítulo de la ficha</span><input bind:value={it.sub}></label>
+    <label class="sec-field"><span>Precio de oferta (MXN)</span><input type="number" bind:value={it.price}></label>
+    <label class="sec-field"><span>Precio tachado / referencia (MXN)</span><input type="number" bind:value={it.list}></label>
+    <label class="sec-field wide"><span>Imagen (URL o ruta)</span><input bind:value={it.image}></label>
+    <label class="sec-field"><span>Etiqueta</span><input bind:value={it.tag}></label>
+    <label class="sec-field"><span>Categoría visible</span><input bind:value={it.categoryLabel}></label>
+    <label class="sec-field"><span>Entrega (texto de la ficha)</span><input bind:value={it.delivery}></label>
+    <label class="sec-field"><span>Texto chico de la lámina</span><input bind:value={it.kick}></label>
+    <label class="sec-field"><span>Botón de la lámina</span><input bind:value={it.cta}></label>
+    <label class="sec-field wide"><span>Título de la lámina (admite HTML para resaltar una palabra)</span><input bind:value={it.slideTitle}></label>
+    <label class="sec-field wide"><span>Descripción de la lámina</span><textarea rows="2" bind:value={it.desc}></textarea></label>
+   </div>
+   <label class="sec-check"><input type="checkbox" bind:checked={it.bare}> Lámina sin texto encima (la imagen ya trae el título impreso: solo se ven el precio y el botón)</label>
+  {/each}
+  <div class="sec-save"><button class="add" disabled={cfgBusy} onclick={saveHeroCfg}>Guardar oferta hero</button></div>
+  {:else}<p class="desc">No se pudo cargar la oferta hero. Revisa el aviso de arriba.</p>{/if}
+ </article>
+ {:else if section==='textos'}
+ <article class="sec-card">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Textos del frente</b><small>«Compra fácil en tres pasos», testimonios y preguntas frecuentes del Inicio. Se guardan en la base (vg_site_config) y el Inicio lee de ahí; los renglones incompletos se descartan al guardar.</small></div></header>
+  {#if cfgBusy&&!txtForm}<p class="desc">Cargando…</p>
+  {:else if txtForm}
+  <p class="desc">{txtDb?'Hay cambios guardados en la base: el Inicio muestra estos textos.':'Todavía no hay cambios guardados: el formulario trae los textos actuales de la tienda.'}</p>
+  <h4 class="cfg-sub">Compra fácil en tres pasos</h4>
+  {#each txtForm.pasos as s,i}
+   <div class="sec-fields cfg-row">
+    <label class="sec-field"><span>Paso {i+1} · Título</span><input bind:value={s.t}></label>
+    <label class="sec-field"><span>Texto</span><input bind:value={s.p}></label>
+    <button class="secc-vx cfg-del" onclick={()=>txtForm.pasos.splice(i,1)} aria-label="Quitar paso">✕</button>
+   </div>
+  {/each}
+  <button class="secc-addvar" onclick={()=>txtForm.pasos.push({t:'',p:''})}>＋ Agregar paso</button>
+  <h4 class="cfg-sub">Testimonios y referencias</h4>
+  {#each txtForm.testimonios as t,i}
+   <div class="sec-fields cfg-row">
+    <label class="sec-field"><span>Nombre / grupo</span><input bind:value={t.b}></label>
+    <label class="sec-field"><span>Texto</span><input bind:value={t.p}></label>
+    <button class="secc-vx cfg-del" onclick={()=>txtForm.testimonios.splice(i,1)} aria-label="Quitar testimonio">✕</button>
+   </div>
+  {/each}
+  <button class="secc-addvar" onclick={()=>txtForm.testimonios.push({b:'',p:''})}>＋ Agregar testimonio</button>
+  <h4 class="cfg-sub">Preguntas frecuentes</h4>
+  {#each txtForm.faq as f,i}
+   <div class="sec-fields cfg-row">
+    <label class="sec-field"><span>Pregunta</span><input bind:value={f.q}></label>
+    <label class="sec-field"><span>Respuesta</span><input bind:value={f.a}></label>
+    <button class="secc-vx cfg-del" onclick={()=>txtForm.faq.splice(i,1)} aria-label="Quitar pregunta">✕</button>
+   </div>
+  {/each}
+  <button class="secc-addvar" onclick={()=>txtForm.faq.push({q:'',a:''})}>＋ Agregar pregunta</button>
+  <div class="sec-save"><button class="add" disabled={cfgBusy} onclick={saveTxtCfg}>Guardar textos del frente</button></div>
+  {:else}<p class="desc">No se pudieron cargar los textos. Revisa el aviso de arriba.</p>{/if}
+ </article>
+ {:else if section==='encabezados'}
+ <article class="sec-card">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Encabezados de sección</b><small>Título, subtítulo, línea de marcas y beneficios de Streaming, Software y Redes. Se guardan en la base (vg_site_config) y cada sección lee de ahí; el color, el icono y la imagen de la sección no cambian.</small></div></header>
+  {#if cfgBusy&&!encForm}<p class="desc">Cargando…</p>
+  {:else if encForm}
+  <p class="desc">{encDb?'Hay cambios guardados en la base: las secciones muestran estos encabezados.':'Todavía no hay cambios guardados: el formulario trae los encabezados actuales de la tienda.'} Beneficios: uno por línea, se pintan como píldoras junto al encabezado.</p>
+  {#each ENC_KEYS as k}
+   <h4 class="cfg-sub">{k==='streaming'?'Streaming':k==='software'?'Software':'Redes'}</h4>
+   <div class="sec-fields">
+    <label class="sec-field"><span>Título</span><input bind:value={encForm[k].title}></label>
+    <label class="sec-field"><span>Subtítulo</span><input bind:value={encForm[k].sub}></label>
+    <label class="sec-field wide"><span>Línea de marcas</span><input bind:value={encForm[k].line}></label>
+    <label class="sec-field wide"><span>Beneficios (uno por línea)</span><textarea rows="2" bind:value={encForm[k].benefitsTxt}></textarea></label>
+   </div>
+  {/each}
+  <div class="sec-save"><button class="add" disabled={cfgBusy} onclick={saveEncCfg}>Guardar encabezados</button></div>
+  {:else}<p class="desc">No se pudieron cargar los encabezados. Revisa el aviso de arriba.</p>{/if}
+ </article>
+ {:else if section==='alias'}
+ <article class="sec-card">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Alias del buscador</b><small>Las equivalencias que teclea el cliente («gta» encuentra Grand Theft Auto). Los cambios se guardan en la base (vg_site_config) y el buscador los lee de ahí; los alias de fábrica siguen aplicando donde no haya un cambio guardado.</small></div></header>
+  {#if cfgBusy&&!aliasRows}<p class="desc">Cargando…</p>
+  {:else if aliasRows}
+  <p class="desc">Forma corta → palabras del título, separadas por espacios y en minúsculas, sin acentos y con los números en dígitos (ej. «gta v» ya trae la «v» como 5 por el numeral romano). <b>Dejar las palabras vacías borra ese alias</b> (incluso si es de fábrica). Quitar un renglón solo deshace el cambio guardado: el alias de fábrica, si existe, vuelve a aplicar.</p>
+  {#each aliasRows as r,i}
+   <div class="sec-fields cfg-row">
+    <label class="sec-field"><span>Forma corta</span><input bind:value={r.k} placeholder="Ej. gta"></label>
+    <label class="sec-field"><span>Palabras del título</span><input bind:value={r.v} placeholder="Ej. grand theft auto"></label>
+    <button class="secc-vx cfg-del" onclick={()=>aliasRows.splice(i,1)} aria-label="Quitar cambio de alias">✕</button>
+   </div>
+  {:else}<p class="desc">Sin cambios guardados: el buscador usa solo los alias de fábrica.</p>{/each}
+  <button class="secc-addvar" onclick={()=>aliasRows.push({k:'',v:''})}>＋ Agregar alias</button>
+  <div class="sec-save"><button class="add" disabled={cfgBusy} onclick={saveAliasCfg}>Guardar alias</button></div>
+  <h4 class="cfg-sub">Alias de fábrica (referencia)</h4>
+  <p class="desc">{#each Object.entries(ALIAS_FABRICA) as [k,v],i}{#if i} · {/if}<b>{k}</b> → {v.join(' ')}{#if Object.prototype.hasOwnProperty.call(aliasDbMap,k)} <em>({aliasDbMap[k]?.length?'cambiado en la base':'borrado en la base'})</em>{/if}{/each}</p>
+  {:else}<p class="desc">No se pudieron cargar los alias. Revisa el aviso de arriba.</p>{/if}
+ </article>
+ {:else if section==='actascampos'}
+ <article class="sec-card">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Actas · Campos por trámite</b><small>Qué datos pide el checkout por cada servicio, como los pide CyberDocs. Los cambios se guardan en la base (vg_site_config) y el checkout lee la spec efectiva: la guardada aquí si existe, si no la de fábrica levantada de CyberDocs.</small></div></header>
+  {#if cfgBusy&&!actLoaded}<p class="desc">Cargando…</p>
+  {:else if actLoaded&&actForm}
+  <label class="sec-field wide"><span>Servicio</span><select value={actSrv} onchange={e=>actPickSrv(e.currentTarget.value)}>
+   {#each ACT_SRV_NAMES as n}<option value={n}>{n}{(actDb&&Object.prototype.hasOwnProperty.call(actDb,n))?' ●':''}</option>{/each}
+  </select></label>
+  <p class="desc">{#if actForm.override}<b>Este servicio tiene campos propios guardados en la base</b>: son los que pide el checkout.{:else if actForm.sinSpec}Este servicio <b>no tiene campos propios ni de fábrica</b>: el checkout le pide el dato genérico.{:else}Este servicio usa los <b>campos de fábrica</b> (los de CyberDocs): al guardar, quedan como propios en la base.{/if} El ● en la lista marca los servicios con campos propios guardados. Hay {actDb?Object.keys(actDb).length:0} cambio(s) guardado(s) en total.</p>
+  <div class="sec-fields">
+   <label class="sec-field wide"><span>Campos que se piden (uno por línea, en orden)</span><textarea rows="6" bind:value={actForm.campos}></textarea></label>
+   <label class="sec-field wide"><span>Campos opcionales (uno por línea; deben estar también en la lista de arriba)</span><textarea rows="2" bind:value={actForm.op}></textarea></label>
+   <label class="sec-field wide"><span>Nota para el cliente (opcional, se muestra junto a los campos)</span><input bind:value={actForm.nota} placeholder="Ej. Después del pago se te manda mensaje directo."></label>
+  </div>
+  <p class="desc">Para un campo de <b>lista desplegable</b> (como «Lugar de expedición» del CSF), empieza su línea con <b>▾</b> seguido del nombre: las opciones salen de la lista de lugares ya cargada en la tienda.</p>
+  <label class="sec-check"><input type="checkbox" bind:checked={actForm.f}> Pide archivos para el proveedor (el cliente los adjunta en el chat de su pedido)</label>
+  <label class="sec-check"><input type="checkbox" bind:checked={actForm.consent}> Exige el descargo de responsabilidad (checkbox obligatorio)</label>
+  <div class="sec-save"><button class="add" disabled={cfgBusy} onclick={saveActasCfg}>Guardar campos de este trámite</button>
+  <button class="viewbtn danger-btn" disabled={cfgBusy} onclick={clearActasCfg}>Quitar campos propios</button></div>
+  {:else}<p class="desc">No se pudieron cargar los campos. Revisa el aviso de arriba.</p>{/if}
+ </article>
+ {:else if section==='ofertas'}
+ <article class="sec-card">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Ofertas destacadas · Control</b><small>La fila «Ofertas destacadas» del Inicio se arma sola con códigos activos de hasta $300 y rotación diaria. Aquí fijas juegos que nunca falten y excluyes los que nunca deben salir. Se guarda en la base (vg_site_config) y la fila lee de ahí.</small></div></header>
+  {#if cfgBusy&&!ofForm}<p class="desc">Cargando…</p>
+  {:else if ofForm}
+  <p class="desc">{ofDb?'Hay control guardado en la base: la fila respeta estas listas.':'Todavía no hay control guardado: las listas traen el comportamiento actual de la tienda.'} Se escribe el <b>slug</b> del juego (el que se ve en Xbox · Códigos, bajo el título), uno por línea. Un fijado solo entra si el juego está activo y cuesta $300 o menos, como cualquier oferta de la fila; los fijados van al cierre de la fila, tras los 10 de la rotación, igual que hoy.</p>
+  <div class="sec-fields">
+   <label class="sec-field wide"><span>Juegos fijados (uno por línea; vacío = los de fábrica: xcom-2-standard y yuoni-standard)</span><textarea rows="3" bind:value={ofForm.fijados}></textarea></label>
+   <label class="sec-field wide"><span>Juegos excluidos (uno por línea; nunca salen en la fila)</span><textarea rows="3" bind:value={ofForm.excluidos}></textarea></label>
+  </div>
+  <div class="sec-save"><button class="add" disabled={cfgBusy} onclick={saveOfertasCfg}>Guardar control de ofertas</button></div>
+  {:else}<p class="desc">No se pudo cargar el control de ofertas. Revisa el aviso de arriba.</p>{/if}
+ </article>
+ {/if}
  {:else}
  {#if editors[section].hint}<p class="sec-hint">{editors[section].hint}</p>{/if}
  <input type="file" accept="image/*" bind:this={imgFileEl} onchange={onImgFile} style="display:none" aria-hidden="true">
@@ -813,12 +1964,21 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
   <div class="secc-list">
    <div class="secc-search"><input bind:value={editQ} placeholder="Buscar en {editors[section].label}…" onkeydown={e=>e.key==='Enter'&&loadSection()}><button class="viewbtn" onclick={loadSection}>Buscar</button></div>
    {#if editors[section].optionsEditor}<button class="secc-addsrv" onclick={openNewProd}>＋ Agregar servicio</button>{/if}
+   {#if section==='regalos'}<button class="secc-addsrv" onclick={openNewReg}>＋ Agregar regalo</button>{/if}
+   {#if section==='xbox'||section==='cuentas'}
+    {#if !bulkMode}<button class="secc-bulkbtn" onclick={()=>{bulkMode=true;bulkSel=[]}}>☑ Seleccionar varios para activar / ocultar</button>
+    {:else}<div class="secc-bulkbar"><span><b>{bulkSel.length}</b> seleccionado(s) · toca filas para marcarlas</span>
+     <button class="viewbtn" disabled={busy||!bulkSel.length} onclick={()=>bulkSetStatus('active')}>Activar</button>
+     <button class="viewbtn" disabled={busy||!bulkSel.length} onclick={()=>bulkSetStatus('inactive')}>Ocultar</button>
+     <button class="viewbtn" disabled={busy} onclick={()=>{bulkMode=false;bulkSel=[]}}>Listo</button></div>{/if}
+   {/if}
    <div class="secc-items">
    <!-- Sin llave en el each: al cambiar de sección, `rows` aún trae las
         filas de la sección anterior mientras `editors[section]` ya es
         el nuevo, y rowId daría claves duplicadas (each_key_duplicate). -->
    {#each rows as r}
-    <button class="secc-item" class:on={selRow&&rowId(editors[section],r)===rowId(editors[section],selRow)} onclick={()=>selId=rowId(editors[section],r)}>
+    <button class="secc-item" class:on={(selRow&&rowId(editors[section],r)===rowId(editors[section],selRow))||(bulkMode&&bulkSel.includes(rowId(editors[section],r)))} onclick={()=>{if(bulkMode&&(section==='xbox'||section==='cuentas'))toggleBulk(r);else selId=rowId(editors[section],r)}}>
+     {#if bulkMode&&(section==='xbox'||section==='cuentas')}<span class="secc-bulkbox">{bulkSel.includes(rowId(editors[section],r))?'☑':'☐'}</span>{/if}
      {#if r.image||r.imagen}<img src={img(r.image||r.imagen,160)} alt="">{/if}
      <span class="secc-item-n"><b>{cardTitle(r)}</b><small>{listSub(editors[section],r)}</small></span>
      {#if desdeTxt(editors[section],r)}<span class="secc-item-p">{desdeTxt(editors[section],r)}{#if editors[section].optionsEditor}<small>desde</small>{/if}</span>{/if}
@@ -826,7 +1986,8 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
     </button>
    {:else}<p class="desc">{busy?'Cargando...':'Sin filas. Busca un producto para editarlo.'}</p>{/each}
    </div>
-   <div class="secc-list-foot">{rows.length} filas · toca una para editarla →</div>
+   <div class="secc-list-foot">{rows.length}{secTotal>rows.length?' de '+secTotal:''} filas · toca una para editarla →</div>
+   {#if secTotal>rows.length}<button class="viewbtn secc-more" disabled={secMoreBusy||busy} onclick={loadMoreSection}>{secMoreBusy?'Cargando…':'Cargar más filas ('+(secTotal-rows.length)+' restantes)'}</button>{/if}
   </div>
   <div class="secc-form">
   {#if selRow}
@@ -853,7 +2014,7 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
    </div>
    <footer class="secc-foot">
     <span class="secc-hint" class:dirty={selDirty}>{selDirty?'● Cambios sin guardar':'Sin cambios pendientes'}</span>
-    {#if section==='temporadas'||editors[section].optionsEditor}<button class="viewbtn danger-btn" disabled={busy||selRow._readonly} onclick={()=>deleteRow(selRow)}>Eliminar</button>{/if}
+    {#if section==='temporadas'||editors[section].optionsEditor||section==='regalos'}<button class="viewbtn danger-btn" disabled={busy||selRow._readonly} onclick={()=>deleteRow(selRow)}>Eliminar</button>{/if}
     <button class="secc-discard" disabled={busy||!selDirty} onclick={discardSel}>Descartar</button>
     <button class="add secc-savebtn" disabled={busy||selRow._readonly} onclick={()=>saveRow(selRow)}>Guardar {cardTitle(selRow)}</button>
    </footer>
@@ -892,6 +2053,32 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
   <label class="sec-check"><input type="checkbox" bind:checked={newTemp.activo}> Activa</label>
   <div class="sec-save"><button class="add" disabled={busy} onclick={addTemporada}>Agregar temporada</button></div>
  </article>{/if}
+ {#if showNewReg&&newReg}<article class="sec-card">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Agregar regalo</b><small>Se crea con el RPC de admin (vg_admin_guardar_premio) en vg_token_rewards, el mismo catálogo que el cliente ve en Tokens y regalos.</small></div></header>
+  <div class="sec-fields">
+  <label class="sec-field"><span>Nombre</span><input bind:value={newReg.nombre} placeholder="Ej. Netflix 1 mes"></label>
+  <label class="sec-field"><span>Costo (tokens, entero)</span><input type="number" min="0" step="1" bind:value={newReg.costo} placeholder="Ej. 50"></label>
+  <label class="sec-field"><span>Icono</span><input bind:value={newReg.icono} placeholder="🎁"></label>
+  <label class="sec-field"><span>Orden</span><input type="number" step="1" bind:value={newReg.orden} placeholder="Ej. 8"></label>
+  <label class="sec-field wide"><span>Imagen (URL, opcional)</span><input bind:value={newReg.imagen} placeholder="Vacío = se muestra el icono"></label>
+  <label class="sec-field wide"><span>Descripción</span><textarea rows="2" bind:value={newReg.descripcion} placeholder="Lo que ve el cliente en la tarjeta del regalo"></textarea></label>
+  </div>
+  <label class="sec-check"><input type="checkbox" bind:checked={newReg.activo}> Activo (visible en el catálogo del cliente)</label>
+  <div class="sec-save"><button class="add" disabled={busy} onclick={addRegalo}>Agregar regalo</button><button class="viewbtn" disabled={busy} onclick={()=>{showNewReg=false;newReg=null}}>Cancelar</button></div>
+ </article>{/if}
+ {#if section==='regalos'}<article class="sec-card">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Bandeja de canjes</b><small>Las solicitudes de regalo de los clientes (vg_token_redemptions). Al rechazar, el sistema devuelve los tokens a la wallet del cliente automáticamente; no se tocan saldos a mano.</small></div></header>
+  {#if canjesErr}<p class="note">{canjesErr}</p>{/if}
+  <h4 class="cfg-sub">Pendientes ({canjesPend.length})</h4>
+  {#each canjesPend as cj}
+   <div class="row"><span><b>{cj.reward_nombre}</b> · {cj.costo} tokens<br><small>{cj.cliente_nombre||'Cliente'} · {cj.cliente_email||''}{#if cj.cliente_phone} · {cj.cliente_phone}{/if} · {when(cj.created_at)}</small></span></div>
+   <div class="tools"><input bind:value={canjeNota[cj.id]} placeholder="Nota para el cliente (opcional)">
+   <button class="add" disabled={canjesBusy} onclick={()=>resolverCanje(cj,'entregada')}>Marcar entregado</button>
+   <button class="viewbtn danger" disabled={canjesBusy} onclick={()=>resolverCanje(cj,'rechazada')}>Rechazar y devolver tokens</button></div>
+  {:else}<p class="desc">{canjesBusy?'Cargando canjes…':'Sin canjes pendientes. Cuando un cliente canjee un regalo, su solicitud aparece aquí.'}</p>{/each}
+  {#if canjesResueltos.length}<h4 class="cfg-sub">Resueltos (últimos {canjesResueltos.length})</h4>
+  {#each canjesResueltos as cj}<div class="row"><span><b>{cj.reward_nombre}</b> · {cj.estado}<br><small>{cj.cliente_nombre||'Cliente'} · {when(cj.created_at)}{#if cj.entregada_at} · entregado {when(cj.entregada_at)}{/if}{#if cj.nota_admin} · Nota: {cj.nota_admin}{/if}</small></span><b>{cj.costo} tokens</b></div>{/each}{/if}
+ </article>{/if}
  {/if}
  </div>
 {:else if tab==='precios'}
@@ -899,22 +2086,33 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  {#if pkError}<p class="desc pk-aviso">⚠ {pkError} <button class="viewbtn" onclick={loadPrecios}>Reintentar</button></p>
  {:else if pkOff}<p class="desc pk-aviso">⚠ Todavía no hay costos Kinguin cargados: falta crear la tabla <b>vg_precios_kinguin</b> y subir la última corrida ESA (SQL y cargador listos en panel-precios/). Mientras tanto ves Xbox y tu precio reales, y el botón de cada juego lo busca en Kinguin por nombre.</p>
  {:else if pkSinDatos}<p class="desc pk-aviso">⚠ La tabla vg_precios_kinguin existe pero está vacía: falta cargar los datos de la última corrida ESA (cargador listo en panel-precios/).</p>
- {:else if pkCargado}<p class="desc">Costo Kinguin cargado en <b>{pkConCosto}</b> de {pkRows.length} juegos{#if pkFecha} · última corrida: {when(pkFecha)}{/if}. Sin costo cargado, la ganancia no se inventa: sale «—» y el botón busca el juego en Kinguin.</p>{/if}
+ {:else if pkCargado}<p class="desc">Costo Kinguin cargado en <b>{pkConCosto}</b> de {pkRows.length} juegos{#if pkFecha} · última corrida: {when(pkFecha)}{/if}. Sin costo cargado, la ganancia no se inventa: sale «—» y el botón busca el juego en Kinguin.</p>
+ <p class="desc"><b>Salud del repaso:</b> el costo más reciente se cargó {#if pkFecha}el {when(pkFecha)} (hace {Math.max(0,Math.round((Date.now()-new Date(pkFecha))/36e5))} h){:else}nunca{/if} y {pkRecientes} costo(s) se cargaron en las últimas 24 h. La corrida ESA corre cada 6 h: si la fecha más reciente lleva más de ~6 h sin moverse y no entran costos nuevos, la corrida dejó de aplicar o de cargarse. Ojo: la base <b>no guarda historial de corridas</b>; esto se deduce de la fecha de los costos cargados, que es lo único real que hay. Con «Editar» corriges el precio de venta o el costo cargado de un juego sin salir de aquí; el costo corregido puede cambiar en la próxima corrida ESA.</p>{/if}
  <div class="tools"><input bind:value={pkQ} placeholder="Buscar juego">
  <label class="sec-check pk-check"><input type="checkbox" bind:checked={pkSoloBaratos}> Solo baratos con ganancia (≤ $300) · {pkBaratos}</label>
+ <label class="sec-check pk-check"><input type="checkbox" bind:checked={pkIncluirOcultos} onchange={e=>{pkIncluirOcultos=e.currentTarget.checked;loadPrecios()}}> Incluir ocultos (ganancia si volvieran)</label>
  <select bind:value={pkSort}><option value="ganancia">Ganancia: mayor a menor</option><option value="precio">Tu precio: menor a mayor</option><option value="nombre">Nombre A–Z</option></select>
  <span class="count">{pkBusy&&!pkCargado?'Cargando…':pkView.length+' juegos'}</span></div>
  <div class="pk-head"><span></span><span>Juego</span><span class="pk-r">Xbox</span><span class="pk-r">Kinguin</span><span class="pk-r">Tu precio</span><span class="pk-r">Ganancia</span><span></span></div>
  {#each pkView.slice(0,300) as r (r.slug)}
   <div class="pk-row">
    {#if r.image}<img src={img(r.image,120)} alt="">{:else}<span></span>{/if}
-   <span class="pk-name"><b>{r.title}</b><small>{r.platform}{#if r.kgRegion} · Kinguin {r.kgRegion}{/if}</small></span>
+   <span class="pk-name"><b>{r.title}</b><small>{r.platform}{#if r.kgRegion} · Kinguin {r.kgRegion}{/if}{#if r.status&&r.status!=='active'} · <em class="unread">Oculto: si volviera, dejaría {r.ganancia!=null?((r.ganancia>0?'+':'')+money(r.ganancia)):'— (sin costo cargado)'}</em>{/if}</small></span>
    <span class="pk-num" data-l="Xbox">{r.precio_lista?money(r.precio_lista):'—'}</span>
    <span class="pk-num" data-l="Kinguin">{r.costo!=null?money(r.costo):'—'}</span>
    <span class="pk-num" data-l="Tu precio"><b>{money(r.price)}</b></span>
    <span class="pk-num" data-l="Ganancia" class:pk-pos={r.ganancia>0} class:pk-neg={r.ganancia!=null&&r.ganancia<=0}>{r.ganancia!=null?(r.ganancia>0?'+':'')+money(r.ganancia):'—'}</span>
-   {#if r.kgUrl}<a class="viewbtn pk-btn" href={r.kgUrl} target="_blank" rel="noopener">Ver en Kinguin</a>{:else}<a class="viewbtn pk-btn" href={kgSearch(r.title)} target="_blank" rel="noopener">Buscar en Kinguin</a>{/if}
+   <span class="pk-btns">{#if r.kgUrl}<a class="viewbtn pk-btn" href={r.kgUrl} target="_blank" rel="noopener">Ver en Kinguin</a>{:else}<a class="viewbtn pk-btn" href={kgSearch(r.title)} target="_blank" rel="noopener">Buscar en Kinguin</a>{/if}<button class="viewbtn pk-btn" onclick={()=>pkEditSlug===r.slug?pkCloseEdit():pkOpenEdit(r)}>Editar</button></span>
   </div>
+  {#if pkEditSlug===r.slug}
+  <div class="pk-edit">
+   <label class="field">Tu precio de venta (MXN)<input type="number" min="0" step="0.01" bind:value={pkEditPrice}></label>
+   <label class="field">Costo Kinguin cargado (MXN, vacío = sin costo)<input type="number" min="0" step="0.01" bind:value={pkEditCosto}></label>
+   {#if pkEditErr}<p class="note">{pkEditErr}</p>{/if}
+   <div class="checkout-actions"><button class="add" disabled={pkEditBusy} onclick={()=>pkSaveEdit(r)}>{pkEditBusy?'Guardando…':'Guardar corrección'}</button><button class="viewbtn" disabled={pkEditBusy} onclick={pkCloseEdit}>Cancelar</button></div>
+   <p class="desc">El precio nuevo manda en la tienda al momento. El costo solo enmienda el dato cargado: la próxima corrida ESA lo recalcula.</p>
+  </div>
+  {/if}
  {:else}<p class="desc">{pkBusy?'Cargando...':pkError?'Sin datos: la carga falló (aviso de arriba).':'Sin juegos con ese filtro.'}</p>{/each}
  {#if pkView.length>300}<p class="desc">Mostrando 300 de {pkView.length}. Usa el buscador o el filtro de baratos para acotar.</p>{/if}
 {:else if tab==='mensajes'}
@@ -926,21 +2124,24 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
   <Chat type={msgThread.type} refId={msgThread.ref} {user} {profile} admin={true} title={msgThread.type==='direct'?'Mensaje directo':'Chat del pedido'} onactivity={refreshMessages}/></div>
  {:else}
   <div class="tools"><button class="add" onclick={()=>{msgNew=!msgNew;if(msgNew&&!msgUsers.length)loadMsgUsers()}}>＋ Mensaje nuevo</button>
-  <span class="count">{threads.length} hilos · {sinLeer} sin leer</span></div>
+  <input bind:value={msgQ} placeholder="Buscar en los mensajes (cliente, pedido o texto)">
+  <span class="count">{threadsView.length} hilos · {sinLeer} sin leer · {messages.length} mensajes cargados</span>
+  <button class="viewbtn" onclick={loadMoreMessages}>Cargar más mensajes</button></div>
+  <p class="desc">Los hilos se arman con los mensajes cargados (los {msgLimit} más recientes). Si una conversación vieja no sale, dale «Cargar más mensajes» y vuelve a buscar.</p>
   {#if msgNew}
    <div class="order-detail"><h4>Escribir a un cliente</h4>
-   <p class="desc">El mensaje directo lo ve el cliente en su cuenta, en Mensajes, y ahí mismo puede responderte. Solo se puede iniciar con clientes que tengan WhatsApp registrado, porque su hilo va ligado a ese número.</p>
+   <p class="desc">El mensaje directo lo ve el cliente en su cuenta, en Mensajes, y ahí mismo puede responderte. Solo se puede iniciar con clientes que tengan WhatsApp registrado, porque su hilo va ligado a ese número (así lo identifica el sistema y así lo abre el cliente en su cuenta: sin WhatsApp en su perfil, ni siquiera vería el hilo). A un cliente sin WhatsApp escríbele por correo con el botón «Correo».</p>
    <div class="tools"><input bind:value={msgUsersQ} placeholder="Buscar por nombre, correo o teléfono"></div>
    {#if msgUsersErr}<p class="note">{msgUsersErr}</p>{/if}
    {#each msgUsersView as u}
     <div class="row"><span><b>{u.name||'Cliente'}</b><br><small>{u.email||''}{#if u.phone} · {u.phone}{/if}</small></span>
-    {#if u.phone}<button class="viewbtn" onclick={()=>openNewDirect(u)}>Escribir</button>{:else}<em class="unread">sin WhatsApp</em>{/if}</div>
+    {#if u.phone}<button class="viewbtn" onclick={()=>openNewDirect(u)}>Escribir</button>{:else}<span class="smm-btns"><em class="unread">sin WhatsApp</em>{#if u.email}<a class="viewbtn" href={'mailto:'+u.email}>Correo</a>{/if}</span>{/if}</div>
    {:else}<p class="desc">{msgUsersBusy?'Cargando clientes...':'Sin clientes con ese criterio.'}</p>{/each}
    </div>
   {/if}
-  {#each threads as t}
+  {#each threadsView as t}
    <button class="order-card" onclick={()=>openThread(t)}><span><b>{threadLabel(t)}</b><small>{#if t.last}{t.last.sender_role==='admin'?'Tú: ':''}{String(t.last.message||'').slice(0,90)} · {when(t.last.created_at)}{/if}</small></span>{#if t.unread}<em class="unread">{t.unread} sin leer</em>{/if}</button>
-  {:else}<p class="desc">Sin mensajes todavía.</p>{/each}
+  {:else}<p class="desc">{msgQ?'Sin hilos con ese texto en los mensajes cargados. Prueba «Cargar más mensajes».':'Sin mensajes todavía.'}</p>{/each}
  {/if}
 {:else if tab==='usuarios'}
  <h3>Usuarios</h3><p class="tab-sub">Todos los clientes registrados, con su ficha: datos, pedidos, saldo de tokens y referidos. También aquí das o quitas el acceso de administrador (caso del segundo admin) y ajustas tokens con motivo registrado.</p>
@@ -950,6 +2151,7 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
    <h4>{uName(uSel)} {#if esAdminU(uSel)}<em class="unread" style="color:var(--mint)">· Administrador</em>{/if}</h4>
    <p class="desc">{uSel.email||'sin correo'} · {uSel.phone?('+52 '+uSel.phone):'sin WhatsApp'}<br>
    Registrado: {when(uSel.created_at)} · Compras registradas: {Number(uSel.total_purchases||0)} · Código de referido: {uSel.referral_code||'—'}</p>
+   {#if uSel.email}<p class="desc"><a class="viewbtn" href={'mailto:'+uSel.email}>✉ Escribir por correo</a> {#if !uSel.phone}Este cliente no tiene WhatsApp registrado: el chat directo no puede abrirse con él (su hilo va ligado al número), así que el correo es la vía directa.{/if}</p>{/if}
    {#if uDetailErr}<p class="note">{uDetailErr}</p>{/if}
    <h4>Pedidos ({uOrders.length})</h4>
    {#each uOrders as o}<button class="order-card" onclick={()=>{tab='bandeja';openOrder(o)}}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{when(o.created_at)} · {o.status}</small></span><b>{money(o.total)}</b></button>
@@ -1000,25 +2202,42 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
   {#if uMore}<button class="viewbtn" disabled={uBusy} onclick={()=>loadUsers(false)}>Cargar más usuarios ({uRows.length} de {uTotal})</button>{/if}
  {/if}
 {:else if tab==='analitica'}
- <h3>Analítica y mapa de visitas</h3><div class="kpis">
+ <h3>Analítica y mapa de visitas</h3>
+ <div class="tools">{#each ANA_RANGOS as [id,label]}<button class="viewbtn" class:on={anaRango===id} onclick={()=>{anaRango=id;loadAnalytics()}}>{label}</button>{/each}
+ <button class="viewbtn" disabled={!anaLoaded} onclick={exportAnalyticsCSV}>Exportar CSV</button>
+ <span class="count">{anaLoaded?anaView.length+' eventos en el rango':'Cargando…'}</span></div>
+ <div class="kpis">
  <article><small>Visitas</small><b>{anaLoaded?visits:'Cargando…'}</b><span>page_view</span></article>
  <article><small>Sesiones</small><b>{anaLoaded?sessions:'Cargando…'}</b><span>únicas</span></article>
- <article><small>Eventos</small><b>{anaLoaded?analytics.length:'Cargando…'}</b><span>recientes</span></article></div>
- <AnalyticsMap rows={analytics}/>
+ <article><small>Eventos</small><b>{anaLoaded?anaView.length:'Cargando…'}</b><span>en el rango</span></article></div>
+ <h4>Embudo de venta</h4>
+ <div class="kpis">
+ <article><small>Visitas</small><b>{anaLoaded?funnel.v:'…'}</b><span>entraron a la tienda</span></article>
+ <article><small>Abrieron el pago</small><b>{anaLoaded?funnel.co:'…'}</b><span>{anaLoaded?funnel.coPct+'% de las visitas':'checkout_open'}</span></article>
+ <article><small>Pedidos creados</small><b>{anaLoaded?funnel.oc:'…'}</b><span>{anaLoaded?funnel.ocPct+'% de los que abrieron el pago · '+funnel.totPct+'% de las visitas':'order_created'}</span></article></div>
+ <p class="desc">El embudo usa los eventos que la tienda ya registra (page_view, checkout_open, order_created). Ojo: el evento de pedido <b>no guarda el producto</b>, solo la sección; las ventas por producto reales salen de los pedidos de la Bandeja, no de la analítica.</p>
+ <AnalyticsMap rows={anaView}/>
  <div class="analytics-grid">
   <section><h4>Países</h4>{#each top('country') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('country')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
   <section><h4>Ciudades</h4>{#each top('city') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('city')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
   <section><h4>Secciones</h4>{#each top('section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
   <section><h4>Productos vistos</h4>{#each top('product_name') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('product_name')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
+  <section><h4>Aperturas de pago por sección</h4>{#each topEvent('checkout_open','section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(topEvent('checkout_open','section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
+  <section><h4>Pedidos por sección</h4>{#each topEvent('order_created','section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(topEvent('order_created','section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
  </div>
 {:else if tab==='historial'}
- <h3>Historial de cambios</h3><p class="tab-sub">Guardados, altas y eliminaciones hechos desde este panel, con usuario y fecha.</p>
+ <h3>Historial de cambios</h3><p class="tab-sub">Guardados, altas, eliminaciones y entregas hechos desde este panel, con usuario y fecha. Nota honesta: aquí solo queda lo que se hace DESDE el panel; los cambios del repaso ESA, por SQL o por otros medios no pasan por aquí y no quedan registrados.</p>
  {#if logOff}
   <p class="desc">El historial aún no está activo en la base: falta crear la tabla <b>vg_admin_log</b> (SQL listo en mejoras-panel-v10/crear-vg-admin-log.sql). Los guardados del panel siguen funcionando igual; solo no quedan registrados hasta que la tabla exista.</p>
  {:else if !logRows.length}
   <p class="desc">Sin cambios registrados todavía. El próximo guardado o borrado del panel aparece aquí.</p>
  {:else}
-  {#each logRows as l}<div class="row"><span><b>{l.accion}</b> · {l.tabla} · fila {l.fila_id}<br><small>{l.seccion} · {l.usuario||'admin'} · {when(l.created_at)}{#if l.detalle} · {l.detalle}{/if}</small></span></div>{/each}
+  <div class="tools"><input bind:value={logQ} placeholder="Buscar (acción, tabla, fila, detalle)">
+  <select bind:value={logSeccion}><option value="todas">Toda sección</option>{#each logSecciones as s}<option value={s}>{s}</option>{/each}</select>
+  <select bind:value={logUsuario}><option value="todos">Todo usuario</option>{#each logUsuarios as u}<option value={u}>{u}</option>{/each}</select>
+  <span class="count">{logView.length} de {logRows.length} registros</span></div>
+  {#each logView as l}<div class="row"><span><b>{l.accion}</b> · {l.tabla} · fila {l.fila_id}<br><small>{l.seccion} · {l.usuario||'admin'} · {when(l.created_at)}{#if l.detalle} · {l.detalle}{/if}</small></span></div>
+  {:else}<p class="desc">Sin registros con ese filtro.</p>{/each}
  {/if}
 {/if}
 </section></div></div>
@@ -1027,6 +2246,31 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
    PC y una en móvil; el resto de la pestaña reusa las clases del
    panel (.order-card, .row, .kpis, .tools, .field). */
 .us-tokform{display:grid;grid-template-columns:1fr 2fr;gap:0 14px}
+.smm-btns{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}
 .us-tokform .field{margin-bottom:4px}
 @media(max-width:900px){.us-tokform{grid-template-columns:1fr}}
+/* Lote 3: el formulario de corrección de pedidos va en dos
+   columnas en PC y una en móvil, como el de tokens. */
+.corr-form{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.corr-form .field{margin-bottom:4px}
+@media(max-width:900px){.corr-form{grid-template-columns:1fr}}
+/* Lote 4: subtítulos de bloque en los editores de contenido
+   (vg_site_config), renglones con botón de quitar, barra de
+   selección en lote de Xbox y botón «Cargar más filas». */
+.cfg-sub{margin:18px 0 8px;font-size:14px}
+.cfg-row{align-items:end}
+.cfg-del{margin-bottom:10px}
+.secc-bulkbtn{width:100%;margin:0 0 8px;padding:8px 10px;border:1px dashed var(--line,#2a2a38);border-radius:10px;background:transparent;color:inherit;cursor:pointer;font:inherit}
+.secc-bulkbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+.secc-bulkbar span{flex:1 1 100%;font-size:12.5px;opacity:.85}
+.secc-bulkbox{font-size:16px;line-height:1;margin-right:2px}
+.secc-more{width:100%;margin-top:6px}
+/* Lote 5: editor en línea de Precios, botones dobles de la fila y
+   botón activo del rango de Analítica. */
+.pk-btns{display:flex;flex-direction:column;gap:6px}
+.pk-edit{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:-2px 0 10px}
+.pk-edit .field{margin-bottom:4px}
+.pk-edit .note,.pk-edit .checkout-actions,.pk-edit .desc{grid-column:1/-1}
+@media(max-width:900px){.pk-edit{grid-template-columns:1fr}}
+.tools .viewbtn.on{background:#23263f;border-color:var(--pur,#7c3aed);color:#fff}
 </style>
