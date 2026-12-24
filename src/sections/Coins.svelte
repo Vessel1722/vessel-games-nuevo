@@ -80,16 +80,17 @@ let sel=$state({});
    primeros 5 y el resto tras una píldora «+ VER MÁS» del mismo estilo. */
 let verMas=$state(false);
 function selIdx(it){const v=sel[it.id];return (v!=null&&it.options[v])?v:(it.rec>=0?it.rec:0)}
-/* Píldoras legendarias por moneda (marco imagen sin texto + texto en
-   vivo, posiciones medidas sobre cada marco): tx = izquierda del
+/* Píldoras legendarias por moneda: TODAS usan el MISMO marco, el de
+   Fortnite aprobado por Miguel (1500×425, misma geometría); solo cambia
+   el icono de cada moneda, compuesto sobre ese marco. tx = izquierda del
    texto, bl/bw = izquierda/ancho del botón dorado, ar = proporción. */
 const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
 'warzone':{img:'marco-warzone',tag:'marco-warzone-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
 'fortnite':{img:'marco-fortnite',tag:'marco-fortnite-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
 'halo':{img:'marco-halo',tag:'marco-halo-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
 'roblox':{img:'marco-robux',tag:'marco-robux-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
-'mlbb':{img:'marco-ml',tag:'marco-ml-tag',tx:22.3,bl:70.4,bw:14.9,ar:'1500/405',tt:22.3},
-'fc':{img:'marco-fc',tag:'marco-fc-tag',tx:25.4,bl:68.2,bw:21,ar:'1500/367',tt:24.4}};
+'mlbb':{img:'marco-ml',tag:'marco-ml-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
+'fc':{img:'marco-fc',tag:'marco-fc-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2}};
 </script>
 <div class="coins-g">
  <!-- v36: COINS abre con el MISMO Banner de las demás secciones (antes
@@ -183,9 +184,10 @@ const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:25,
  {/if}
 </div>
 <style>
-/* Píldora legendaria Free Fire: el marco es imagen (1500×480) y el
-   texto se acomoda por porcentaje con unidades de contenedor (cqw)
-   para que se escale igual que en la vista aprobada por Miguel. */
+/* Píldora legendaria: el marco es imagen (1500×425, el de Fortnite
+   para todas las monedas) y el texto se acomoda por porcentaje con
+   unidades de contenedor (cqw) para que se escale igual que en la
+   vista aprobada por Miguel. */
 .ff-pack{position:relative;aspect-ratio:var(--ar,1500/434);background:var(--bg) center/100% 100% no-repeat;container-type:inline-size}
 .ff-main{position:absolute;inset:0;background:none;border:0;padding:0;cursor:pointer;color:#fff;font:inherit}
 .ff-main:disabled{opacity:.55;cursor:not-allowed}
