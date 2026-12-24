@@ -444,6 +444,11 @@ let todoVessel=$derived([
    siempre por encima de ese pie y de los puntos de navegación,
    sin taparlo ni encimarse con él. Solo aplica a láminas bare. */
 .k-slide.bare::after{background:linear-gradient(0deg,rgba(8,8,20,.6) 0%,rgba(8,8,20,.38) 30%,rgba(8,8,20,0) 55%)}
+/* La lámina bare trae el texto IMPRESO en la imagen: el zoom Ken Burns
+   (7s) nunca se asienta porque el carrusel rota a los 5.6s, así que
+   la imagen vivía ampliada y el zoom recortaba las primeras letras
+   («ntrega digital», «ffice 365»). Sin animación en láminas bare. */
+.k-slide.bare .k-bgimg{animation:none}
 .k-slide.bare .k-slide-txt{justify-content:flex-end;max-width:100%;padding-bottom:76px}
 /* Mientras la lámina bare está activa, los puntos de navegación
    NO se muestran: el pie impreso de la imagen escala con la altura
@@ -567,6 +572,10 @@ let todoVessel=$derived([
  .k-hero-labels h2.hot{display:none}
  .k-hero-grid{grid-template-columns:1fr}
  .k-carousel{min-height:380px}
+ /* En el teléfono el carrusel es casi cuadrado y el arte bare (1.6:1)
+    con cover perdía ~40% a los lados: el título impreso salía a la
+    mitad. Con contain el arte se ve completo, sin recortes. */
+ .k-slide.bare .k-bgimg{object-fit:contain}
  .k-slide::after{background:linear-gradient(90deg,rgba(8,8,20,.9) 0%,rgba(8,8,20,.62) 55%,rgba(8,8,20,.25) 100%)}
  .k-slide-txt{padding:24px 24px 68px;max-width:100%}
  .k-slide-price .amt{font-size:29px}
