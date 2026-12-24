@@ -91,13 +91,20 @@ const LEG={'free_fire':{img:'marco-legendario',tag:'marco-legendario-tag',tx:25,
 'roblox':{img:'marco-robux',tag:'marco-robux-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
 'mlbb':{img:'marco-ml',tag:'marco-ml-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2},
 'fc':{img:'marco-fc',tag:'marco-fc-tag',tx:25,bl:68.3,bw:21.8,ar:'1500/425',tt:21.2}};
+/* El encabezado de la sección se arma con las monedas VIVAS: si una
+   moneda se pausa en la base (active=false, p. ej. CODPoints el
+   2026-12-24 por falta de proveedor barato), el banner deja de
+   anunciarla sin tocar código, y al reactivarla vuelve sola. */
+const COIN_NAMES={'free_fire':'Free Fire','warzone':'Warzone','fortnite':'Fortnite','halo':'Halo','roblox':'Roblox','mlbb':'Mobile Legends','fc':'FC 27'};
+let bannerLine=$derived(items.length?items.map(i=>COIN_NAMES[i.season]||i.short).join(' · '):'Free Fire · Warzone · Fortnite · Halo · Roblox · Mobile Legends · FC 27');
+let bannerSub=$derived(!items.length||items.some(i=>i.season==='warzone')?'Recargas y monedas para tus juegos: diamantes, CODPoints, Pavos y más, por ID o en código.':'Recargas y monedas para tus juegos: diamantes, Pavos y más, por ID o en código.');
 </script>
 <div class="coins-g">
  <!-- v36: COINS abre con el MISMO Banner de las demás secciones (antes
       era un encabezado de texto plano y era la única sección sin su
       Vesselito). Debajo quedan intactos: píldoras de monedas, banner
       de evento por moneda y paquetes. -->
- <Banner title="COINS" icon="🪙" sub="Recargas y monedas para tus juegos: diamantes, CODPoints, Pavos y más, por ID o en código." line="Free Fire · Warzone · Fortnite · Halo · Roblox · Mobile Legends · FC 27" benefits={["Entrega inmediata","Precio final en MXN"]} color="#fbbf24" img="/pose-coins.webp" sec="coins" pill="COINS"/>
+ <Banner title="COINS" icon="🪙" sub={bannerSub} line={bannerLine} benefits={["Entrega inmediata","Precio final en MXN"]} color="#fbbf24" img="/pose-coins.webp" sec="coins" pill="COINS"/>
  {#if err}<div class="err-block"><p class="err">{err}</p><button class="cta" onclick={cargar}>Reintentar</button></div>
  {:else if !items.length}<div class="g-banner skeleton" aria-busy="true"><div class="g-main"><span class="sk-line"></span><span class="sk-line short"></span><span class="sk-line"></span></div></div>
  {:else}

@@ -21,6 +21,12 @@ const SNAP=(()=>{try{const c=JSON.parse(localStorage.getItem(SNAP_KEY)||'null');
 let ofertas=$state(SNAP.ofertas||[]),cuentas=$state(SNAP.cuentas||[]),streaming=$state(SNAP.streaming||[]),
  gp=$state(SNAP.gp||[]),ff=$state(SNAP.ff||null),ffArt=$state(SNAP.ffArt||''),
  ticker=$state(SNAP.ticker||[]),cur=$state(0),cuentasTotal=$state(SNAP.cuentasTotal||0),counts=$state(SNAP.counts||{});
+/* Monedas COINS vivas según products/gaming (las mismas que pinta la
+   sección): si una moneda se pausa en la base (active=false), el
+   mosaico «Todo Vessel» deja de anunciarla y el conteo se ajusta
+   solo; al reactivarla, vuelve sin tocar código. */
+const COINKEYS=['free fire','codpoints','pavos','halo','robux','mobile legends','fc points'];
+let coinsN=$state(7),hasCod=$state(true);
 /* El snapshot SOLO se guarda cuando las fuentes con precios ya
    respondieron en esta sesión (ofertas, cuentas, streaming, Game Pass
    y gaming). Antes se guardaba en cada montaje, así que un snapshot
@@ -183,7 +189,9 @@ fetch('/api/gamepass-precios').then(r=>r.ok?r.json():null).then(d=>{
   .map(p=>({id:'gp-'+p.tipo,title:nom[p.tipo],price:p.precio_venta,list:p.xbox_precio,tag:'Game Pass',categoryLabel:'Game Pass',delivery:'Se entrega en código',image:'/gamepass.webp',watermark:true,desc:p.tipo==='trial'?'Código para cuenta nueva · Xbox One / Series':'Xbox One / Series · en código'}));
  snapMark();
 }).catch(()=>{});
-products('gaming').then(d=>{const p=d.find(x=>x.title.toLowerCase().includes('free fire'));
+products('gaming').then(d=>{coinsN=COINKEYS.filter(k=>d.some(x=>x.title.toLowerCase().includes(k))).length||coinsN;
+ hasCod=d.some(x=>x.title.toLowerCase().includes('codpoints'));
+ const p=d.find(x=>x.title.toLowerCase().includes('free fire'));
  if(p)ff={id:'coin-'+p.id,title:'Diamantes Free Fire',image:serviceImage('gaming',p.title),fallbackImage:'/servicios/coins-free-fire.webp',watermark:true,price:minPrice(p),from:true,tag:'Coins',categoryLabel:'Coins',options:p.options,desc:'Recarga diamantes al mejor precio, con entrega rápida.'}
  snapMark()}).catch(()=>{});
 /* Arte del banner lateral: la temporada vigente de Free Fire, de la
@@ -212,7 +220,7 @@ let tiles=$derived([
  ['actas','#b8860b','Actas Gob','Actas de nacimiento por estado y certificados de estudios.','Ver trámites →'],
  ['redes','#e1306c','Redes',counts.redes?counts.redes+' servicios: seguidores, likes y reproducciones.':'Seguidores, likes y reproducciones para Instagram y TikTok.','Ver paquetes →']]);
 let todoVessel=$derived([
- ['coins','🪙','Coins','7 monedas'],['fortnite','🎯','Fortnite','Tienda del día'],
+ ['coins','🪙','Coins',coinsN+' monedas'],['fortnite','🎯','Fortnite','Tienda del día'],
  ['xbox','🎮','Xbox One / Series',counts.xbox?counts.xbox.toLocaleString('es-MX')+' juegos':'Juegos en código'],
  ['cuentas','👤','Xbox Cuentas',cuentasTotal?cuentasTotal.toLocaleString('es-MX')+' juegos':'Cuenta nueva'],
  ['streaming','🍿','Streaming','16 productos'],['software','💻','Software',(counts.software||16)+' productos'],
@@ -220,7 +228,8 @@ let todoVessel=$derived([
  ['xbox','🏆','Game Pass','En código · Trial y Personal'],['coins','💎','Diamantes Free Fire','Recarga por ID'],
  ['coins','🎖️','CODPoints','Warzone · Xbox'],['coins','⛏️','Pavos Fortnite','Cuenta nueva cargada'],
  ['actas','🎓','Certificados','Primaria · Secundaria · Preparatoria'],['actas','🏥','Seguro médico','Alta IMSS y vigencia'],
- ['coins','🎮','Gaming','Monedas y recargas'],['cuentas','🕹️','Xbox Clásicos','Clásico y Xbox 360 en cuenta nueva']]);
+ ['coins','🎮','Gaming','Monedas y recargas'],['cuentas','🕹️','Xbox Clásicos','Clásico y Xbox 360 en cuenta nueva']]
+ .filter(t=>hasCod||t[2]!=='CODPoints'));
 </script>
 <div class="k-home">
  <!-- Zona hero estilo Kinguin: banner lateral + carrusel + recomendados -->
