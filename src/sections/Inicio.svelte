@@ -1,5 +1,6 @@
 <script>
-import {supa,supaCount,countOnly,products,minPrice,money,img,addCart} from '../data.js';import {serviceImage,productImage} from '../service-images.js';import KCard from '../KCard.svelte';
+import {supa,supaCount,countOnly,products,minPrice,money,img,addCart,siteConfig} from '../data.js';import {serviceImage,productImage} from '../service-images.js';import KCard from '../KCard.svelte';
+import {HERO_DEF,TXT_DEF,OFERTAS_DEF} from '../inicio-contenido.js';
 let {onopen,onbuy,go}= $props();
 /* Filas de Xbox Cuentas en Inicio (regla final de botones): su botón
    «Agregar» agrega al carrito de verdad — en Cuentas no hay compra
@@ -35,10 +36,39 @@ $effect(()=>{if(snapOk<5)return;try{localStorage.setItem(SNAP_KEY,JSON.stringify
 import {onMount} from 'svelte';
 onMount(()=>{const f=()=>cur++;addEventListener('currency',f);return()=>removeEventListener('currency',f)});
 /* Hero GTA VI + Office: precios de la oferta en producción. Office $120
-   es solo esta oferta; en Software sigue su precio de catálogo. */
-const hero=[
- {id:'hero-gta-vi',title:'Grand Theft Auto VI',sub:'Xbox Series X|S · SE ENTREGA EN CÓDIGO',price:1350,list:1499,image:'/gta-vi-hero.jpg',tag:'SE ENTREGA EN CÓDIGO',categoryLabel:'Xbox',delivery:'Se entrega en código',watermark:true,bare:true},
- {id:'hero-office',title:'Office 365 · 12 meses',sub:'Precio especial solo en esta oferta',price:120,list:285,image:'/servicios/software-office-365.webp',tag:'OFERTA',categoryLabel:'Software',delivery:'Entrega digital',watermark:true,bare:true}];
+   es solo esta oferta; en Software sigue su precio de catálogo.
+   Lote 4: la oferta hero se edita en el panel (vg_site_config,
+   clave «inicio_hero»). Aquí arranca con los valores de fábrica
+   de inicio-contenido.js y, cuando la base responde, cada ranura
+   (gta / office) toma los campos guardados que traiga; los que no
+   traiga quedan como están. Sin cambios en la base, el hero se
+   ve exactamente como hoy. */
+let hero=$state(HERO_DEF.map(x=>({...x,watermark:true})));
+siteConfig('inicio_hero').then(cfg=>{
+ if(!Array.isArray(cfg))return;
+ hero=HERO_DEF.map(d=>{
+  const o=cfg.find(c=>c&&c.key===d.key);
+  if(!o)return {...d,watermark:true};
+  const m={...d,watermark:true};
+  for(const k of Object.keys(d)){
+   if(k==='key'||k==='id')continue;
+   const v=o[k];
+   if(v===undefined||v===null||v==='')continue;
+   m[k]=(k==='price'||k==='list')?Number(v):v;
+  }
+  return m;
+ });
+}).catch(()=>{});
+/* Textos del frente (tres pasos, testimonios, FAQ): misma regla.
+   Fábrica en inicio-contenido.js; el panel los guarda en
+   vg_site_config, clave «inicio_textos», y mandan los guardados. */
+let txt=$state({pasos:TXT_DEF.pasos.map(x=>({...x})),testimonios:TXT_DEF.testimonios.map(x=>({...x})),faq:TXT_DEF.faq.map(x=>({...x}))});
+siteConfig('inicio_textos').then(cfg=>{
+ if(!cfg||typeof cfg!=='object')return;
+ const limpia=(arr,ks)=>Array.isArray(arr)&&arr.length?arr.filter(x=>x&&typeof x==='object').map(x=>{const o={};for(const k of ks)o[k]=String(x[k]??'');return o}):null;
+ const p=limpia(cfg.pasos,['t','p']),t=limpia(cfg.testimonios,['b','p']),f=limpia(cfg.faq,['q','a']);
+ txt={pasos:p||txt.pasos,testimonios:t||txt.testimonios,faq:f||txt.faq};
+}).catch(()=>{});
 /* Carrusel estilo Kinguin (muestra aprobada 2026-12-20): las láminas
    salen de las fuentes reales — oferta hero vigente, conteo real de
    Xbox Cuentas con ejemplos de la fila, y precios Game Pass de la API.
@@ -46,15 +76,16 @@ const hero=[
 let carr=$state(0),paused=$state(false);
 let gpTrial=$derived(gp.find(x=>x.id==='gp-trial')?.price||0),gpPersonal=$derived(gp.find(x=>x.id==='gp-personal')?.price||0);
 let slides=$derived.by(()=>{const s=[
- {key:'gta',img:'/gta-vi-hero.jpg',kick:'Xbox · Se entrega en código',title:'Grand Theft Auto <span class="hl">VI</span>',
-  desc:'Xbox Series X|S en código, para tu propia cuenta. Precio de oferta frente al oficial de Xbox.',price:1350,list:1499,cta:'Ver promoción',act:()=>onopen(hero[0])},
- /* Lámina Office con la imagen ACTUAL estilo G (frente v13): la
-    anterior (/office-hero.webp) era la ilustración vieja y su propio
-    «Office 365» impreso se encimaba con el título de la lámina. La
-    imagen G ya trae título y subtítulo impresos, así que la lámina
-    va «bare»: sin kick/título/descripción encima, solo precio y CTA. */
- {key:'office',img:'/servicios/software-office-365.webp',bare:true,
-  price:120,list:285,cta:'Ver promoción',act:()=>onopen(hero[1])}];
+ /* Las dos láminas de oferta salen de `hero` (editable en el
+    panel): imagen, textos de lámina, precio y tachado son los de
+    la ranura. La de Office va «bare» por defecto (su imagen G ya
+    trae título y subtítulo impresos, frente v13); si en el panel
+    se le quita el modo sin texto, la lámina pinta su kicker,
+    título y descripción como las demás. */
+ {key:'gta',img:hero[0].image,kick:hero[0].kick,title:hero[0].slideTitle||hero[0].title,
+  desc:hero[0].desc,price:hero[0].price,list:hero[0].list,cta:hero[0].cta||'Ver promoción',bare:!!hero[0].bare,act:()=>onopen(hero[0])},
+ {key:'office',img:hero[1].image,kick:hero[1].kick,title:hero[1].slideTitle||hero[1].title,desc:hero[1].desc,bare:!!hero[1].bare,
+  price:hero[1].price,list:hero[1].list,cta:hero[1].cta||'Ver promoción',act:()=>onopen(hero[1])}];
  if(cuentasTotal)s.push({key:'cuentas',img:cuentas[0]?.image||'',kick:'Xbox Cuentas · Cuenta nueva',
   title:cuentasTotal.toLocaleString('es-MX')+' juegos <span class="hl">bajo el precio</span> de México',
   desc:cuentas.length?cuentas.slice(0,2).map(x=>x.title+' a '+money(x.price)).join(', ')+' y miles más en cuenta nueva.':'Miles de juegos en cuenta nueva, por debajo del precio oficial de México.',
@@ -103,10 +134,21 @@ function reveal(node){
  io.observe(node);
  timer=setTimeout(show,1600);
  return{destroy(){clearTimeout(timer);io.disconnect()}}}
-supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,generos&status=eq.active&price=lte.300&order=price.asc,slug.asc&limit=60')
- .then(d=>{const map=x=>({id:'cod-'+x.slug,title:x.title,image:x.image,price:x.price,list:x.precio_lista,tag:'Xbox',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.generos||x.platform});
-  const pool=d.filter(x=>!/grand theft|office/i.test(x.title));
-  const required=['xcom-2-standard','yuoni-standard'].map(slug=>pool.find(x=>x.slug===slug)).filter(Boolean);
+/* Fila de ofertas: códigos activos de hasta $300 con rotación
+   diaria de 10 + los fijados al cierre. El control de fijados y
+   excluidos vive en el panel (vg_site_config, clave
+   «ofertas_control»): los fijados guardados sustituyen a los de
+   fábrica (OFERTAS_DEF: xcom-2-standard y yuoni-standard, los que
+   iban quemados aquí) y los excluidos salen del pool por completo
+   y nunca aparecen en la fila. Si la base no responde, manda
+   OFERTAS_DEF y la fila se arma exactamente como siempre. */
+Promise.all([supa('vg_xbox_games','select=slug,title,image,price,precio_lista,platform,generos&status=eq.active&price=lte.300&order=price.asc,slug.asc&limit=60'),
+ siteConfig('ofertas_control')])
+ .then(([d,cfg])=>{const map=x=>({id:'cod-'+x.slug,title:x.title,image:x.image,price:x.price,list:x.precio_lista,tag:'Xbox',categoryLabel:'Xbox',delivery:'Se entrega en código',region:x.platform,desc:x.generos||x.platform});
+  const fijados=(Array.isArray(cfg?.fijados)&&cfg.fijados.length?cfg.fijados:OFERTAS_DEF.fijados).map(s=>String(s).trim()).filter(Boolean);
+  const excluidos=new Set((Array.isArray(cfg?.excluidos)?cfg.excluidos:OFERTAS_DEF.excluidos).map(s=>String(s).trim()).filter(Boolean));
+  const pool=d.filter(x=>!/grand theft|office/i.test(x.title)&&!excluidos.has(x.slug));
+  const required=fijados.map(slug=>pool.find(x=>x.slug===slug)).filter(Boolean);
   const rest=pool.filter(x=>!required.some(r=>r.slug===x.slug));
   const dia=Math.floor(Date.now()/864e5),start=rest.length>10?(dia*10)%(rest.length-10):0;
   let pick=[...rest.slice(start,start+10),...required];
@@ -361,9 +403,7 @@ let todoVessel=$derived([
 <section class="home-block">
  <h2 class="sec">Compra fácil <small>en tres pasos</small></h2>
  <div class="steps">
-  <article><b>1</b><h3>Elige tu producto</h3><p>Busca el juego o servicio y elige la opción en su ficha.</p></article>
-  <article><b>2</b><h3>Paga seguro</h3><p>Transferencia, Spin by OXXO o Binance Pay. Envía tu comprobante.</p></article>
-  <article><b>3</b><h3>Recibe tu entrega</h3><p>Te entregamos por el chat de tu cuenta y te avisamos ahí mismo.</p></article>
+  {#each txt.pasos as s,i}<article><b>{i+1}</b><h3>{s.t}</h3><p>{s.p}</p></article>{/each}
  </div>
 </section>
 
@@ -377,21 +417,13 @@ let todoVessel=$derived([
  </div>
  <h3 class="testi-title">Testimonios y referencias</h3>
  <div class="reviews-grid">
-  <article><span>★★★★★</span><b>Grupo VESSEL GAMES</b><p>Clientes del grupo dejan referencias de sus entregas y pueden pedir trato con admin.</p></article>
-  <article><span>★★★★★</span><b>México y el extranjero</b><p>Compran desde México, Colombia, USA y Canadá, con precios claros en MXN.</p></article>
-  <article><span>★★★★★</span><b>Seguimiento por chat</b><p>Cada pedido se confirma antes de procesarse para evitar errores de producto, opción o precio.</p></article>
+  {#each txt.testimonios as t}<article><span>★★★★★</span><b>{t.b}</b><p>{t.p}</p></article>{/each}
  </div>
 </section>
 
 <section class="home-block faq">
  <h2 class="sec">Preguntas frecuentes</h2>
- <details><summary>¿En cuánto tiempo entregan?</summary><p>La entrega estimada es de 20 minutos a 2 horas, dependiendo del flujo de pedidos y la disponibilidad del servicio.</p></details>
- <details><summary>¿Qué es cuenta nueva y por qué el mínimo de $200?</summary><p>El juego se entrega en una cuenta nueva, solo para ti. La compra mínima en esa sección es de $200 MXN por cuenta; puedes armar tu combo con varios juegos.</p></details>
- <details><summary>¿Cómo se entrega un juego en código?</summary><p>Recibes el código, lo canjeas en tu cuenta y el juego queda a tu nombre para siempre.</p></details>
- <details><summary>¿Qué métodos de pago aceptan?</summary><p>BBVA, Spin by OXXO y Binance Pay. El pedido se procesa después de confirmar tu comprobante.</p></details>
- <details><summary>¿Hay devoluciones?</summary><p>Una vez entregado el producto digital, no aplica devolución si el servicio fue usado, activado o modificado.</p></details>
- <details><summary>¿Puedo armar un combo en Xbox Cuentas?</summary><p>Sí. Suma varios juegos en cuenta nueva hasta llegar a la compra mínima de $200 MXN; los productos en código no cuentan para ese mínimo.</p></details>
- <details><summary>¿Cómo canjeo mis tokens?</summary><p>Entra a tu cuenta, revisa tu saldo y elige un producto marcado con tokens. El canje se confirma en el chat de tu cuenta.</p></details>
+ {#each txt.faq as f}<details><summary>{f.q}</summary><p>{f.a}</p></details>{/each}
 </section>
 
 <style>
