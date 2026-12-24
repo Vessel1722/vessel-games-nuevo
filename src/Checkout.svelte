@@ -1,6 +1,7 @@
 <script>
 import {money,clearCart,supa,products,customQtyCtx,customQtyCalc} from './data.js';
 import {sb,rpc,cleanPhone} from './auth.js';
+import {ACTAS_CAMPOS,ACTAS_CONSENT,ACTAS_LUGARES} from './actas-data.js';
 let {items,user,profile,onclose,onlogin,ondone,buynow=false}=$props();
 let step=$state(1),methods=$state([]),method=$state(null),name=$state(profile?.name||''),phone=$state(profile?.phone||''),delivery=$state(''),proof=$state(null),proofUrl=$state(''),busy=$state(false),err=$state(''),order=$state(null),copied=$state('');
 let total=$derived(items.reduce((a,x)=>a+ +x.price,0));
@@ -65,6 +66,7 @@ async function submit(){
  err='';if(!user){onlogin();return}
  if(cuenta>0&&cuenta<200){err='La compra mínima en cuenta nueva es $200 MXN.';return}
  if(!commentsOk){err=commentsMsg();step=1;return}
+ if(!actaOk){err=actaMsg();step=1;return}
  if(needsData()&&!delivery.trim()){err=dataMsg();step=1;return}
  if(!name.trim()){err='Escribe tu nombre.';return}
  if(!method){err='Elige un método de pago.';return}
@@ -78,7 +80,7 @@ async function submit(){
      «pending» en el pedido y el endpoint lo procesa SOLO cuando
      el pedido pase a «proceso» (autorización de pago de Miguel). */
   const smmBlock=items.filter(x=>smmPorItem[x.id]).map(x=>{const s=smmPorItem[x.id];const link=carriedLink(x)||delivery.trim();return `SMMTURK: service ${s.service} · qty ${s.qty}`+(link?`\nLink: ${link}`:'')+`\nsmmturk_status=pending`}).join('\n');
-  const deliveryData=[method?`Método: ${method.etiqueta}`:'',delivery.trim()?(dataLabel+': '+delivery.trim()):'',commentsBlock,smmBlock].filter(Boolean).join('\n');
+  const deliveryData=[method?`Método: ${method.etiqueta}`:'',delivery.trim()?(dataLabel+': '+delivery.trim()):'',actasBlock(),commentsBlock,smmBlock].filter(Boolean).join('\n');
   const args={p_customer_name:name.trim(),p_customer_phone:cleanPhone(phone),p_customer_email:user.email||'',p_items:orderItems,p_total:total,p_delivery_data:deliveryData,p_proof_data_url:proofUrl,p_proof_file_name:proof.name||'comprobante.jpg',p_proof_mime:proof.type||'image/jpeg',p_source:'vessel-games-nuevo'};
   let created;
   try{created=await rpc('vg_create_order_v10fixed',args)}catch(e){
@@ -116,8 +118,12 @@ function dataReq(x){
  const id=String(x?.id||''),tag=String(x?.tag||''),cat=String(x?.categoryLabel||''),t=String(x?.title||'');
  if(x?.cuenta||id.startsWith('cta-'))return null;
  if(id.startsWith('cod-'))return null;
- if(id.startsWith('acta-')||tag==='Actas Gob'||cat==='Actas Gob')
-  return{label:'Datos para el trámite',hint:'Escribe los datos que pide tu trámite (nombre completo, CURP y lo que aplique). Sin ellos no se puede procesar.'};
+ if(id.startsWith('acta-')||tag==='Actas Gob'||cat==='Actas Gob'){
+  /* Con spec de CyberDocs, los datos se piden por campo en su propio
+     bloque (actaItems, más abajo); este genérico queda solo para los
+     servicios sin tarjeta vigente en CyberDocs. */
+  if(ACTAS_CAMPOS[t]||ACTAS_CAMPOS[t.toUpperCase()])return null;
+  return{label:'Datos para el trámite',hint:'Escribe los datos que pide tu trámite (nombre completo, CURP y lo que aplique). Sin ellos no se puede procesar.'}}
  if(id.startsWith('redes-')||cat==='Redes'||tag==='Redes')
   return{label:'Enlace o usuario de tu red social',hint:'Pega el enlace de tu perfil o publicación, o tu @usuario, según el servicio. Sin eso no se puede entregar.'};
  const isCoin=id.startsWith('coin-')||tag==='COINS'||cat==='Coins';
@@ -178,6 +184,26 @@ function commentsMsg(){
  const x=commentItems.find(i=>!itemCommentsOk(i));if(!x)return'';
  const n=needOf(x),got=linesOf(x).length;
  return n?`Faltan comentarios en «${x.title}»: escribiste ${got} de ${n}. Escribe uno por línea.`:`Escribe al menos 1 comentario en «${x.title}», uno por línea.`}
+/* ACTAS GOB: datos POR SERVICIO, iguales a los que pide CyberDocs MX
+   al elegir el servicio (levantamiento verificado 2026-12-23, orden
+   de Miguel: «si en acta piden curp, tu pon lo mismo en la mia»).
+   La spec vive en actas-data.js (ACTAS_CAMPOS): etiquetas exactas en
+   orden; {s} = lista desplegable (Lugar de expedición del CSF);
+   f = «Archivos para el proveedor (opcional)» — aquí el cliente lo
+   adjunta en el chat de su pedido, que sí acepta archivos; consent =
+   checkbox de descargo Genérico obligatorio. Los valores viajan en
+   el delivery_data como bloque por servicio, igual que los
+   comentarios de Redes, y la Bandeja los muestra con el pedido. */
+const actaSpec=x=>{const t=String(x?.title||'');return ACTAS_CAMPOS[t]||ACTAS_CAMPOS[t.toUpperCase()]||null};
+const isActaItem=x=>String(x?.id||'').startsWith('acta-')||x?.tag==='Actas Gob'||x?.categoryLabel==='Actas Gob';
+let actaItems=$derived(items.filter(x=>isActaItem(x)&&actaSpec(x)));
+let actaVals=$state({}),actaConsent=$state({});
+const aKey=(x,l)=>x.id+'|'+l;
+const aLabel=f=>typeof f==='string'?f:f.s;
+const actaMissing=x=>{const s=actaSpec(x);if(!s)return[];const op=new Set(s.op||[]);const miss=s.c.filter(f=>{const l=aLabel(f);return!op.has(l)&&!String(actaVals[aKey(x,l)]||'').trim()}).map(aLabel);if(s.consent&&!actaConsent[x.id])miss.push('consent');return miss};
+let actaOk=$derived(actaItems.every(x=>actaMissing(x).length===0));
+function actaMsg(){const x=actaItems.find(y=>actaMissing(y).length);if(!x)return'';const m=actaMissing(x);if(m.length===1&&m[0]==='consent')return`Acepta el descargo de responsabilidad para «${x.title}».`;return`Faltan datos de «${x.title}»: ${m.filter(v=>v!=='consent')[0]||''}. Sin ellos no se puede procesar el trámite.`}
+const actasBlock=()=>actaItems.map(x=>{const s=actaSpec(x);const lines=s.c.map(f=>{const l=aLabel(f);const v=String(actaVals[aKey(x,l)]||'').trim();return v?`${l}: ${v}`:''}).filter(Boolean);if(s.consent)lines.push('Descargo de Responsabilidad GENERICO: aceptado');return`Datos del trámite — ${x.title}:\n`+lines.join('\n')}).join('\n');
 /* v44 (ventana de Redes, diseño C «Por pasos»): el dato de
    entrega que el cliente ya escribió en el paso 2 de la ventana
    viaja CON el ítem — el enlace/usuario en item.delivery y los
@@ -198,6 +224,7 @@ for(const x of items){if(isCommentsItem(x)){const t=carriedTexts(x);if(t)comment
 function toStep2(){
  if(!name.trim()){err='Escribe tu nombre.';return}
  if(!commentsOk){err=commentsMsg();return}
+ if(!actaOk){err=actaMsg();return}
  if(needsData()&&!delivery.trim()){err=dataMsg();return}
  err='';step=2}
 </script>
@@ -211,6 +238,25 @@ function toStep2(){
  {:else}<label class="field">Nombre<input bind:value={name} autocomplete="name"></label>
  <label class="field">WhatsApp <small>(opcional, para avisos)</small><input bind:value={phone} inputmode="tel" autocomplete="tel" placeholder="10 dígitos"></label>
  {#if needsData()}<label class="field">{dataLabel} <small>(obligatorio)</small>{#each dataHints as y}<small>{y.req.hint}</small>{/each}<textarea rows="4" bind:value={delivery} placeholder={dataHints[0]?.req.hint||''}></textarea></label>{/if}
+ {#each actaItems as x}{@const s=actaSpec(x)}
+  <div class="comments-box acta-box">
+   <label class="field">Datos para: {x.title}
+   <small>Escribe exactamente los datos que pide este trámite. Sin ellos no se puede procesar.</small></label>
+   {#each s.c as f}
+    {#if typeof f==='string'}
+    <label class="acta-fl">{f}<input type="text" autocomplete="off" value={actaVals[aKey(x,f)]||''} oninput={e=>actaVals[aKey(x,f)]=e.currentTarget.value}></label>
+    {:else}
+    <label class="acta-fl">{f.s}<select value={actaVals[aKey(x,f.s)]||''} onchange={e=>actaVals[aKey(x,f.s)]=e.currentTarget.value}>
+     <option value="">— Selecciona un lugar —</option>
+     {#each Object.entries(ACTAS_LUGARES) as [edo,ciudades]}<optgroup label={edo}>{#each ciudades as c}<option value={c}>{c}</option>{/each}</optgroup>{/each}
+    </select></label>
+    {/if}
+   {/each}
+   {#if s.f}<p class="acta-note">📎 Archivos para el proveedor (opcional · PDF o imágenes · máx. 10MB c/u): si tienes un documento para este trámite, adjúntalo en el chat de tu pedido.</p>{/if}
+   {#if s.consent}<label class="acta-consent"><input type="checkbox" checked={!!actaConsent[x.id]} onchange={e=>actaConsent[x.id]=e.currentTarget.checked}> {ACTAS_CONSENT}</label>{/if}
+   <p class="comments-count" class:ok={!actaMissing(x).length}>{#if actaMissing(x).length}Te faltan {actaMissing(x).length} dato(s) de este trámite.{:else}✓ Datos completos de este trámite.{/if}</p>
+  </div>
+ {/each}
  {#each commentItems as x}
   {@const need=needOf(x)}
   {@const got=linesOf(x).length}
@@ -259,4 +305,11 @@ function toStep2(){
 .comments-box textarea{width:100%;box-sizing:border-box}
 .comments-count{margin:8px 0 0;font-size:13.5px;color:#ff9ecf;font-weight:700}
 .comments-count.ok{color:var(--mint,#34d399)}
+/* Actas Gob: campos por servicio (spec CyberDocs). */
+.acta-box{border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.06)}
+.acta-fl{display:block;margin:10px 0 0;font-size:13.5px;font-weight:700;color:var(--txt,#eef2ff)}
+.acta-fl input,.acta-fl select{width:100%;box-sizing:border-box;margin-top:4px}
+.acta-note{margin:10px 0 0;font-size:13px;color:var(--mut,#a8b3cf);font-weight:600}
+.acta-consent{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:13px;font-weight:600;color:var(--txt,#eef2ff)}
+.acta-consent input{margin-top:2px}
 </style>
