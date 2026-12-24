@@ -218,6 +218,159 @@ function openNewDirect(u){
  msgNew=false;
 }
 let msgUsersView=$derived.by(()=>{const s=msgUsersQ.trim().toLowerCase();if(!s)return msgUsers;return msgUsers.filter(u=>[u.name,u.email,u.phone].some(v=>String(v||'').toLowerCase().includes(s)))});
+/* ===== Usuarios (2026-12-24) =====
+   Pestaña nueva pedida por Miguel: lista completa de clientes con
+   buscador y paginación (la única lista que había era la de
+   «Mensaje nuevo», tope 300 y sin ficha), ficha por cliente con sus
+   pedidos, su saldo de tokens y sus referidos, gestión de
+   administradores y ajuste de tokens con motivo y registro.
+   Fuentes reales verificadas contra la base el 2026-12-24:
+   · vg_users: id, name, email, phone, rol, is_admin, referral_code,
+     referred_by (uuid de quien lo refirió), total_purchases, tokens,
+     created_at. NO hay columna de bloqueo (blocked/status no
+     existen) ni nada en el login o la tienda lo revisaría: bloquear
+     queda como pendiente de base, sin botón simulado (ver ficha).
+   · El saldo de tokens vive en vg_token_wallet.balance — es lo que
+     lee el RPC vg_mi_wallet que usa Mi cuenta — y los movimientos
+     en vg_token_tx (cantidad, amount, type, description, motivo).
+     No existe RPC de ajuste para admin: se escribe directo en las
+     tablas verificando las filas devueltas, como el resto del panel.
+   · Referidos: vg_users.referred_by y la tabla referrals
+     (referrer_user_id, referred_user_id, referral_code).
+   · Pedidos: orders trae user_id, pero el checkout no siempre lo
+     llena (su respaldo inserta sin user_id), así que la ficha cruza
+     por user_id O correo O teléfono, como hace la Bandeja al buscar.
+   OJO con el trigger vg_users_protege_rol: revierte EN SILENCIO los
+   cambios de rol/is_admin hechos por un no-admin. Por eso dar o
+   quitar admin verifica que la fila devuelta traiga los valores
+   pedidos; si la base lo revirtió, se muestra el error real. */
+const U_PAGE=100;
+let uRows=$state([]),uTotal=$state(0),uQ=$state(''),uBusy=$state(false),uErr=$state(''),uLoaded=$state(false),uMore=$state(false);
+let uSel=$state(null),uDetailBusy=$state(false),uDetailErr=$state(''),uOrders=$state([]),uWallet=$state(null),uTx=$state([]),uReferrer=$state(null),uReferred=$state([]),uRefRows=$state([]);
+let adminCount=$state(0),admBusy=$state(false);
+let tokAmt=$state(''),tokMotivo=$state(''),tokBusy=$state(false);
+const esAdminU=u=>!!u&&(u.rol==='admin'||u.is_admin===true);
+const uName=u=>u?.name||u?.email||'Cliente';
+async function loadAdminCount(){
+ try{const c=await sb();const {data,error}=await c.from('vg_users').select('id').or('rol.eq.admin,is_admin.eq.true');
+  if(!error)adminCount=(data||[]).length}catch{/* si falla, la guarda de último admin usa la lista cargada */}
+}
+async function loadUsers(reset=false){
+ if(uBusy)return;
+ uBusy=true;uErr='';
+ const from=reset?0:uRows.length;
+ try{
+  const c=await sb();
+  let query=c.from('vg_users').select('id,name,email,phone,rol,is_admin,referral_code,referred_by,total_purchases,tokens,created_at',{count:'exact'}).order('created_at',{ascending:false}).range(from,from+U_PAGE-1);
+  const s=uQ.trim().replace(/[%_,()]/g,' ').trim();
+  if(s)query=query.or(`name.ilike.%${s}%,email.ilike.%${s}%,phone.ilike.%${s}%`);
+  const {data,error,count}=await query;
+  if(error)throw error;
+  uRows=reset?(data||[]):[...uRows,...(data||[])];
+  if(count!=null)uTotal=count;
+  uMore=uRows.length<uTotal;
+  uLoaded=true;
+  loadAdminCount();
+ }catch(e){uErr='No se pudo cargar la lista de usuarios ('+(e.message||'error')+').'}
+ uBusy=false;
+}
+async function openUser(u){
+ uSel=u;uDetailErr='';uOrders=[];uWallet=null;uTx=[];uReferrer=null;uReferred=[];uRefRows=[];tokAmt='';tokMotivo='';
+ uDetailBusy=true;
+ try{
+  const c=await sb();
+  const parts=[`user_id.eq.${u.id}`];
+  if(u.email)parts.push(`customer_email.eq.${u.email}`);
+  const ph=cleanPhone(u.phone||'');
+  if(ph){parts.push(`customer_phone.eq.${ph}`,`client_phone.eq.${ph}`)}
+  const [w,t,o,ref,refs,rt]=await Promise.allSettled([
+   c.from('vg_token_wallet').select('id,user_id,balance,updated_at').eq('user_id',u.id).maybeSingle(),
+   c.from('vg_token_tx').select('id,cantidad,amount,type,description,motivo,created_at').eq('user_id',u.id).order('created_at',{ascending:false}).limit(25),
+   c.from('orders').select('id,created_at,status,total,items,product_title,product_option,customer_name,client_name,customer_phone,client_phone,customer_email,delivery_data,unread_admin,source,user_id').or(parts.join(',')).order('created_at',{ascending:false}).limit(100),
+   u.referred_by?c.from('vg_users').select('id,name,email').eq('id',u.referred_by).maybeSingle():Promise.resolve({data:null}),
+   c.from('vg_users').select('id,name,email,created_at').eq('referred_by',u.id).order('created_at',{ascending:false}).limit(100),
+   c.from('referrals').select('id,referral_code,referred_user_id,created_at').eq('referrer_user_id',u.id).order('created_at',{ascending:false}).limit(100)
+  ]);
+  if(w.status==='fulfilled'&&!w.value.error)uWallet=w.value.data||null;
+  if(t.status==='fulfilled'&&!t.value.error)uTx=t.value.data||[];
+  if(o.status==='fulfilled'&&!o.value.error)uOrders=o.value.data||[];
+  else if(o.status==='fulfilled'&&o.value.error)uDetailErr='Sus pedidos no se pudieron cargar ('+o.value.error.message+').';
+  if(ref.status==='fulfilled'&&!ref.value.error)uReferrer=ref.value.data||null;
+  if(refs.status==='fulfilled'&&!refs.value.error)uReferred=refs.value.data||[];
+  if(rt.status==='fulfilled'&&!rt.value.error)uRefRows=rt.value.data||[];
+ }catch(e){uDetailErr='No se pudo cargar la ficha ('+(e.message||'error')+').'}
+ uDetailBusy=false;
+}
+async function setAdmin(u,make){
+ if(admBusy)return;
+ if(!make&&u.id===user?.id){uDetailErr='No puedes quitarte a ti mismo el acceso de administrador.';return}
+ if(!make&&adminCount<=1){uDetailErr='Debe quedar al menos un administrador: primero da acceso a otra persona.';return}
+ const quien=uName(u)+(u.email?' ('+u.email+')':'');
+ if(!confirm(make
+  ?'¿Dar acceso de ADMINISTRADOR a '+quien+'?\n\nPodrá entrar al panel, editar precios y secciones, ver pedidos y mensajes. Úsalo solo para personas de tu confianza.'
+  :'¿Quitar el acceso de administrador a '+quien+'?\n\nYa no podrá entrar al panel; su cuenta de cliente sigue igual.'))return;
+ admBusy=true;uDetailErr='';err='';ok='';
+ try{
+  const c=await sb();
+  const {data,error}=await c.from('vg_users').update({rol:make?'admin':'cliente',is_admin:make}).eq('id',u.id).select('id,rol,is_admin');
+  if(error)throw error;
+  /* Verificación contra el trigger que revierte en silencio: la fila
+     devuelta debe traer EXACTAMENTE los valores pedidos. */
+  const row=(data||[])[0];
+  if(!row)throw new Error('Supabase no actualizó ninguna fila (permiso RLS). No se cambió nada.');
+  if(esAdminU(row)!==make)throw new Error('La base no aplicó el cambio de administrador (quedó como estaba). No se cambió nada; puede ser el candado anti-promoción de vg_users si tu sesión no fue reconocida como admin.');
+  uRows=uRows.map(x=>x.id===u.id?{...x,rol:row.rol,is_admin:row.is_admin}:x);
+  if(uSel?.id===u.id)uSel={...uSel,rol:row.rol,is_admin:row.is_admin};
+  ok=(make?'Acceso de administrador dado a ':'Acceso de administrador quitado a ')+quien+'.';
+  logAdmin(make?'dar admin':'quitar admin','vg_users',u.id,quien,'usuarios');
+  loadAdminCount();
+ }catch(e){uDetailErr=e.message||'No se pudo cambiar el acceso de administrador.'}
+ admBusy=false;
+}
+async function adjustTokens(dir){
+ const u=uSel;if(!u||tokBusy)return;
+ const amt=Math.floor(Math.abs(Number(tokAmt)));
+ if(!amt||Number.isNaN(amt)){uDetailErr='Escribe cuántos tokens quieres '+(dir>0?'sumar':'restar')+'.';return}
+ const motivo=tokMotivo.trim();
+ if(motivo.length<3){uDetailErr='Escribe el motivo del ajuste (queda registrado en el historial del cliente y del panel).';return}
+ const actual=Number(uWallet?.balance??0);
+ const delta=dir>0?amt:-amt;
+ const nuevo=actual+delta;
+ if(nuevo<0){uDetailErr='Ese resta dejaría el saldo en negativo: el cliente tiene '+actual+' tokens.';return}
+ if(!confirm((dir>0?'¿Sumar ':'¿Restar ')+amt+' tokens a '+uName(u)+''+(u.email?' ('+u.email+')':'')+'?\n\nMotivo: '+motivo+'\nSaldo: '+actual+' → '+nuevo+' tokens.'))return;
+ tokBusy=true;uDetailErr='';err='';ok='';
+ try{
+  const c=await sb();
+  let walletRow=uWallet;
+  if(walletRow){
+   const {data,error}=await c.from('vg_token_wallet').update({balance:nuevo}).eq('user_id',u.id).select('id,user_id,balance,updated_at');
+   if(error)throw error;
+   if(!data?.length)throw new Error('Supabase no actualizó la billetera (permiso RLS). No se movió ningún token.');
+   if(Number(data[0].balance)!==nuevo)throw new Error('La billetera devolvió otro saldo ('+data[0].balance+') y no el pedido ('+nuevo+'). Revisa la ficha antes de reintentar.');
+   walletRow=data[0];
+  }else{
+   const {data,error}=await c.from('vg_token_wallet').insert({user_id:u.id,balance:nuevo}).select('id,user_id,balance,updated_at');
+   if(error)throw error;
+   if(!data?.length)throw new Error('Supabase no creó la billetera (permiso RLS). No se movió ningún token.');
+   walletRow=data[0];
+  }
+  uWallet=walletRow;
+  /* El movimiento en vg_token_tx es el historial que ve el cliente
+     en su cuenta: si esta escritura falla, el saldo SÍ cambió y se
+     avisa tal cual, sin fingir que el movimiento quedó guardado. */
+  let txOk=true,txErr='';
+  try{
+   const {data,error}=await c.from('vg_token_tx').insert({user_id:u.id,cantidad:delta,amount:Math.abs(delta),type:'ajuste_admin',description:motivo,motivo}).select('id');
+   if(error)throw error;
+   if(!data?.length)throw new Error('sin filas devueltas');
+  }catch(e){txOk=false;txErr=e.message||'error'}
+  ok='Saldo de '+uName(u)+' actualizado: '+actual+' → '+nuevo+' tokens ('+(delta>0?'+':'')+delta+').'+(txOk?' Movimiento registrado en su historial.':' OJO: el movimiento NO quedó en su historial de tokens ('+txErr+').');
+  logAdmin(delta>0?'sumar tokens':'restar tokens','vg_token_wallet',u.id,(delta>0?'+':'')+delta+' tokens · '+motivo+' · saldo '+actual+' → '+nuevo,'usuarios');
+  tokAmt='';tokMotivo='';
+  try{const {data}=await c.from('vg_token_tx').select('id,cantidad,amount,type,description,motivo,created_at').eq('user_id',u.id).order('created_at',{ascending:false}).limit(25);if(data)uTx=data}catch{}
+ }catch(e){uDetailErr=e.message||'No se pudo ajustar el saldo.'}
+ tokBusy=false;
+}
 /* Método de entrega de un pedido: vive como marcador dentro de
    delivery_data (smmturk_delivery_method=…); el marcador guardado
    manda siempre. Sin marcador: un pedido de Redes (trae bloque
@@ -593,6 +746,7 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  <button class:on={tab==='secciones'} onclick={()=>{tab='secciones';loadSection()}}>Secciones</button>
  <button class:on={tab==='precios'} onclick={()=>{tab='precios';loadPrecios()}}>Precios</button>
  <button class:on={tab==='mensajes'} onclick={()=>tab='mensajes'}>Mensajes {#if sinLeer}<em>{sinLeer}</em>{/if}</button>
+ <button class:on={tab==='usuarios'} onclick={()=>{tab='usuarios';if(!uLoaded)loadUsers(true)}}>Usuarios</button>
  <button class:on={tab==='analitica'} onclick={()=>{tab='analitica';loadAnalytics()}}>Analítica / mapa</button>
  <button class:on={tab==='historial'} onclick={()=>{tab='historial';loadLog()}}>Historial</button>
  <button onclick={actualizar} disabled={updBusy}>{updBusy?'Actualizando…':'Actualizar'}</button>
@@ -788,6 +942,63 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
    <button class="order-card" onclick={()=>openThread(t)}><span><b>{threadLabel(t)}</b><small>{#if t.last}{t.last.sender_role==='admin'?'Tú: ':''}{String(t.last.message||'').slice(0,90)} · {when(t.last.created_at)}{/if}</small></span>{#if t.unread}<em class="unread">{t.unread} sin leer</em>{/if}</button>
   {:else}<p class="desc">Sin mensajes todavía.</p>{/each}
  {/if}
+{:else if tab==='usuarios'}
+ <h3>Usuarios</h3><p class="tab-sub">Todos los clientes registrados, con su ficha: datos, pedidos, saldo de tokens y referidos. También aquí das o quitas el acceso de administrador (caso del segundo admin) y ajustas tokens con motivo registrado.</p>
+ {#if uSel}
+  <button class="link-btn" onclick={()=>uSel=null}>← Todos los usuarios</button>
+  <div class="order-detail">
+   <h4>{uName(uSel)} {#if esAdminU(uSel)}<em class="unread" style="color:var(--mint)">· Administrador</em>{/if}</h4>
+   <p class="desc">{uSel.email||'sin correo'} · {uSel.phone?('+52 '+uSel.phone):'sin WhatsApp'}<br>
+   Registrado: {when(uSel.created_at)} · Compras registradas: {Number(uSel.total_purchases||0)} · Código de referido: {uSel.referral_code||'—'}</p>
+   {#if uDetailErr}<p class="note">{uDetailErr}</p>{/if}
+   <h4>Pedidos ({uOrders.length})</h4>
+   {#each uOrders as o}<button class="order-card" onclick={()=>{tab='bandeja';openOrder(o)}}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{when(o.created_at)} · {o.status}</small></span><b>{money(o.total)}</b></button>
+   {:else}<p class="desc">{uDetailBusy?'Cargando…':'Sin pedidos ligados a su cuenta, correo o teléfono.'}</p>{/each}
+   <h4>Tokens</h4>
+   <div class="kpis kpis-3">
+    <article><small>Saldo</small><b>{uWallet?Number(uWallet.balance||0).toLocaleString('es-MX'):'0'}</b><span>{uWallet?'en su billetera (vg_token_wallet)':'sin billetera creada todavía'}</span></article>
+    <article><small>Columna del perfil</small><b>{Number(uSel.tokens||0).toLocaleString('es-MX')}</b><span>tokens guardados en vg_users</span></article>
+    <article><small>Movimientos</small><b>{uTx.length}</b><span>últimos registrados</span></article>
+   </div>
+   <div class="us-tokform">
+    <label class="field">Cantidad de tokens<input type="number" min="1" step="1" bind:value={tokAmt} placeholder="Ej. 100"></label>
+    <label class="field">Motivo (obligatorio)<input bind:value={tokMotivo} placeholder="Ej. Reposición por pedido #123"></label>
+   </div>
+   <div class="checkout-actions">
+    <button class="add" disabled={tokBusy} onclick={()=>adjustTokens(1)}>＋ Sumar tokens</button>
+    <button class="viewbtn danger" disabled={tokBusy} onclick={()=>adjustTokens(-1)}>－ Restar tokens</button>
+   </div>
+   {#if uTx.length}<h4>Últimos movimientos de tokens</h4>
+   {#each uTx as t}<div class="row"><span>{t.description||t.motivo||t.type||'Movimiento'}<br><small>{when(t.created_at)}{#if t.type} · {t.type}{/if}</small></span><b>{Number(t.cantidad??t.amount??0)>0?'+':''}{Number(t.cantidad??t.amount??0).toLocaleString('es-MX')}</b></div>{/each}{/if}
+   <h4>Referidos</h4>
+   {#if uReferrer}<p class="desc">Lo refirió: <b>{uName(uReferrer)}</b> ({uReferrer.email||''})</p>{/if}
+   {#if uReferred.length}<p class="desc">Clientes que se registraron con su link ({uReferred.length}):</p>
+   {#each uReferred as r}<div class="row"><span><b>{uName(r)}</b><br><small>{r.email||''} · {when(r.created_at)}</small></span></div>{/each}
+   {:else if uRefRows.length}<p class="desc">Registros en la tabla de referidos ({uRefRows.length}):</p>
+   {#each uRefRows as r}<div class="row"><span><b>{r.referred_user_id}</b><br><small>código {r.referral_code||'—'} · {when(r.created_at)}</small></span></div>{/each}
+   {:else}<p class="desc">{uDetailBusy?'Cargando…':'Sin referidos registrados.'}</p>{/if}
+   <h4>Acceso de administrador</h4>
+   {#if esAdminU(uSel)}
+    <p class="desc">Esta cuenta <b>sí es administradora</b> (rol: {uSel.rol||'—'} · is_admin: {uSel.is_admin?'sí':'no'}). Hay {adminCount} administrador(es) en total.</p>
+    <button class="viewbtn danger" disabled={admBusy||uSel.id===user?.id} onclick={()=>setAdmin(uSel,false)}>Quitar acceso de administrador</button>
+    {#if uSel.id===user?.id}<p class="desc">Es tu propia cuenta: no puedes quitarte el acceso a ti mismo.</p>{/if}
+   {:else}
+    <p class="desc">Esta cuenta no es administradora (rol: {uSel.rol||'—'} · is_admin: {uSel.is_admin?'sí':'no'}).</p>
+    <button class="add" disabled={admBusy} onclick={()=>setAdmin(uSel,true)}>Dar acceso de administrador</button>
+   {/if}
+   <h4>Bloquear cuenta</h4>
+   <p class="desc">Todavía <b>no se puede bloquear</b> desde el panel: la base no tiene campo de bloqueo en vg_users y ni el acceso ni la tienda revisan ningún candado, así que un botón aquí no bloquearía nada en realidad. Queda como pendiente de base (columna + revisión al entrar), documentado en el reporte de esta pestaña.</p>
+  </div>
+ {:else}
+  <div class="tools"><input bind:value={uQ} placeholder="Buscar por nombre, correo o teléfono" onkeydown={e=>e.key==='Enter'&&loadUsers(true)}>
+  <button class="viewbtn" onclick={()=>loadUsers(true)}>Buscar</button>
+  <span class="count">{uBusy?'Cargando…':uTotal+' usuarios'}</span></div>
+  {#if uErr}<p class="note">{uErr}</p>{/if}
+  {#each uRows as u}
+   <button class="order-card" onclick={()=>openUser(u)}><span><b>{uName(u)}{#if esAdminU(u)} · Admin{/if}</b><small>{u.email||''}{#if u.phone} · {u.phone}{/if} · desde {when(u.created_at)}</small></span><b>{Number(u.total_purchases||0)} compras</b></button>
+  {:else}<p class="desc">{uBusy?'Cargando usuarios...':uLoaded?'Sin usuarios con ese criterio.':'Sin usuarios cargados.'}</p>{/each}
+  {#if uMore}<button class="viewbtn" disabled={uBusy} onclick={()=>loadUsers(false)}>Cargar más usuarios ({uRows.length} de {uTotal})</button>{/if}
+ {/if}
 {:else if tab==='analitica'}
  <h3>Analítica y mapa de visitas</h3><div class="kpis">
  <article><small>Visitas</small><b>{anaLoaded?visits:'Cargando…'}</b><span>page_view</span></article>
@@ -811,3 +1022,11 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
  {/if}
 {/if}
 </section></div></div>
+<style>
+/* Usuarios: el formulario de ajuste de tokens va en dos columnas en
+   PC y una en móvil; el resto de la pestaña reusa las clases del
+   panel (.order-card, .row, .kpis, .tools, .field). */
+.us-tokform{display:grid;grid-template-columns:1fr 2fr;gap:0 14px}
+.us-tokform .field{margin-bottom:4px}
+@media(max-width:900px){.us-tokform{grid-template-columns:1fr}}
+</style>
