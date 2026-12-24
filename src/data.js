@@ -1,5 +1,5 @@
 import {SUPA,ANON} from './config.js';
-import {serviceImage} from './service-images.js';
+import {serviceImage,productImage} from './service-images.js';
 export const currency=()=>localStorage.getItem('vg_currency')||'MXN';
 export function setCurrency(c){localStorage.setItem('vg_currency',c);dispatchEvent(new CustomEvent('currency',{detail:c}))}
 export const money=n=>currency()==='USD'?'$'+(Number(n||0)/17).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD':'$'+Number(n||0).toLocaleString('es-MX')+' MXN';
@@ -170,10 +170,16 @@ export async function products(cat){
    });
   };
   const current=db.filter(p=>p.active!==false&&Number(p.id)>=224)
-   .map(p=>({...p,description:cleanDesc(p),refill:refillOf(p),
-     image:serviceImage('redes',p.title),
+   .map(p=>{const own=String(p.image||'').trim();
+    /* Foto propia (products.image, la del panel) con precedencia
+       sobre el patrón por título; ownImage conserva la cruda para
+       que la sección Redes la distinga del patrón ya resuelto y
+       la use también en su foto de tarjeta. */
+    return {...p,description:cleanDesc(p),refill:refillOf(p),
+     ownImage:own,
+     image:productImage('redes',p.title,own),
      options:enrich(p),
-     badge:/^Refill/.test(refillOf(p))?refillOf(p):''}));
+     badge:/^Refill/.test(refillOf(p))?refillOf(p):''}});
   const groups=[
    {title:'Instagram Seguidores',match:t=>/^instagram seguidores/i.test(t),variant:t=>/refill/i.test(t)?'Refill 10 días':/barato/i.test(t)?'Económico':'Estándar'},
    {title:'Instagram Likes',match:t=>/^instagram (auto )?likes/i.test(t)&&!/comentario/i.test(t),variant:t=>/refill/i.test(t)?'Refill 10 días':/task/i.test(t)?'Task':/auto/i.test(t)?'Auto Likes':'Estándar'},

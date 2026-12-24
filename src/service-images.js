@@ -51,3 +51,13 @@ export function serviceImage(cat, title) {
 }
 export const serviceFallback = cat =>
   cat === 'software' ? '/servicios/software.webp' : '/servicios/streaming.webp';
+
+/* Precedencia de la foto de un producto de la tabla products
+   (2026-12-24): si la fila trae foto propia en products.image
+   (la que Miguel sube o edita en el panel), se usa ESA; si viene
+   vacía, se mantiene el comportamiento de siempre: patrón por
+   título con respaldo por categoría (serviceImage). */
+export function productImage(cat, title, own) {
+  const s = String(own || '').trim();
+  return s || serviceImage(cat, title);
+}

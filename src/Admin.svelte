@@ -314,7 +314,7 @@ async function deliver(){
    lo explica en vez de inventar una fuente. */
 const F=(k,label,type='text',extra={})=>({k,label,type,...extra});
 const ESTADO_SEL={type:'select',options:[['active','Activo'],['inactive','Inactivo']]};
-const prodEditor=(label,cat,desc,hint)=>({label,desc,hint,table:'products',select:'id,title,category,image,options,badge,description,stock,active,sort_order',search:'title',where:['category',cat],orderBy:'sort_order',active:'active',optionsEditor:true,sub:r=>'products · '+r.category+' · fila #'+r.id,fields:[F('title','Título'),F('image','Imagen (URL)'),F('badge','Etiqueta'),F('stock','Existencia'),F('sort_order','Orden','number')]});
+const prodEditor=(label,cat,desc,hint)=>({label,desc,hint,table:'products',select:'id,title,category,image,options,badge,description,stock,active,sort_order',search:'title',where:['category',cat],orderBy:'sort_order',active:'active',optionsEditor:true,sub:r=>'products · '+r.category+' · fila #'+r.id,fields:[F('title','Título'),F('image','Imagen (URL)'),F('badge','Etiqueta'),F('description','Descripción','textarea',{wide:1}),F('stock','Existencia'),F('sort_order','Orden','number')]});
 const editors={
  /* Frente v13: el editor de Inicio ya NO filtra solo tipo=cinta.
     Muestra y edita TODAS las filas de vg_inicio_contenido (todos los
@@ -328,7 +328,7 @@ const editors={
  cuentas:{label:'Xbox Cuentas',desc:'Juegos en cuenta nueva (México vs Turquía).',table:'vg_xbox_tr',select:'slug,title,image,venta_mxn,platform,status',search:'title',key:'slug',sub:r=>(r.platform||'')+' · '+(r.slug||''),fields:[F('title','Título'),F('image','Imagen (URL)'),F('venta_mxn','Precio de venta (MXN)','number'),F('platform','Plataforma'),F('status','Estado','select',{options:ESTADO_SEL.options})]},
  streaming:prodEditor('Streaming','streaming','Series, películas y música (products, categoría streaming).'),
  software:prodEditor('Software','software','Programas y suscripciones (products, categoría software).'),
- redes:prodEditor('Redes sociales','redes','Seguidores, likes y vistas (products, categoría redes).','La descripción interna del proveedor NO se edita aquí: la tienda nunca la muestra al cliente. Solo se editan título, imagen, etiqueta, existencia, orden y precios de variantes.'),
+ redes:prodEditor('Redes sociales','redes','Seguidores, likes y vistas (products, categoría redes).','OJO con el campo Descripción en Redes: trae mezclados el texto para el cliente y los datos internos del proveedor (SMMTURK: servicio, refill) que la tienda lee de ahí. Edítalo solo si sabes qué parte es cuál; título, imagen, etiqueta, existencia, orden y variantes no traen ese riesgo.'),
  coins:prodEditor('COINS · Paquetes','gaming','Paquetes de diamantes y monedas (products, categoría gaming).','Ojo: Mobile Legends y FC Points tienen paquetes de respaldo escritos en el código de la tienda; ese respaldo SOLO se usa si aquí no existe una fila con ese título. Si la fila existe aquí, manda esta.'),
  temporadas:{label:'COINS · Temporadas',desc:'El banner y la temporada vigente de cada moneda.',table:'vg_coins_temporadas',select:'*',search:'juego',active:'activo',sub:r=>(r.juego||'')+(r.etiqueta?' · '+r.etiqueta:''),fields:[F('juego','Juego'),F('temporada','Temporada'),F('etiqueta','Etiqueta'),F('imagen','Imagen del banner (URL)'),F('inicio','Inicio','date'),F('fin','Fin','date')],hint:'La imagen es el arte del banner de COINS (diseño G): al guardar, la sección lee la temporada vigente de esta misma tabla. Un juego sin fila vigente usa su imagen de servicio.'},
  actas:{label:'Actas Gob · Precios',desc:'Precio por trámite; esta tabla manda sobre la lista fija.',table:'vg_actas_precios',select:'tramite,precio',search:'tramite',key:'tramite',orderBy:'tramite',sub:()=>'',fields:[F('tramite','Trámite','text',{wide:1}),F('precio','Precio (MXN)','number')],hint:'La lista de 127 trámites es fija en la tienda; los precios guardados en esta tabla son los que el cliente ve y paga.'},
@@ -401,7 +401,7 @@ function pillTxt(e,r){
 }
 function addOpt(r){if(!Array.isArray(r.options))r.options=[];r.options.push({name:'',price:0})}
 function removeOpt(r,i){if(Array.isArray(r.options))r.options.splice(i,1)}
-function pickSection(id){section=id;editQ='';selId=null;loadSection()}
+function pickSection(id){section=id;editQ='';selId=null;showNew=false;newProd=null;imgMsg='';loadSection()}
 async function loadSection(){
  busy=true;err='';rows=[];const e=editors[section];
  try{const c=await sb();let query=c.from(e.table).select(e.select).limit(80);
@@ -472,7 +472,7 @@ async function addTemporada(){
 async function deleteRow(r){
  const e=editors[section];
  const fid=e.key?JSON.parse(r._orig)[e.key]:r.id;
- if(!confirm('¿Eliminar esta fila de '+e.label+' ('+fid+')? No se puede deshacer.'))return;
+ if(!confirm('¿Eliminar «'+cardTitle(r)+'» de '+e.label+'? Se borra la fila de '+e.table+' y NO se puede deshacer. Si solo quieres ocultarlo de la tienda, cancela y usa el campo «Activo».'))return;
  busy=true;err='';ok='';
  try{
   const c=await sb();let res;
@@ -480,9 +480,96 @@ async function deleteRow(r){
   else res=await c.from(e.table).delete().eq('id',r.id).select();
   if(res.error)throw res.error;
   if(!res.data?.length)throw new Error('Supabase no eliminó ninguna fila (permiso RLS o registro no encontrado). No se borró nada; revisa el permiso de borrado de '+e.table+'.');
+  /* products tiene espejo en products_admin (la tienda fusiona ambas
+     al leer): al borrar el servicio se borra también su espejo para
+     que no resucite en la tienda. Es limpieza secundaria: si falla,
+     la fila real ya se borró y no se finge un error que no pasó. */
+  if(e.table==='products'){try{await c.from('products_admin').delete().eq('product_id',String(r.id))}catch{/* espejo: limpieza en silencio */}}
   ok='Fila eliminada de '+e.table+'.';
   logAdmin('eliminar',e.table,fid);
   await loadSection();
+ }catch(ex){err=ex.message}
+ busy=false;
+}
+/* ===== Alta de servicios + subida de foto en products (2026-12-24) =====
+   Pedido de Miguel: el panel debe ser un editor completo. Los editores
+   de products (Streaming, Software, Redes, COINS · Paquetes) ganan:
+   alta desde cero («＋ Agregar servicio»), borrado con confirmación
+   (deleteRow, ya existía para temporadas y ahora también se ofrece
+   aquí), campo Descripción editable (la columna description ya se
+   leía en el select; solo faltaba el campo, que saveRow ya guarda
+   porque el payload sale de e.fields) y subida de foto al bucket
+   público «catalogo» de Supabase Storage — el mismo que ya usan las
+   imágenes guardadas en products (p. ej. .../catalogo/productos/11.webp).
+   La subida va con la sesión del admin por supabase-js (storage.from):
+   si el bucket no tiene política de escritura para el admin, Supabase
+   devuelve el error real y el panel lo muestra, sin fingir la subida;
+   el campo Imagen (URL) sigue funcionando a mano como siempre. */
+const IMG_BUCKET='catalogo';
+let imgFileEl=null,imgApply=null,imgBusy=$state(false),imgMsg=$state('');
+function pickImage(apply){imgApply=apply;if(imgFileEl)imgFileEl.click()}
+async function onImgFile(ev){
+ const file=ev.target.files?.[0];ev.target.value='';
+ const apply=imgApply;imgApply=null;
+ if(!file||!apply)return;
+ imgBusy=true;imgMsg='';
+ try{
+  const c=await sb();
+  const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'')||'png';
+  const path='productos/panel-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+  const {error}=await c.storage.from(IMG_BUCKET).upload(path,file,{contentType:file.type||undefined});
+  if(error)throw error;
+  const {data}=c.storage.from(IMG_BUCKET).getPublicUrl(path);
+  if(!data?.publicUrl)throw new Error('Subió el archivo pero no se obtuvo la URL pública.');
+  apply(data.publicUrl);
+  imgMsg='Foto subida: el campo «Imagen (URL)» ya trae la dirección pública. No olvides Guardar.';
+ }catch(e){imgMsg='No se pudo subir la foto ('+(e.message||'error')+'). Pega la URL a mano o revisa el permiso de escritura del bucket «'+IMG_BUCKET+'».'}
+ imgBusy=false;
+}
+/* Alta: la fila nueva se escribe con la MISMA forma que las existentes
+   (verificado contra la base el 2026-12-24): category de la sección,
+   category_name visible, card_type 'normal', options [{name, price}]
+   con al menos una opción (ninguna fila real vive sin opciones y la
+   tienda calcula el precio desde ahí), price_label «$N MXN» del
+   mínimo, image_url/delivery_note/whatsapp_text en '', sort_order al
+   final de su categoría y el mismo espejo en products_admin que hace
+   saveRow. El precio principal es la primera opción; las demás
+   variantes son opcionales y reusan addOpt/removeOpt. */
+let showNew=$state(false),newProd=$state(null);
+function openNewProd(){
+ newProd={title:'',price:'',optName:'',image:'',description:'',badge:'',stock:'',options:[],active:true};
+ showNew=true;imgMsg='';
+}
+function closeNewProd(){showNew=false;newProd=null;imgMsg=''}
+async function addProduct(){
+ const e=editors[section];
+ if(!e?.optionsEditor||!newProd)return;
+ const title=newProd.title.trim();
+ if(!title){err='Pon el nombre del servicio.';return}
+ const opts=[];
+ const bp=Number(newProd.price);
+ if(newProd.price!==''&&newProd.price!=null&&!Number.isNaN(bp)&&bp>0)opts.push({name:newProd.optName.trim()||'Precio único',price:bp});
+ for(const o of newProd.options||[]){const p=Number(o.price);if(String(o.name||'').trim()&&p>0)opts.push({name:String(o.name).trim(),price:p})}
+ if(!opts.length){err='Pon al menos un precio: el precio principal o una variante con nombre y precio.';return}
+ busy=true;err='';ok='';
+ const cat=e.where[1];
+ const catName={streaming:'Streaming',software:'Software',redes:'Redes',gaming:'COINS'}[cat]||cat;
+ const payload={title,category:cat,category_name:catName,card_type:'normal',image:newProd.image.trim(),image_url:'',badge:newProd.badge.trim(),description:newProd.description.trim(),stock:newProd.stock.trim(),delivery_note:'',whatsapp_text:'',options:opts,price_label:'$'+Math.min(...opts.map(o=>o.price))+' MXN',active:!!newProd.active,sort_order:rows.reduce((a,r)=>Math.max(a,+r.sort_order||0),0)+1};
+ try{
+  const c=await sb();
+  const {data,error}=await c.from('products').insert(payload).select();
+  if(error)throw error;
+  /* Mismo patrón anti-falso que saveRow/addTemporada: 0 filas
+     devueltas = RLS bloqueó el insert y NO se creó nada. */
+  if(!data?.length)throw new Error('Supabase no insertó ninguna fila (permiso RLS). No se guardó nada; revisa el permiso de escritura de products.');
+  const r=data[0];
+  const m=await c.from('products_admin').upsert({product_id:String(r.id),title:r.title,category:r.category,image:r.image,badge:r.badge,stock:r.stock,options:r.options||[]},{onConflict:'product_id'});
+  if(m.error)throw new Error('Se creó en products pero falló el espejo products_admin: '+m.error.message);
+  ok='Servicio «'+title+'» agregado a '+e.label+': ya está en la misma tabla que lee la tienda.';
+  logAdmin('agregar','products',r.id,title);
+  closeNewProd();
+  await loadSection();
+  selId=String(r.id);
  }catch(ex){err=ex.message}
  busy=false;
 }
@@ -567,9 +654,11 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
   <article class="sec-info"><h4>Fortnite no se edita desde el panel</h4><p>La tienda de Fortnite se actualiza sola cada día desde la API pública de Fortnite (fortnite-api.com): los artículos y precios del día no viven en la base de datos de Vessel Games, así que no hay filas que editar aquí. No existe un editor posible sin inventar una fuente nueva; si un día se guarda una copia propia de la tienda, este espacio se convierte en su editor.</p></article>
  {:else}
  {#if editors[section].hint}<p class="sec-hint">{editors[section].hint}</p>{/if}
+ <input type="file" accept="image/*" bind:this={imgFileEl} onchange={onImgFile} style="display:none" aria-hidden="true">
  <div class="secc-cols">
   <div class="secc-list">
    <div class="secc-search"><input bind:value={editQ} placeholder="Buscar en {editors[section].label}…" onkeydown={e=>e.key==='Enter'&&loadSection()}><button class="viewbtn" onclick={loadSection}>Buscar</button></div>
+   {#if editors[section].optionsEditor}<button class="secc-addsrv" onclick={openNewProd}>＋ Agregar servicio</button>{/if}
    <div class="secc-items">
    <!-- Sin llave en el each: al cambiar de sección, `rows` aún trae las
         filas de la sección anterior mientras `editors[section]` ya es
@@ -599,7 +688,8 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
      {:else if f.type==='textarea'}<textarea rows="2" bind:value={selRow[f.k]} disabled={selRow._readonly}></textarea>
      {:else if f.type==='date'}<input type="date" bind:value={selRow[f.k]} disabled={selRow._readonly}>
      {:else if f.type==='number'}<input type="number" bind:value={selRow[f.k]} disabled={selRow._readonly}>
-     {:else}<input bind:value={selRow[f.k]} disabled={selRow._readonly}>{/if}</label>{/each}
+     {:else}<input bind:value={selRow[f.k]} disabled={selRow._readonly}>{/if}</label>
+     {#if f.k==='image'&&editors[section].optionsEditor}<div class="sec-upload"><button class="viewbtn" disabled={imgBusy||selRow._readonly} onclick={()=>pickImage(u=>{selRow.image=u})}>{imgBusy?'Subiendo foto…':'⬆ Subir foto desde mi equipo'}</button>{#if imgMsg}<small>{imgMsg}</small>{/if}</div>{/if}{/each}
      {#if editors[section].active}<label class="sec-field"><span>{editors[section].activeLabel||'Activo'}</span><span class="secc-activebox"><input type="checkbox" bind:checked={selRow[editors[section].active]} disabled={selRow._readonly}> Sí, visible en la tienda</span></label>{/if}
     </div>
     {#if editors[section].optionsEditor}<div class="secc-variants"><span class="sec-opts-title">Variantes y precios</span>
@@ -609,13 +699,32 @@ let sessions=$derived(new Set(analytics.map(r=>r.session_id)).size);
    </div>
    <footer class="secc-foot">
     <span class="secc-hint" class:dirty={selDirty}>{selDirty?'● Cambios sin guardar':'Sin cambios pendientes'}</span>
-    {#if section==='temporadas'}<button class="viewbtn danger-btn" disabled={busy||selRow._readonly} onclick={()=>deleteRow(selRow)}>Eliminar</button>{/if}
+    {#if section==='temporadas'||editors[section].optionsEditor}<button class="viewbtn danger-btn" disabled={busy||selRow._readonly} onclick={()=>deleteRow(selRow)}>Eliminar</button>{/if}
     <button class="secc-discard" disabled={busy||!selDirty} onclick={discardSel}>Descartar</button>
     <button class="add secc-savebtn" disabled={busy||selRow._readonly} onclick={()=>saveRow(selRow)}>Guardar {cardTitle(selRow)}</button>
    </footer>
   {:else}<p class="desc secc-empty">{busy?'Cargando...':'Sin filas para editar en esta sección.'}</p>{/if}
   </div>
  </div>
+ {#if showNew&&newProd&&editors[section].optionsEditor}<article class="sec-card">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Agregar servicio a {editors[section].label}</b><small>Se guarda en products (categoría «{editors[section].where[1]}»), la misma tabla que lee la tienda; al guardar aparece en la lista de la izquierda.</small></div></header>
+  <div class="sec-fields">
+  <label class="sec-field"><span>Nombre</span><input bind:value={newProd.title} placeholder="Ej. Netflix, Office 365…"></label>
+  <label class="sec-field"><span>Precio principal (MXN)</span><input type="number" bind:value={newProd.price} placeholder="Ej. 90"></label>
+  <label class="sec-field"><span>Nombre de la opción principal</span><input bind:value={newProd.optName} placeholder="Ej. Cuenta Completa · Perfil 1 Mes"></label>
+  <label class="sec-field"><span>Etiqueta</span><input bind:value={newProd.badge} placeholder="Ej. Disponible · Oferta"></label>
+  <label class="sec-field"><span>Existencia</span><input bind:value={newProd.stock} placeholder="Vacío = disponible"></label>
+  <label class="sec-field wide"><span>Imagen (URL)</span><input bind:value={newProd.image} placeholder="Pega la URL o sube la foto con el botón de abajo"></label>
+  <div class="sec-upload"><button class="viewbtn" disabled={imgBusy} onclick={()=>pickImage(u=>{newProd.image=u})}>{imgBusy?'Subiendo foto…':'⬆ Subir foto desde mi equipo'}</button>{#if imgMsg}<small>{imgMsg}</small>{/if}</div>
+  <label class="sec-field wide"><span>Descripción</span><textarea rows="2" bind:value={newProd.description} placeholder="Lo que ve el cliente en la ficha del servicio"></textarea></label>
+  </div>
+  <div class="secc-variants" style="margin-top:12px"><span class="sec-opts-title">Más variantes (opcional)</span>
+   {#each newProd.options as o,i}<div class="secc-vrow"><input class="secc-vname" bind:value={o.name} placeholder="Ej. Perfil 3 Meses" aria-label="Nombre de la variante"><span class="secc-vprice">$<input type="number" bind:value={o.price} aria-label="Precio de la variante"> MXN</span><button class="secc-vx" onclick={()=>removeOpt(newProd,i)} aria-label="Quitar variante">✕</button></div>
+   {:else}<p class="desc">Sin variantes extra: el servicio se vende con el precio principal.</p>{/each}
+   <button class="secc-addvar" onclick={()=>addOpt(newProd)}>＋ Agregar variante</button></div>
+  <label class="sec-check"><input type="checkbox" bind:checked={newProd.active}> Activo (visible en la tienda)</label>
+  <div class="sec-save"><button class="add" disabled={busy} onclick={addProduct}>Agregar servicio</button><button class="viewbtn" disabled={busy} onclick={closeNewProd}>Cancelar</button></div>
+ </article>{/if}
  {#if section==='temporadas'}<article class="sec-card">
   <header class="sec-card-head"><div class="sec-card-title"><b>Agregar temporada</b><small>Se guarda en vg_coins_temporadas, la misma tabla que lee COINS.</small></div></header>
   <div class="sec-fields">

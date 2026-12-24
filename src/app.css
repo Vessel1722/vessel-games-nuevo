@@ -1083,6 +1083,10 @@ aside.side .side-done{display:none}
 .secc-vx{background:none;border:0;color:var(--red);font-weight:900;font-size:15px;padding:4px 6px;cursor:pointer}
 .secc-vx:disabled{opacity:.4;cursor:default}
 .secc-addvar{background:none;border:0;color:#b79cff;font-weight:800;font-size:14px;padding:4px 0;cursor:pointer;font-family:inherit}
+.secc-addsrv{margin-top:9px;width:100%;background:#171126;border:1px dashed #7a5cff;color:#cdb9ff;font-weight:800;font-size:13.5px;border-radius:10px;padding:9px;cursor:pointer;font-family:inherit}
+.secc-addsrv:hover{background:#1f1736;border-color:#9a7fff}
+.sec-upload{display:flex;flex-direction:column;gap:5px;justify-content:flex-end;align-items:flex-start}
+.sec-upload small{color:var(--mut);font-size:12px;font-weight:650;line-height:1.4}
 .secc-addvar:disabled{opacity:.4;cursor:default}
 .secc-foot{margin-top:auto;background:var(--panel2);border-top:1px solid var(--line);padding:13px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .secc-hint{color:var(--mut);font-size:13.5px;font-weight:650;flex:1;min-width:140px}
