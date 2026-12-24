@@ -599,7 +599,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 </aside>
 <div class="pm-right"><small>{detail.tag||''}</small><h2>{modalTitle}</h2>
 {#if modalDesc}<p class="desc">{modalDesc}</p>{/if}
-{#if actaSpecOf(detail)}{@const aspec=actaSpecOf(detail)}<p class="desc" style="border:1px solid rgba(56,189,248,.45);background:rgba(56,189,248,.06);border-radius:10px;padding:8px 10px">📋 <b>Datos que se te pedirán al pagar:</b> {aspec.c.map(f=>typeof f==='string'?f:f.s).join(' · ')}{#if aspec.f} · Archivo para el proveedor (opcional){/if}</p>{/if}
+{#if actaSpecOf(detail)}{@const aspec=actaSpecOf(detail)}<p class="desc" style="border:1px solid rgba(56,189,248,.45);background:rgba(56,189,248,.06);border-radius:10px;padding:8px 10px">📋 <b>Datos que se te pedirán al pagar:</b> {aspec.c.map(f=>typeof f==='string'?f:f.s).join(' · ')}{#if aspec.f} · Archivo para el proveedor (opcional){/if}</p>{#if aspec.nota}<p class="desc" style="border:1px solid rgba(52,211,153,.45);background:rgba(52,211,153,.07);border-radius:10px;padding:8px 10px">💬 {aspec.nota}</p>{/if}{/if}
 <div class="modal-meta">
  <span><b>Entrega</b>{detail.delivery||(detail.cuenta?'Se entrega en cuenta nueva':detail.options?.length?'Elige tu opción':'Entrega digital')}</span>
  <span><b>Región</b>{detail.region||detail.edition||'México / global según producto'}</span>
