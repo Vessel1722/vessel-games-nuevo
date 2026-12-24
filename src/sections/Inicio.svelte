@@ -416,7 +416,7 @@ let todoVessel=$derived([
 .k-hero-grid.no-ff.no-reco{grid-template-columns:1fr}
 /* Banner lateral */
 .k-side{position:relative;border-radius:14px;overflow:hidden;background:#0b3d66;color:#fff;display:flex;flex-direction:column;min-height:100%}
-.k-side img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.k-side img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:100% 50%}
 .k-side::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,20,40,.05) 40%,rgba(3,16,34,.88))}
 .k-side .shine{position:absolute;inset:0;z-index:2;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.35) 48%,transparent 62%);transform:translateX(-120%);animation:kshine 4.5s ease-in-out infinite;pointer-events:none}
 @keyframes kshine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
@@ -443,7 +443,7 @@ let todoVessel=$derived([
    con padding-bottom mayor (76px en vez de 34px) para terminar
    siempre por encima de ese pie y de los puntos de navegación,
    sin taparlo ni encimarse con él. Solo aplica a láminas bare. */
-.k-slide.bare::after{background:linear-gradient(0deg,rgba(8,8,20,.9) 0%,rgba(8,8,20,.5) 30%,rgba(8,8,20,0) 55%)}
+.k-slide.bare::after{background:linear-gradient(0deg,rgba(8,8,20,.6) 0%,rgba(8,8,20,.38) 30%,rgba(8,8,20,0) 55%)}
 .k-slide.bare .k-slide-txt{justify-content:flex-end;max-width:100%;padding-bottom:76px}
 /* Mientras la lámina bare está activa, los puntos de navegación
    NO se muestran: el pie impreso de la imagen escala con la altura
