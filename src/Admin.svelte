@@ -7,7 +7,7 @@ import {initNotify,notifyOnce,playTone,isMuted,setMuted} from './notify.js';
 import Chat from './Chat.svelte';
 import AnalyticsMap from './AnalyticsMap.svelte';
 let {user,profile,onclose,oncuenta}=$props();
-let tab=$state('mando'),orders=$state([]),messages=$state([]),busy=$state(true),err=$state(''),ok=$state(''),filter=$state('todos'),q=$state(''),selected=$state(null),proof=$state(''),deliverText=$state(''),deliveryMethod=$state('manual');
+let tab=$state('mando'),orders=$state([]),messages=$state([]),busy=$state(true),err=$state(''),ok=$state(''),filter=$state('todos'),q=$state(''),selected=$state(null),proof=$state(''),proofBig=$state(false),deliverText=$state(''),deliveryMethod=$state('manual');
 let section=$state('inicio'),rows=$state([]),editQ=$state(''),analytics=$state([]),selId=$state(null),confirmPendiente=$state(null);
 const when=v=>v?new Date(v).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):'';
 const today=v=>v&&new Date(v).toDateString()===new Date().toDateString();
@@ -730,7 +730,7 @@ function exportCSV(){
 }
 let noteText=$state(''),noteBusy=$state(false),noteErr=$state(''),noteOk=$state('');
 let corrMode=$state(false),corr=$state(null),corrBusy=$state(false),corrErr=$state('');
-async function openOrder(o){selected=o;proof='';deliveryMethod=methodOf(o);smmTrack={};loadCostos();
+async function openOrder(o){selected=o;proof='';proofBig=false;deliveryMethod=methodOf(o);smmTrack={};loadCostos();
  noteText=o.admin_notes||'';noteErr='';noteOk='';corrMode=false;corr=null;corrErr='';
  try{const c=await sb();const {data}=await c.from('orders').select('proof_data_url,proof_file_name').eq('id',o.id).maybeSingle();proof=data?.proof_data_url||''}catch{}}
 /* Nota interna del pedido (columna admin_notes): la guarda el
@@ -1758,8 +1758,29 @@ async function setTiendaEstado(on){
  <button class="viewbtn" onclick={exportCSV}>Exportar CSV</button>
  <span class="count">{visibleOrders.length} visibles · {orders.length} cargados{#if ordTotal} de {ordTotal}{/if}</span></div>
  {#if selected}<button class="link-btn" onclick={()=>selected=null}>← Bandeja</button>
-  <div class="order-detail"><h4>Pedido #{selected.id} · {money(selected.total)}</h4>
-  <p class="desc">{selected.customer_name||selected.client_name} · {selected.customer_phone||selected.client_phone||'sin teléfono'} · {selected.customer_email||''}<br>{when(selected.created_at)} · Estado: <b>{selected.status}</b></p>
+  <div class="order-detail">
+  <div class="od-head">
+   <div class="od-sum">
+    <span class="od-folio">Pedido #{selected.id}</span>
+    <span class="od-pill od-{selected.status}">{selected.status}</span>
+    <span class="od-total">{money(selected.total)}</span>
+    <span class="od-cli">{selected.customer_name||selected.client_name} · {selected.customer_phone||selected.client_phone||'sin teléfono'}</span>
+    <span class="od-prod">{selected.items?.[0]?.title||selected.product_title||'Pedido'}{#if selected.items?.[0]?.option} · {selected.items[0].option}{/if}</span>
+    <span class="od-meta">{when(selected.created_at)} · Pago: <b>{payMethodOf(selected)}</b> · Entrega: <b>{methodLabel[methodOf(selected)]}</b>{#if selected.customer_email} · {selected.customer_email}{/if}</span>
+   </div>
+   <div class="od-actions">
+    {#if selected.status==='pendiente'}<button class="add buy" onclick={()=>setStatus('proceso')}>Pago verificado → Proceso</button>{/if}
+    {#if selected.status!=='entregado'}<button class="viewbtn" onclick={()=>setStatus('entregado')}>Marcar entregado</button>{/if}
+    {#if selected.status!=='cancelado'}<button class="viewbtn danger" onclick={()=>setStatus('cancelado')}>Cancelar</button>{/if}
+   </div>
+   <div class="od-metodo"><span class="od-metodo-label">Método de entrega:</span>
+    <button class="pay-method mini" class:on={deliveryMethod==='manual'} onclick={()=>deliveryMethod='manual'}><b>Manual</b></button>
+    <button class="pay-method mini" class:on={deliveryMethod==='kinguin'} onclick={()=>deliveryMethod='kinguin'}><b>API Kinguin</b></button>
+    <button class="pay-method mini" class:on={deliveryMethod==='smmturk'} onclick={()=>deliveryMethod='smmturk'}><b>SMMTurk</b></button>
+    <button class="viewbtn" onclick={saveDelivery}>Guardar método de entrega</button>
+   </div>
+  </div>
+  <div class="od-grid"><div class="od-col">
   {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
   {#if selCod.length}
   <h4>Costo y ganancia</h4>
@@ -1773,7 +1794,6 @@ async function setTiendaEstado(on){
   {:else}<p class="desc">Ningún código de este pedido tiene costo Kinguin cargado: la ganancia no se puede calcular y no se estima.</p>{/if}
   {/if}
   {:else}<p class="desc">Costo: sin registro — este pedido no trae juegos en código; la ganancia solo se calcula en códigos Xbox con costo Kinguin cargado.</p>{/if}
-  <p class="desc">Método de pago: <b>{payMethodOf(selected)}</b></p>
   {#if selected.delivery_data}<p class="desc" style="white-space:pre-line"><b>Datos:</b> {selected.delivery_data}</p>{/if}
   <h4>Nota interna</h4>
   <p class="desc">Solo la ve el panel: el cliente no la ve en su cuenta ni en el chat. Sirve para recordatorios del pedido («paga el viernes», «pedir a tal proveedor»).</p>
@@ -1811,19 +1831,14 @@ async function setTiendaEstado(on){
   {/each}
   <p class="desc">El estado, el refill y la cancelación se piden a SMMTurk en el momento por el endpoint del panel; lo que el proveedor responda es lo que se muestra, sin marcar nada a mano.</p>
   {/if}
-  {#if proof}<h4>Comprobante</h4><img class="proof-img" src={proof} alt="Comprobante de pago">{/if}
-  <h4>Entrega</h4><div class="pay-methods">
-   <button class="pay-method" class:on={deliveryMethod==='manual'} onclick={()=>deliveryMethod='manual'}><b>Manual</b><span>Lo entrego yo</span></button>
-   <button class="pay-method" class:on={deliveryMethod==='kinguin'} onclick={()=>deliveryMethod='kinguin'}><b>API Kinguin</b><span>Solo códigos Xbox</span></button>
-   <button class="pay-method" class:on={deliveryMethod==='smmturk'} onclick={()=>deliveryMethod='smmturk'}><b>SMMTurk</b><span>Solo Redes</span></button></div>
-  <button class="viewbtn" onclick={saveDelivery}>Guardar método de entrega</button>
-  <div class="checkout-actions">
-   {#if selected.status==='pendiente'}<button class="add buy" onclick={()=>setStatus('proceso')}>Pago verificado → Proceso</button>{/if}
-   {#if selected.status!=='entregado'}<button class="viewbtn" onclick={()=>setStatus('entregado')}>Marcar entregado</button>{/if}
-   {#if selected.status!=='cancelado'}<button class="viewbtn danger" onclick={()=>setStatus('cancelado')}>Cancelar</button>{/if}</div>
+  </div><div class="od-col">
+  {#if proof}<h4>Comprobante</h4><button class="od-thumb" onclick={()=>proofBig=true}><img src={proof} alt="Comprobante de pago"><span>Toca para ampliar</span></button>{/if}
+  <h4>Entregar al cliente</h4>
   <label class="field">Entregar código / datos<textarea rows="3" bind:value={deliverText} placeholder="Código, cuenta o instrucciones para el cliente"></textarea></label>
   <button class="add buy" disabled={busy||!deliverText.trim()} onclick={deliver}>Enviar entrega al chat</button>
-  <Chat type="order" refId={selected.id} {user} {profile} admin={true}/></div>
+  <Chat type="order" refId={selected.id} {user} {profile} admin={true}/></div></div>
+  {#if proofBig&&proof}<div class="od-lightbox" role="button" tabindex="-1" aria-label="Cerrar comprobante" onclick={()=>proofBig=false}><img src={proof} alt="Comprobante de pago ampliado"></div>{/if}
+  </div>
  {:else}{#each visibleOrders as o}<button class="order-card" onclick={()=>openOrder(o)}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)} · {o.status} · entrega {methodLabel[methodOf(o)]}{#if o.unread_admin} · sin leer{/if}</small></span><b>{money(o.total)}</b></button>
  {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
  {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos ('+orders.length+' de '+ordTotal+')'}</button>{/if}{/if}
@@ -2278,6 +2293,32 @@ async function setTiendaEstado(on){
 {/if}
 </section></div></div>
 <style>
+/* Detalle de pedido rediseñado (2026-12-25): encabezado fijo con
+   resumen y acciones para autorizar sin bajar, comprobante en
+   miniatura ampliable y cuerpo en dos columnas (una en móvil). */
+.od-head{position:sticky;top:70px;z-index:80;background:#151830;border:1px solid var(--line,#2a2a38);border-radius:14px;padding:12px 14px;margin-bottom:14px;box-shadow:0 12px 26px #0009}
+.od-sum{display:flex;flex-wrap:wrap;gap:5px 14px;align-items:center}
+.od-folio{font-weight:900;font-size:17px}
+.od-total{font-weight:900;color:var(--mint,#5eead4);font-size:17px}
+.od-pill{border-radius:999px;padding:2px 11px;font-size:12px;font-weight:800;text-transform:capitalize}
+.od-pendiente{background:#3a2f10;color:#ffd76a}
+.od-proceso{background:#14304a;color:#7cc4ff}
+.od-entregado{background:#0f3524;color:#5eead4}
+.od-cancelado{background:#3d1420;color:#ff9c9c}
+.od-cli,.od-prod{font-weight:700}
+.od-meta{flex-basis:100%;color:var(--mut,#9aa3c0);font-size:13px}
+.od-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.od-metodo{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.od-metodo-label{font-size:13px;color:var(--mut,#9aa3c0);font-weight:700}
+.pay-method.mini{padding:6px 13px;border-radius:10px}
+.od-grid{display:grid;grid-template-columns:1.12fr .88fr;gap:0 24px;align-items:start}
+.od-col h4:first-child{margin-top:2px}
+.od-thumb{display:block;background:#0d0f18;border:1px solid var(--line,#2a2a38);border-radius:12px;padding:0;overflow:hidden;cursor:zoom-in;max-width:160px}
+.od-thumb img{width:100%;height:112px;object-fit:cover;display:block}
+.od-thumb span{display:block;padding:5px 8px;font-size:12px;color:var(--mut,#9aa3c0);text-align:center}
+.od-lightbox{position:fixed;inset:0;background:#030208d9;z-index:320;display:grid;place-items:center;padding:16px;cursor:zoom-out}
+.od-lightbox img{max-width:min(680px,94vw);max-height:90vh;border-radius:14px}
+@media(max-width:900px){.od-grid{grid-template-columns:1fr}.od-head{top:60px}}
 /* Diálogo de confirmación propio del panel (paso a proceso). */
 .vgcf-back{position:fixed;inset:0;background:#030208b8;z-index:300;display:grid;place-items:center;padding:18px}
 .vgcf-box{background:#11131f;border:1px solid var(--line,#2a2a38);border-radius:16px;max-width:440px;width:100%;padding:22px}
