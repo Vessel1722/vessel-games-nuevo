@@ -685,7 +685,7 @@ let ddRows=$derived(selected?ddRowsOf(selected):[]);
    trabajo, pensadas para revisar y entregar más rápido. La vista
    se recuerda en este equipo. */
 let bjView=$state('E');
-try{const v0=localStorage.getItem('vg_bj_view');if(v0==='E'||v0==='G'||v0==='H'||v0==='I')bjView=v0}catch{}
+try{const v0=localStorage.getItem('vg_bj_view');if(v0==='E'||v0==='J'||v0==='K'||v0==='L')bjView=v0}catch{}
 function setBjView(v){bjView=v;try{localStorage.setItem('vg_bj_view',v)}catch{};if(v==='I'){colaIdx=0;if(colaActual)openOrder(colaActual)}}
 function quickStatus(o,st){openOrder(o);setStatus(st)}
 /* Cola de trabajo (vista I): pendientes del más viejo al más nuevo. */
@@ -1793,6 +1793,7 @@ async function setTiendaEstado(on){
  {#each orders.filter(o=>o.status==='pendiente').slice(0,10) as o}<button class="order-card" onclick={()=>{tab='bandeja';openOrder(o)}}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)}</small></span><b>{money(o.total)}</b></button>
  {:else}<p class="desc">Sin pedidos pendientes.</p>{/each}
 {:else if tab==='bandeja'}
+ <div class="bjRoot" class:kLight={bjView==='K'}>
  <h3>Bandeja de pedidos</h3><p class="tab-sub">Busca por folio, cliente, correo, teléfono o producto; filtra por estado, tipo de entrega y método de pago. Con «Cargar más pedidos» llegas a los pedidos viejos, y «Exportar CSV» baja los visibles para tu contabilidad.</p>
  <div class="tools"><input bind:value={q} placeholder="Folio (#id), cliente, correo, teléfono o producto">
  <select bind:value={filter}><option value="todos">Todos los estados</option><option value="pendiente">Pendiente</option><option value="proceso">Proceso</option><option value="entregado">Entregado</option><option value="cancelado">Cancelado</option></select>
@@ -1909,9 +1910,9 @@ async function setTiendaEstado(on){
 <div class="bj-switch" role="group" aria-label="Vista de la bandeja">
  <span class="bj-switch-label">Vista:</span>
  <button class:on={bjView==='E'} onclick={()=>setBjView('E')}>Dos paneles</button>
- <button class:on={bjView==='G'} onclick={()=>setBjView('G')}>Correo</button>
- <button class:on={bjView==='H'} onclick={()=>setBjView('H')}>Tarjetas</button>
- <button class:on={bjView==='I'} onclick={()=>setBjView('I')}>Cola</button>
+ <button class:on={bjView==='J'} onclick={()=>setBjView('J')}>Kanban</button>
+ <button class:on={bjView==='K'} onclick={()=>setBjView('K')}>Claro</button>
+ <button class:on={bjView==='L'} onclick={()=>setBjView('L')}>Consola</button>
 </div>
 {#if bjView==='E'}
  <div class="bj-grid" class:has-sel={!!selected}>
@@ -1989,7 +1990,7 @@ async function setTiendaEstado(on){
   {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos ('+orders.length+' de '+ordTotal+')'}</button>{/if}
   {#if hLightbox}<div class="od-lightbox" role="button" tabindex="-1" aria-label="Cerrar comprobante" onclick={()=>hLightbox=''}><img src={hLightbox} alt="Comprobante de pago ampliado"></div>{/if}
  </div>
-{:else}
+{:else if bjView==='I'}
  <div class="bjI">
   <div class="cola-bar">
    <span><b>Cola de pendientes:</b> {cola.length} en espera{#if colaActual} · atendiendo el #{colaActual.id} ({when(colaActual.created_at)}){/if}</span>
@@ -2002,7 +2003,97 @@ async function setTiendaEstado(on){
   {#if colaActual}{@render detalleE(false)}
   {:else}<div class="order-detail bj-empty"><p class="desc">🎉 Cola vacía: no hay pedidos pendientes por autorizar.</p></div>{/if}
  </div>
+{:else if bjView==='J'}
+ <div class="bjJ">
+  {#each [['pendiente','Pendientes','#f5b544'],['proceso','En proceso','#4f8cff'],['entregado','Entregados','#2fbf71']] as [st,label,col]}
+  <section class="jCol">
+   <div class="jCol-h" style="--jc:{col}">{label}<span class="jCount">{visibleOrders.filter(o=>o.status===st||(st==='entregado'&&o.status==='cancelado')).length}</span></div>
+   <div class="jCards">
+   {#each visibleOrders.filter(o=>o.status===st||(st==='entregado'&&o.status==='cancelado')) as o}
+    <article class="jCard" class:on={selected?.id===o.id}>
+     <button class="jCard-main" onclick={()=>openOrder(o)}>
+      <span class="jL1"><b>#{o.id}</b><span class="od-pill od-{o.status}">{o.status}</span><b class="jTotal">{money(o.total)}</b></span>
+      <span class="jTitle">{o.items?.[0]?.title||o.product_title||'Pedido'}</span>
+      <span class="jMeta">{o.customer_name||o.client_name||'Cliente'}{#if o.items?.[0]?.option} · {o.items[0].option}{/if} · {methodLabel[methodOf(o)]} · {payMethodOf(o)}</span>
+     </button>
+     <span class="jFoot">
+      {#if hProof[o.id]}<button class="jThumbBtn" onclick={()=>openOrder(o)}><img class="jThumb" src={hProof[o.id]} alt="Comprobante"></button>
+      {:else}<button class="jProofBtn" onclick={()=>verComprobanteH(o)}>🧾 Comprobante</button>{/if}
+      {#if o.status==='pendiente'}<button class="mini buy" onclick={()=>quickStatus(o,'proceso')}>Proceso →</button>{/if}
+      {#if o.status==='proceso'}<button class="mini buy" onclick={()=>quickStatus(o,'entregado')}>Entregar →</button>{/if}
+     </span>
+    </article>
+   {:else}<p class="desc jEmpty">Sin pedidos aquí.</p>{/each}
+   </div>
+  </section>
+  {/each}
+ </div>
+ {#if selected}
+ <div class="jBackdrop" role="button" tabindex="-1" aria-label="Cerrar detalle" onclick={()=>selected=null}></div>
+ <aside class="jDrawer"><button class="link-btn jClose" onclick={()=>selected=null}>Cerrar ✕</button>{@render detalleE(false)}</aside>
+ {/if}
+{:else if bjView==='K'}
+ <div class="bjK">
+  <table class="kTable">
+   <colgroup><col style="width:66px"><col style="width:15%"><col><col style="width:96px"><col style="width:112px"><col style="width:98px"></colgroup>
+   <thead><tr><th>Folio</th><th>Cliente</th><th>Producto</th><th>Total</th><th>Estado</th><th></th></tr></thead>
+   <tbody>
+   {#each visibleOrders as o}
+    <tr class:on={selected?.id===o.id} onclick={()=>openOrder(o)}>
+     <td class="kFolio">#{o.id}</td>
+     <td>{o.customer_name||o.client_name||'—'}</td>
+     <td>{o.items?.[0]?.title||o.product_title||'Pedido'}<br><small class="kSub">{o.items?.[0]?.option||''} · {payMethodOf(o)} · {methodLabel[methodOf(o)]}</small></td>
+     <td class="kTotal">{money(o.total)}</td>
+     <td><span class="kPill k-{o.status}">{o.status}</span></td>
+     <td class="kAct">
+      {#if o.status==='pendiente'}<button class="kBtn buy" onclick={(e)=>{e.stopPropagation();quickStatus(o,'proceso')}}>Proceso</button>{/if}
+      {#if o.status==='proceso'}<button class="kBtn buy" onclick={(e)=>{e.stopPropagation();quickStatus(o,'entregado')}}>Entregar</button>{/if}
+     </td>
+    </tr>
+   {:else}<tr><td colspan="6" class="kEmpty">Sin pedidos con ese filtro.</td></tr>{/each}
+   </tbody>
+  </table>
+  {#if ordTotal&&orders.length<ordTotal}<button class="kBtn kMore" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos'}</button>{/if}
+  {#if selected}
+  <div class="kBackdrop" role="button" tabindex="-1" aria-label="Cerrar detalle" onclick={()=>selected=null}></div>
+  <aside class="kDrawer"><button class="link-btn kClose" onclick={()=>selected=null}>Cerrar ✕</button>{@render detalleE(false)}</aside>
+  {/if}
+ </div>
+{:else if bjView==='L'}
+ <div class="bjL">
+  <nav class="lRail">
+   <p class="lRail-t">Estados</p>
+   {#each [['todos','Todos'],['pendiente','Pendientes'],['proceso','En proceso'],['entregado','Entregados'],['cancelado','Cancelados']] as [v,label]}
+   <button class="lNav" class:on={filter===v} onclick={()=>filter=v}>{label}<span class="lCount">{v==='todos'?orders.length:orders.filter(o=>o.status===v).length}</span></button>
+   {/each}
+   <p class="lRail-t">Vista</p>
+   <button class="lNav" onclick={()=>setBjView('E')}>Dos paneles</button>
+   <button class="lNav" onclick={()=>setBjView('J')}>Kanban</button>
+   <button class="lNav" onclick={()=>setBjView('K')}>Claro</button>
+  </nav>
+  <div class="lTable">
+   <div class="lHead"><span>Folio</span><span>Cliente · Producto</span><span>Total</span><span>Estado</span><span></span></div>
+   {#each visibleOrders as o}
+   <div class="lRow" class:on={selected?.id===o.id} role="button" tabindex="0" onclick={()=>openOrder(o)} onkeydown={(e)=>e.key==='Enter'&&openOrder(o)}>
+    <span class="lFolio">#{o.id}</span>
+    <span class="lMain"><b>{o.items?.[0]?.title||o.product_title||'Pedido'}</b><small>{o.customer_name||o.client_name||'Cliente'}{#if o.items?.[0]?.option} · {o.items[0].option}{/if} · {methodLabel[methodOf(o)]} · {payMethodOf(o)} · {when(o.created_at)}</small></span>
+    <span class="lTotal">{money(o.total)}</span>
+    <span><span class="od-pill od-{o.status}">{o.status}</span></span>
+    <span class="lAct">
+     {#if o.status==='pendiente'}<button class="mini buy" onclick={(e)=>{e.stopPropagation();quickStatus(o,'proceso')}}>Proceso</button>{/if}
+     {#if o.status==='proceso'}<button class="mini buy" onclick={(e)=>{e.stopPropagation();quickStatus(o,'entregado')}}>Entregar</button>{/if}
+    </span>
+   </div>
+   {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
+   {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos'}</button>{/if}
+  </div>
+  <div class="bj-det lInsp">
+  {#if selected}{@render detalleE(false)}
+  {:else}<div class="order-detail bj-empty"><p class="desc">Inspector: elige un pedido de la tabla y aquí mismo autorizas, entregas y chateas, sin perder la tabla de vista.</p></div>{/if}
+  </div>
+ </div>
 {/if}
+ </div>
 {:else if tab==='secciones'}
  <div class="sec-edit">
  <h3>Secciones</h3><p class="tab-sub">Elige la sección: cada editor guarda en la misma fuente que la tienda lee. Si un guardado no se aplica, verás el error aquí en vez de un «Guardado» falso.</p>
@@ -2607,6 +2698,108 @@ async function setTiendaEstado(on){
  .hGrid{grid-template-columns:1fr}
  .gRow-l2{white-space:normal}
 }
+/* J · Kanban de pedidos. */
+.bjJ{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.jCol{background:#0c0e16;border:1px solid #1d2030;border-radius:16px;padding:12px;min-width:0}
+.jCol-h{display:flex;gap:8px;align-items:center;font-weight:800;font-size:14px;padding:2px 4px 10px;border-bottom:2px solid var(--jc,#888);margin-bottom:10px}
+.jCount{margin-left:auto;background:#171a29;border:1px solid var(--line,#2a2a38);border-radius:999px;padding:1px 9px;font-size:12.5px}
+.jCards{display:grid;gap:9px}
+.jCard{background:#12141f;border:1px solid #23263a;border-radius:13px;padding:11px 12px;display:grid;gap:8px;min-width:0}
+.jCard.on{border-color:var(--pur,#7c3aed)}
+.jCard-main{background:none;border:none;color:inherit;font:inherit;text-align:left;cursor:pointer;display:grid;gap:4px;padding:0;min-width:0}
+.jL1{display:flex;gap:8px;align-items:center;min-width:0}
+.jTotal{margin-left:auto;white-space:nowrap}
+.jTitle{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jMeta{font-size:12.5px;color:var(--mut,#9aa3c0);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jFoot{display:flex;gap:8px;align-items:center}
+.jThumb{width:46px;height:32px;object-fit:cover;border-radius:7px;border:1px solid var(--line,#2a2a38);display:block}
+.jThumbBtn{background:none;border:none;padding:0;cursor:pointer}
+.jProofBtn{font:inherit;font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:9px;border:1px solid var(--line,#2a2a38);background:#171a29;color:inherit;cursor:pointer}
+.jFoot .mini{margin-left:auto}
+.jEmpty{padding:6px 4px}
+.jBackdrop{position:fixed;inset:0;background:rgba(5,6,10,.8);z-index:180}
+.jDrawer{position:fixed;top:0;right:0;height:100dvh;width:min(600px,96vw);background:#0b0d16;z-index:190;overflow:auto;padding:18px;box-shadow:-18px 0 44px rgba(0,0,0,.65);border-left:1px solid #23263a}
+.jDrawer .order-detail{background:transparent;border:none;padding:0}
+.jDrawer .odE-grid,.kDrawer .odE-grid{grid-template-columns:1fr}
+.jDrawer .od-head{position:static}
+.jClose{margin-bottom:10px}
+@media(max-width:900px){.bjJ{grid-template-columns:1fr}}
+/* K · Profesional claro: tema claro acotado a la Bandeja. */
+.bjRoot{position:relative}
+.kLight{--line:#dfe3ec;color:#16181d;background:#f4f5f8;border-radius:18px;padding:18px}
+.kLight h3{color:#101318}
+.kLight .tab-sub,.kLight .desc,.kLight .count{color:#5b6474}
+.kLight .tools input,.kLight .tools select{background:#fff;border-color:#d4d9e3;color:#16181d}
+.kLight .bj-switch button{background:#fff;border-color:#d4d9e3;color:#16181d}
+.kLight .bj-switch button.on{background:#5b3df0;border-color:#5b3df0;color:#fff}
+.bjK{background:#eef0f4;border:1px solid #dfe3ec;border-radius:16px;padding:14px;overflow-x:auto}
+.kTable{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #e2e6ef;border-radius:12px;overflow:hidden;font-size:13.5px}
+.kTable td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kSub{color:#6a7284;font-size:12px}
+.kTable th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:#6a7284;padding:11px 14px;border-bottom:1px solid #e2e6ef;background:#fafbfc;white-space:nowrap}
+.kTable td{padding:12px 12px;border-bottom:1px solid #eef0f4;color:#23262d;vertical-align:middle}
+.kTable tbody tr{cursor:pointer}
+.kTable tbody tr:hover{background:#f6f8ff}
+.kTable tbody tr.on{background:#eef0ff}
+.kTable tbody tr:last-child td{border-bottom:none}
+.kFolio{font-weight:800;color:#101318}
+.kTotal{font-weight:800;color:#101318;white-space:nowrap}
+.kPill{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;text-transform:capitalize;white-space:nowrap}
+.k-pendiente{background:#fef3c7;color:#92400e}
+.k-proceso{background:#dbeafe;color:#1e40af}
+.k-entregado{background:#dcfce7;color:#166534}
+.k-cancelado{background:#fee2e2;color:#991b1b}
+.kBtn{font:inherit;font-size:13px;font-weight:800;padding:7px 13px;border-radius:9px;border:1px solid #d4d9e3;background:#fff;color:#16181d;cursor:pointer;white-space:nowrap}
+.kBtn.buy{background:#5b3df0;border-color:#5b3df0;color:#fff}
+.kMore{margin-top:12px}
+.kEmpty{color:#6a7284;text-align:center}
+.kBackdrop{position:absolute;inset:0;background:rgba(15,20,34,.12);z-index:65}
+.kDrawer{position:absolute;top:0;right:0;bottom:0;width:min(620px,96%);background:#fff;z-index:70;box-shadow:-18px 0 44px rgba(15,20,34,.18);overflow:auto;padding:16px 18px;border-left:1px solid #e2e6ef}
+.kDrawer .order-detail{background:transparent;border:none;padding:0}
+.kClose{color:#5b3df0;margin-bottom:8px;font-weight:800}
+.kLight .od-head{background:#fff;border-color:#e2e6ef;box-shadow:0 8px 22px rgba(15,20,34,.08);position:static}
+.kLight .od-folio,.kLight .od-cli,.kLight .od-prod{color:#16181d}
+.kLight .od-total{color:#0e9f6e}
+.kLight .od-meta{color:#6a7284}
+.kLight .od-meta b{color:#23262d}
+.kLight .odE-card{background:#fff;border-color:#e2e6ef;color:#23262d}
+.kLight .odE-card h4{color:#101318}
+.kLight .drow{border-color:#e8ebf2}
+.kLight .drow span{color:#6a7284}
+.kLight .drow b,.kLight .row{color:#23262d}
+.kLight .row small{color:#6a7284}
+.kLight .field{color:#3c4356}
+.kLight .field input,.kLight .field textarea{background:#fff;border-color:#d4d9e3;color:#16181d}
+.kLight .pchip{background:#f1f3f8;border-color:#dfe3ec;color:#23262d}
+.kLight .pay-method{background:#f1f3f8;border-color:#dfe3ec;color:#23262d}
+.kLight .viewbtn{background:#fff;border-color:#d4d9e3;color:#16181d}
+.kLight .plantillas-label{color:#6a7284}
+.kLight .od-thumb{background:#fff;border-color:#e2e6ef;color:#23262d}
+@media(max-width:900px){.kTable th:nth-child(4),.kTable td:nth-child(4),.kTable th:nth-child(5),.kTable td:nth-child(5){display:none}}
+/* L · Consola premium: riel + tabla densa + inspector. */
+.bjL{display:grid;grid-template-columns:150px minmax(0,1fr);border:1px solid #1d2030;border-radius:16px;overflow:hidden;background:#0a0b10;align-items:stretch}
+.lRail{border-right:1px solid #1d2030;padding:14px 10px;display:flex;flex-direction:column;gap:4px;background:#0c0e14}
+.lRail-t{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#7c8499;margin:8px 8px 4px}
+.lNav{font:inherit;font-size:13.5px;font-weight:600;text-align:left;padding:8px 10px;border-radius:9px;border:none;background:none;color:#c9cede;cursor:pointer;display:flex;align-items:center;gap:6px}
+.lNav.on{background:#171a29;color:#fff}
+.lCount{margin-left:auto;font-size:12px;color:#7c8499;background:#12141f;border:1px solid #23263a;border-radius:999px;padding:0 8px}
+.lTable{min-width:0;padding:6px 0;overflow:auto}
+.lHead,.lRow{display:grid;grid-template-columns:52px minmax(0,1fr) 84px 100px 88px;gap:10px;align-items:center;padding:8px 14px}
+.lHead{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7c8499;border-bottom:1px solid #1d2030}
+.lRow{border-bottom:1px solid #14161f;cursor:pointer;font-size:13px}
+.lRow:hover{background:#10121b}
+.lRow.on{background:#141126;box-shadow:inset 3px 0 0 var(--pur,#7c3aed)}
+.lFolio{font-weight:800;color:#8f96ad}
+.lMain{min-width:0}
+.lMain b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lMain small{color:#7c8499}
+.lTotal{font-weight:800;white-space:nowrap}
+.lInsp{grid-column:2;border-top:1px solid #1d2030;padding:14px;min-width:0;background:#0c0e14}
+.bjL>*{min-width:0}
+.lInsp{overflow:hidden}
+.lInsp .odE-grid{grid-template-columns:1fr}
+@media(max-width:1100px){.bjL{grid-template-columns:150px minmax(0,1fr)}}
+@media(max-width:900px){.bjL{grid-template-columns:1fr}.lRail{flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid #1d2030}.lHead{display:none}.lRow{grid-template-columns:46px minmax(0,1fr) 76px 88px}.lRow>span:nth-child(3),.lRow>span:nth-child(4){display:none}}
 /* Diálogo de confirmación propio del panel (paso a proceso). */
 .vgcf-back{position:fixed;inset:0;background:#030208b8;z-index:300;display:grid;place-items:center;padding:18px}
 .vgcf-box{background:#11131f;border:1px solid var(--line,#2a2a38);border-radius:16px;max-width:440px;width:100%;padding:22px}
