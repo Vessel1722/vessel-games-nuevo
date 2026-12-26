@@ -675,6 +675,10 @@ async function smmAccion(b,accion){
 let smmBlocks=$derived(selected?smmBlocksOf(selected):[]);
 let selProfit=$derived(selected?profitOf(selected,costoMap):null);
 let selCod=$derived((selected?.items||[]).map(x=>({x,slug:slugCod(x)})).filter(y=>y.slug));
+/* Datos de entrega del pedido como filas etiqueta: valor (diseño
+   E): el delivery_data crudo se parte por saltos de línea o por
+   « / » y cada parte por su primer «:» o «=». */
+let ddRows=$derived.by(()=>{const partes=(selected?.delivery_data||'').split(/\n|\s\/\s/).map(s=>s.trim()).filter(Boolean);return partes.map(p=>{const idx=[p.indexOf(':'),p.indexOf('=')].filter(x=>x>0);if(!idx.length)return{label:'',value:p};const i=Math.min(...idx);return{label:p.slice(0,i).trim(),value:p.slice(i+1).trim()}})});
 let dfilter=$state('todos');
 function matchQ(o){
  if(!q.trim())return true;const s=q.trim().toLowerCase().replace(/^#/,'');
@@ -1775,9 +1779,10 @@ async function setTiendaEstado(on){
  <select bind:value={dfilter}><option value="todos">Toda entrega</option><option value="manual">Manual</option><option value="kinguin">API Kinguin</option><option value="smmturk">SMMTurk</option></select>
  <select bind:value={pfilter}><option value="todos">Todo pago</option><option value="BBVA">BBVA</option><option value="OXXO">OXXO</option><option value="Binance">Binance</option><option value="Sin identificar">Sin identificar</option></select>
  <button class="viewbtn" onclick={exportCSV}>Exportar CSV</button>
- <span class="count">{visibleOrders.length} visibles · {orders.length} cargados{#if ordTotal} de {ordTotal}{/if}</span></div>
+ <span class="count">{visibleOrders.length} visibles · {orders.length} cargados{#if ordTotal}{' de '+ordTotal}{/if}</span></div>
  <div class="bj-grid" class:has-sel={!!selected}>
   <div class="bj-list">
+   <p class="bj-title">Pedidos</p>
    {#each visibleOrders as o}<button class="order-card" class:on={selected?.id===o.id} onclick={()=>openOrder(o)}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)} · {o.status} · entrega {methodLabel[methodOf(o)]}{#if o.unread_admin} · sin leer{/if}</small></span><b>{money(o.total)}</b></button>
  {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
    {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos ('+orders.length+' de '+ordTotal+')'}</button>{/if}
@@ -1787,12 +1792,8 @@ async function setTiendaEstado(on){
   <button class="link-btn od-back" onclick={()=>selected=null}>← Bandeja</button>
   <div class="order-detail">
   {#snippet sumSpans()}
-    <span class="od-folio">Pedido #{selected.id}</span>
-    <span class="od-pill od-{selected.status}">{selected.status}</span>
-    <span class="od-total">{money(selected.total)}</span>
-    <span class="od-cli">{selected.customer_name||selected.client_name} · {selected.customer_phone||selected.client_phone||'sin teléfono'}</span>
-    <span class="od-prod">{selected.items?.[0]?.title||selected.product_title||'Pedido'}{#if selected.items?.[0]?.option} · {selected.items[0].option}{/if}</span>
-    <span class="od-meta">{when(selected.created_at)} · Pago: <b>{payMethodOf(selected)}</b> · Entrega: <b>{methodLabel[methodOf(selected)]}</b>{#if selected.customer_email} · {selected.customer_email}{/if}</span>
+    <span class="od-l1"><span class="od-folio">Pedido #{selected.id}</span><span class="od-pill od-{selected.status}">{selected.status}</span><span class="od-total">{money(selected.total)}</span><span class="od-cli">{selected.customer_name||selected.client_name} · {selected.customer_phone||selected.client_phone||'sin teléfono'}</span></span>
+    <span class="od-l2"><span class="od-prod">{selected.items?.[0]?.title||selected.product_title||'Pedido'}{#if selected.items?.[0]?.option} · {selected.items[0].option}{/if}</span><span class="od-meta">{when(selected.created_at)} · Pago: <b>{payMethodOf(selected)}</b> · Entrega: <b>{methodLabel[methodOf(selected)]}</b>{#if selected.customer_email} · {selected.customer_email}{/if}</span></span>
   {/snippet}
   {#snippet accionesBtns()}
     {#if selected.status==='pendiente'}<button class="add buy" onclick={()=>setStatus('proceso')}>Pago verificado → Proceso</button>{/if}
@@ -1807,8 +1808,10 @@ async function setTiendaEstado(on){
   {/snippet}
   {#snippet bloqueDatos()}
 {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
+{#each ddRows as r}<div class="drow">{#if r.label}<span>{r.label}:</span> {/if}<b>{r.value}</b></div>{/each}
+  {/snippet}
+  {#snippet bloqueCosto()}
   {#if selCod.length}
-  <h4>Costo y ganancia</h4>
   {#if !costoMap}<p class="desc">Cargando costos Kinguin…</p>
   {:else}
   {#each selCod as y}
@@ -1819,7 +1822,6 @@ async function setTiendaEstado(on){
   {:else}<p class="desc">Ningún código de este pedido tiene costo Kinguin cargado: la ganancia no se puede calcular y no se estima.</p>{/if}
   {/if}
   {:else}<p class="desc">Costo: sin registro — este pedido no trae juegos en código; la ganancia solo se calcula en códigos Xbox con costo Kinguin cargado.</p>{/if}
-  {#if selected.delivery_data}<p class="desc" style="white-space:pre-line"><b>Datos:</b> {selected.delivery_data}</p>{/if}
   {/snippet}
   {#snippet bloqueSMM()}
 {#each smmBlocks as b}
@@ -1859,7 +1861,7 @@ async function setTiendaEstado(on){
   {/if}
   {/snippet}
   {#snippet bloqueComprobante()}
-  <button class="od-thumb" onclick={()=>proofBig=true}><img src={proof} alt="Comprobante de pago"><span>Toca para ampliar</span></button>
+  <div class="od-proof-flex"><button class="od-thumb" onclick={()=>proofBig=true}><img src={proof} alt="Comprobante de pago"><span>Toca para ampliar</span></button><div class="od-proof-txt"><b>{payMethodOf(selected)}</b><br>{when(selected.created_at)}<p class="desc">Clic en la miniatura para verlo grande.</p></div></div>
   {/snippet}
   {#snippet bloqueEntregar()}
   <label class="field">Entregar código / datos<textarea rows="3" bind:value={deliverText} placeholder="Código, cuenta o instrucciones para el cliente"></textarea></label>
@@ -1867,13 +1869,13 @@ async function setTiendaEstado(on){
   {/snippet}
   <div class="od-head">
    <div class="od-sum">{@render sumSpans()}</div>
-   <div class="od-actions">{@render accionesBtns()}</div>
-   <div class="od-metodo"><span class="od-metodo-label">Método de entrega:</span>{@render metodoBtns()}</div>
+   <div class="od-line">{@render accionesBtns()}{@render metodoBtns()}</div>
   </div>
   <div class="odE-grid">
-   <div class="odE-card"><h4>Datos y costo</h4>{@render bloqueDatos()}</div>
+   <div class="odE-card"><h4>Datos de entrega</h4>{@render bloqueDatos()}</div>
    {#if proof}<div class="odE-card"><h4>Comprobante</h4>{@render bloqueComprobante()}</div>{/if}
    {#if smmBlocks.length}<div class="odE-card"><h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}</div>{/if}
+   <div class="odE-card"><h4>Costo y ganancia</h4>{@render bloqueCosto()}</div>
    <div class="odE-card full"><h4>Entregar al cliente</h4>
     {@render bloqueEntregar()}
     <div class="plantillas">
@@ -2406,7 +2408,7 @@ async function setTiendaEstado(on){
    misma pantalla. En móvil se alternan: lista o detalle, con
    botón de volver. */
 .bj-grid{display:grid;grid-template-columns:342px minmax(0,1fr);gap:18px;align-items:start}
-.bj-list{display:grid;gap:9px;align-content:start}
+.bj-list{display:grid;gap:9px;align-content:start;grid-template-columns:minmax(0,1fr)}
 .bj-list .order-card{margin:0}
 .order-card.on{border-color:var(--pur,#7c3aed);background:#171230}
 .bj-empty{padding:26px}
@@ -2414,11 +2416,37 @@ async function setTiendaEstado(on){
 /* En el diseño E el encabezado del detalle NO va pegado: con la
    lista al lado, las acciones ya quedan a la vista al abrir el
    pedido, y el sticky tapaba los chips de mensajes al bajar. */
-.bj-det .od-head{position:static}
-.odE-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+/* Ajuste a la maqueta E aprobada (2026-12-25): el encabezado va
+   ABIERTO sobre el fondo (sin tarjeta), las acciones y el método
+   en una sola línea fluida, y las tarjetas con el aire de la
+   maqueta (padding amplio, títulos sin margen extra). */
+.bj-det .od-head{position:static;background:transparent;border:none;padding:2px 2px 4px;margin-bottom:14px;box-shadow:none}
+.bj-list .order-card>span{min-width:0}
+.bj-list,.bj-det{min-width:0}
+.bj-list .order-card{box-sizing:border-box}
+.bj-list .order-card b{flex:none}
+.od-thumb img{object-fit:contain;background:#0b0d16}
+.od-line{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.od-line .od-metodo-label{margin-left:6px}
+.bj-title{font-weight:800;font-size:15px;margin:2px 0 4px}
+.bj-det .order-detail{background:transparent;border:none;padding:0;border-radius:0}
+.od-l1{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.od-l2{display:flex;gap:8px;flex-wrap:wrap;margin-top:5px;color:var(--mut,#9aa3c0);font-size:14px;align-items:baseline}
+.od-l2 .od-prod{color:#c9cede;font-weight:700}
+.drow{display:block;padding:5px 0;border-bottom:1px dashed #1c1f2e}
+.drow:last-child{border-bottom:none}
+.drow span{color:var(--mut,#9aa3c0)}
+.drow b{font-weight:600;overflow-wrap:anywhere}
+.od-proof-flex{display:flex;gap:14px;align-items:flex-start}
+.od-proof-flex .od-thumb{width:112px;flex:none}
+.od-proof-txt{font-size:14px}
+.od-proof-txt .desc{margin-top:6px}
+.odE-card .row b,.bj-list .order-card>b{white-space:nowrap}
+.odE-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
 .odE-grid .full{grid-column:1/-1}
-.odE-card{background:#10121c;border:1px solid var(--line,#2a2a38);border-radius:14px;padding:4px 16px 14px;min-width:0}
-.odE-card h4:first-child{margin-top:10px}
+.odE-card{background:#10121c;border:1px solid var(--line,#2a2a38);border-radius:16px;padding:18px 20px;min-width:0}
+.odE-card h4{margin:0 0 10px;font-size:15px}
+.odE-card h4:not(:first-child){margin-top:16px}
 @media(min-width:901px){.bj-list{position:sticky;top:70px;max-height:calc(100vh - 88px);overflow:auto;padding-right:2px}}
 @media(max-width:900px){
  .bj-grid{grid-template-columns:1fr}
