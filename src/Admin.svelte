@@ -730,7 +730,7 @@ function exportCSV(){
 }
 let noteText=$state(''),noteBusy=$state(false),noteErr=$state(''),noteOk=$state('');
 let corrMode=$state(false),corr=$state(null),corrBusy=$state(false),corrErr=$state('');
-async function openOrder(o){selected=o;proof='';proofBig=false;odTab='resumen';deliveryMethod=methodOf(o);smmTrack={};loadCostos();
+async function openOrder(o){selected=o;proof='';proofBig=false;odTab='resumen';cargarPlantillas();deliveryMethod=methodOf(o);smmTrack={};loadCostos();
  noteText=o.admin_notes||'';noteErr='';noteOk='';corrMode=false;corr=null;corrErr='';
  try{const c=await sb();const {data}=await c.from('orders').select('proof_data_url,proof_file_name').eq('id',o.id).maybeSingle();proof=data?.proof_data_url||''}catch{}}
 /* Nota interna del pedido (columna admin_notes): la guarda el
@@ -819,6 +819,21 @@ function resolverConfirm(v){const c=confirmPendiente;confirmPendiente=null;if(c)
    elige por letra; el elegido queda y el conmutador se retira. */
 function setOdDesign(d){odDesign=d;try{localStorage.setItem('vg_od_design',d)}catch{}}
 try{const d0=localStorage.getItem('vg_od_design');if(d0==='A'||d0==='B'||d0==='C')odDesign=d0}catch{}
+/* Mensajes precargados para el chat del pedido (2026-12-25, pedido
+   de Miguel): chips que dejan el texto puesto en la caja del chat
+   sin enviarlo solo. La lista vive en vg_site_config (clave
+   chat_plantillas), editable desde el mismo detalle del pedido;
+   sin fila en la base se usan las de fábrica. */
+const PLANTILLAS_DEF=['Pedido recibido ✅ Estamos verificando tu pago.','Su pedido está en proceso.','Tu pedido ya fue entregado ✅ ¡Gracias por tu compra!','¿Me confirmas el dato de entrega (ID o link), por favor?','En un momento te atendemos.'];
+let plantillas=$state([...PLANTILLAS_DEF]),plantillasEdit=$state(false),plantillasText=$state(''),plantillasMsg=$state(''),chatPreset=$state(null);
+function usarPlantilla(t){chatPreset={msg:t,n:Date.now()}}
+async function cargarPlantillas(){try{const v=await cfgLoad('chat_plantillas');if(Array.isArray(v)){const limpias=v.filter(x=>typeof x==='string'&&x.trim());if(limpias.length)plantillas=limpias}}catch{}}
+async function guardarPlantillas(){
+ const out=plantillasText.split('\n').map(s=>s.trim()).filter(Boolean);
+ if(!out.length){plantillasMsg='Deja al menos un mensaje en la lista.';return}
+ try{await cfgSave('chat_plantillas',out,'Mensajes precargados del chat: '+out.length+' mensajes');plantillas=out;plantillasEdit=false;plantillasMsg='Mensajes guardados: ya salen como chips junto al chat.'}
+ catch(e){plantillasMsg='No se pudo guardar: '+(e.message||'error')}
+}
 async function setStatus(status){
  if(status==='proceso'){
   /* Redes con envío automático (v45): pasar a «proceso» ES la
@@ -1761,7 +1776,15 @@ async function setTiendaEstado(on){
  <select bind:value={pfilter}><option value="todos">Todo pago</option><option value="BBVA">BBVA</option><option value="OXXO">OXXO</option><option value="Binance">Binance</option><option value="Sin identificar">Sin identificar</option></select>
  <button class="viewbtn" onclick={exportCSV}>Exportar CSV</button>
  <span class="count">{visibleOrders.length} visibles · {orders.length} cargados{#if ordTotal} de {ordTotal}{/if}</span></div>
- {#if selected}<button class="link-btn" onclick={()=>selected=null}>← Bandeja</button>
+ <div class="bj-grid" class:has-sel={!!selected}>
+  <div class="bj-list">
+   {#each visibleOrders as o}<button class="order-card" class:on={selected?.id===o.id} onclick={()=>openOrder(o)}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)} · {o.status} · entrega {methodLabel[methodOf(o)]}{#if o.unread_admin} · sin leer{/if}</small></span><b>{money(o.total)}</b></button>
+ {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
+   {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos ('+orders.length+' de '+ordTotal+')'}</button>{/if}
+  </div>
+  <div class="bj-det">
+  {#if selected}
+  <button class="link-btn od-back" onclick={()=>selected=null}>← Bandeja</button>
   <div class="order-detail">
   {#snippet sumSpans()}
     <span class="od-folio">Pedido #{selected.id}</span>
@@ -1842,95 +1865,37 @@ async function setTiendaEstado(on){
   <label class="field">Entregar código / datos<textarea rows="3" bind:value={deliverText} placeholder="Código, cuenta o instrucciones para el cliente"></textarea></label>
   <button class="add buy" disabled={busy||!deliverText.trim()} onclick={deliver}>Enviar entrega al chat</button>
   {/snippet}
-  <div class="od-switch"><span>Diseño del detalle · vista previa para elegir:</span>
-   <button class:on={odDesign==='A'} onclick={()=>setOdDesign('A')}>A · Acordeón</button>
-   <button class:on={odDesign==='B'} onclick={()=>setOdDesign('B')}>B · Pestañas</button>
-   <button class:on={odDesign==='C'} onclick={()=>setOdDesign('C')}>C · Riel lateral</button>
-  </div>
-  {#if odDesign==='A'}
   <div class="od-head">
    <div class="od-sum">{@render sumSpans()}</div>
    <div class="od-actions">{@render accionesBtns()}</div>
    <div class="od-metodo"><span class="od-metodo-label">Método de entrega:</span>{@render metodoBtns()}</div>
   </div>
-  <div class="odA-acc">
-   <button class="odA-head" onclick={()=>odAcc.datos=!odAcc.datos}><b>Datos y costo</b><span>{odAcc.datos?'▾':'▸'}</span></button>
-   {#if odAcc.datos}<div class="odA-body">{@render bloqueDatos()}</div>{/if}
-   {#if smmBlocks.length}
-   <button class="odA-head" onclick={()=>odAcc.smm=!odAcc.smm}><b>Seguimiento SMMTurk</b><span>{odAcc.smm?'▾':'▸'}</span></button>
-   {#if odAcc.smm}<div class="odA-body">{@render bloqueSMM()}</div>{/if}
-   {/if}
-   {#if proof}
-   <button class="odA-head" onclick={()=>odAcc.comp=!odAcc.comp}><b>Comprobante</b><span>{odAcc.comp?'▾':'▸'}</span></button>
-   {#if odAcc.comp}<div class="odA-body">{@render bloqueComprobante()}</div>{/if}
-   {/if}
-   <button class="odA-head" onclick={()=>odAcc.entrega=!odAcc.entrega}><b>Entregar y chat</b><span>{odAcc.entrega?'▾':'▸'}</span></button>
-   {#if odAcc.entrega}<div class="odA-body">{@render bloqueEntregar()}<Chat type="order" refId={selected.id} {user} {profile} admin={true}/></div>{/if}
-   <button class="odA-head" onclick={()=>odAcc.nota=!odAcc.nota}><b>Nota interna</b><span>{odAcc.nota?'▾':'▸'}</span></button>
-   {#if odAcc.nota}<div class="odA-body">{@render bloqueNota()}</div>{/if}
-   <button class="odA-head" onclick={()=>odAcc.corr=!odAcc.corr}><b>Corregir pedido</b><span>{odAcc.corr?'▾':'▸'}</span></button>
-   {#if odAcc.corr}<div class="odA-body">{@render bloqueCorregir()}</div>{/if}
-  </div>
-  {:else if odDesign==='B'}
-  <div class="odB-bar">
-   <div class="od-sum">{@render sumSpans()}</div>
-   <div class="od-actions">{@render accionesBtns()}</div>
-   <div class="odB-tabs">
-    <button class:on={odTab==='resumen'} onclick={()=>odTab='resumen'}>Resumen</button>
-    <button class:on={odTab==='entrega'} onclick={()=>odTab='entrega'}>Entrega</button>
-    <button class:on={odTab==='chat'} onclick={()=>odTab='chat'}>Chat</button>
-   </div>
-  </div>
-  {#if odTab==='resumen'}
-  <div class="odB-panel">
-   {@render bloqueDatos()}
-   {#if smmBlocks.length}<h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}{/if}
-   {#if proof}<h4>Comprobante</h4>{@render bloqueComprobante()}{/if}
-  </div>
-  {:else if odTab==='entrega'}
-  <div class="odB-panel">
-   <h4>Método de entrega</h4>
-   <div class="od-metodo">{@render metodoBtns()}</div>
-   <h4>Entregar al cliente</h4>
-   {@render bloqueEntregar()}
-   <h4>Nota interna</h4>
-   {@render bloqueNota()}
-   <h4>Corregir pedido</h4>
-   {@render bloqueCorregir()}
-  </div>
-  {:else}
-  <div class="odB-panel"><Chat type="order" refId={selected.id} {user} {profile} admin={true}/></div>
-  {/if}
-  {:else}
-  <div class="odC-grid">
-   <div class="odC-main">
-    <h4>Datos y costo</h4>
-    {@render bloqueDatos()}
-    {#if smmBlocks.length}<h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}{/if}
-    <h4>Entregar al cliente</h4>
+  <div class="odE-grid">
+   <div class="odE-card"><h4>Datos y costo</h4>{@render bloqueDatos()}</div>
+   {#if proof}<div class="odE-card"><h4>Comprobante</h4>{@render bloqueComprobante()}</div>{/if}
+   {#if smmBlocks.length}<div class="odE-card"><h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}</div>{/if}
+   <div class="odE-card full"><h4>Entregar al cliente</h4>
     {@render bloqueEntregar()}
-    <Chat type="order" refId={selected.id} {user} {profile} admin={true}/>
-    <h4>Nota interna</h4>
-    {@render bloqueNota()}
-    <h4>Corregir pedido</h4>
-    {@render bloqueCorregir()}
-   </div>
-   <aside class="odC-rail">
-    <div class="odC-card">
-     <div class="od-sum">{@render sumSpans()}</div>
-     <div class="odC-actions">{@render accionesBtns()}</div>
-     <p class="odC-met-label">Método de entrega</p>
-     <div class="odC-met">{@render metodoBtns()}</div>
-     {#if proof}<p class="odC-met-label">Comprobante</p>{@render bloqueComprobante()}{/if}
+    <div class="plantillas">
+     <p class="plantillas-label">Mensajes rápidos — toca uno y queda escrito en el chat, listo para enviar:</p>
+     <div class="plantillas-chips">{#each plantillas as p}<button class="pchip" onclick={()=>usarPlantilla(p)}>{p}</button>{/each}<button class="pchip edit" onclick={()=>{plantillasText=plantillas.join('\n');plantillasEdit=!plantillasEdit;plantillasMsg=''}}>✎ Editar mensajes</button></div>
+     {#if plantillasEdit}
+     <label class="field">Mensajes precargados (uno por línea)<textarea rows="6" bind:value={plantillasText}></textarea></label>
+     <div class="checkout-actions"><button class="add" onclick={guardarPlantillas}>Guardar mensajes</button><button class="viewbtn" onclick={()=>plantillasEdit=false}>Cancelar</button></div>
+     {/if}
+     {#if plantillasMsg}<p class="desc">{plantillasMsg}</p>{/if}
     </div>
-   </aside>
+    <Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/>
+   </div>
+   <div class="odE-card full"><h4>Nota interna</h4>{@render bloqueNota()}<h4>Corregir pedido</h4>{@render bloqueCorregir()}</div>
   </div>
-  {/if}
   {#if proofBig&&proof}<div class="od-lightbox" role="button" tabindex="-1" aria-label="Cerrar comprobante" onclick={()=>proofBig=false}><img src={proof} alt="Comprobante de pago ampliado"></div>{/if}
   </div>
- {:else}{#each visibleOrders as o}<button class="order-card" onclick={()=>openOrder(o)}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)} · {o.status} · entrega {methodLabel[methodOf(o)]}{#if o.unread_admin} · sin leer{/if}</small></span><b>{money(o.total)}</b></button>
- {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
- {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos ('+orders.length+' de '+ordTotal+')'}</button>{/if}{/if}
+  {:else}
+  <div class="order-detail bj-empty"><p class="desc">Elige un pedido de la lista para ver su detalle aquí mismo: autorizar, comprobante, entrega y chat, sin salir de la Bandeja.</p></div>
+  {/if}
+  </div>
+ </div>
 {:else if tab==='secciones'}
  <div class="sec-edit">
  <h3>Secciones</h3><p class="tab-sub">Elige la sección: cada editor guarda en la misma fuente que la tienda lee. Si un guardado no se aplica, verás el error aquí en vez de un «Guardado» falso.</p>
@@ -2436,6 +2401,35 @@ async function setTiendaEstado(on){
 .odC-met{display:grid;gap:6px}
 .odC-met button{width:100%}
 @media(max-width:900px){.odC-grid{grid-template-columns:1fr;grid-template-areas:"rail" "main"}.odB-bar{top:60px}.odC-card{top:60px}}
+/* Diseño E (elegido por Miguel, 2026-12-25): Bandeja en dos
+   paneles — lista a la izquierda y detalle a la derecha en la
+   misma pantalla. En móvil se alternan: lista o detalle, con
+   botón de volver. */
+.bj-grid{display:grid;grid-template-columns:342px minmax(0,1fr);gap:18px;align-items:start}
+.bj-list{display:grid;gap:9px;align-content:start}
+.bj-list .order-card{margin:0}
+.order-card.on{border-color:var(--pur,#7c3aed);background:#171230}
+.bj-empty{padding:26px}
+.od-back{display:none}
+.odE-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.odE-grid .full{grid-column:1/-1}
+.odE-card{background:#10121c;border:1px solid var(--line,#2a2a38);border-radius:14px;padding:4px 16px 14px;min-width:0}
+.odE-card h4:first-child{margin-top:10px}
+@media(min-width:901px){.bj-list{position:sticky;top:70px;max-height:calc(100vh - 88px);overflow:auto;padding-right:2px}}
+@media(max-width:900px){
+ .bj-grid{grid-template-columns:1fr}
+ .bj-grid.has-sel .bj-list{display:none}
+ .bj-grid:not(.has-sel) .bj-det{display:none}
+ .od-back{display:inline-block;margin-bottom:10px}
+ .odE-grid{grid-template-columns:1fr}
+}
+/* Mensajes precargados del chat del pedido. */
+.plantillas{margin:14px 0 6px;border-top:1px dashed var(--line,#2a2a38);padding-top:12px}
+.plantillas-label{font-size:13px;color:var(--mut,#9aa3c0);font-weight:700;margin-bottom:8px}
+.plantillas-chips{display:flex;gap:6px;flex-wrap:wrap}
+.pchip{font:inherit;font-size:13px;font-weight:700;padding:7px 12px;border-radius:999px;border:1px solid var(--line,#2a2a38);background:#171a29;color:inherit;cursor:pointer;text-align:left}
+.pchip:hover{border-color:var(--pur,#7c3aed)}
+.pchip.edit{border-style:dashed;color:var(--mut,#9aa3c0)}
 /* Diálogo de confirmación propio del panel (paso a proceso). */
 .vgcf-back{position:fixed;inset:0;background:#030208b8;z-index:300;display:grid;place-items:center;padding:18px}
 .vgcf-box{background:#11131f;border:1px solid var(--line,#2a2a38);border-radius:16px;max-width:440px;width:100%;padding:22px}
