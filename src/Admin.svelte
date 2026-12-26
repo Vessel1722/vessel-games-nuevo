@@ -678,7 +678,27 @@ let selCod=$derived((selected?.items||[]).map(x=>({x,slug:slugCod(x)})).filter(y
 /* Datos de entrega del pedido como filas etiqueta: valor (diseño
    E): el delivery_data crudo se parte por saltos de línea o por
    « / » y cada parte por su primer «:» o «=». */
-let ddRows=$derived.by(()=>{const partes=(selected?.delivery_data||'').split(/\n|\s\/\s/).map(s=>s.trim()).filter(Boolean);return partes.map(p=>{const idx=[p.indexOf(':'),p.indexOf('=')].filter(x=>x>0);if(!idx.length)return{label:'',value:p};const i=Math.min(...idx);return{label:p.slice(0,i).trim(),value:p.slice(i+1).trim()}})});
+function ddRowsOf(o){const partes=(o?.delivery_data||'').split(/\n|\s\/\s/).map(s=>s.trim()).filter(Boolean);return partes.map(p=>{const idx=[p.indexOf(':'),p.indexOf('=')].filter(x=>x>0);if(!idx.length)return{label:'',value:p};const i=Math.min(...idx);return{label:p.slice(0,i).trim(),value:p.slice(i+1).trim()}})}
+let ddRows=$derived(selected?ddRowsOf(selected):[]);
+/* Vistas de la Bandeja (2026-12-25): E dos paneles (elegida por
+   Miguel) + G tipo correo, H tarjetas completas e I cola de
+   trabajo, pensadas para revisar y entregar más rápido. La vista
+   se recuerda en este equipo. */
+let bjView=$state('E');
+try{const v0=localStorage.getItem('vg_bj_view');if(v0==='E'||v0==='G'||v0==='H'||v0==='I')bjView=v0}catch{}
+function setBjView(v){bjView=v;try{localStorage.setItem('vg_bj_view',v)}catch{};if(v==='I'){colaIdx=0;if(colaActual)openOrder(colaActual)}}
+function quickStatus(o,st){openOrder(o);setStatus(st)}
+/* Cola de trabajo (vista I): pendientes del más viejo al más nuevo. */
+let colaIdx=$state(0);
+let cola=$derived(orders.filter(o=>o.status==='pendiente').slice().sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)));
+let colaActual=$derived(cola.length?cola[Math.min(colaIdx,cola.length-1)]:null);
+function saltarCola(){if(!cola.length)return;colaIdx=Math.min(colaIdx+1,cola.length-1);if(colaActual)openOrder(colaActual)}
+async function entregarYSiguiente(){if(!colaActual)return;await deliver();await new Promise(r=>setTimeout(r,450));if(colaActual)openOrder(colaActual)}
+/* Vista H (tarjetas completas): estado por pedido. */
+let hText=$state({}),hChat=$state({}),hProof=$state({}),hLightbox=$state('');
+async function verComprobanteH(o){try{const c=await sb();const {data}=await c.from('orders').select('proof_data_url,proof_file_name').eq('id',o.id).maybeSingle();if(data?.proof_data_url)hProof[o.id]=data.proof_data_url}catch{}}
+function entregarH(o){openOrder(o);deliverText=hText[o.id]||'';deliver()}
+function metodoH(o,m){openOrder(o);deliveryMethod=m;saveDeliveryMethod()};
 let dfilter=$state('todos');
 function matchQ(o){
  if(!q.trim())return true;const s=q.trim().toLowerCase().replace(/^#/,'');
@@ -1780,18 +1800,7 @@ async function setTiendaEstado(on){
  <select bind:value={pfilter}><option value="todos">Todo pago</option><option value="BBVA">BBVA</option><option value="OXXO">OXXO</option><option value="Binance">Binance</option><option value="Sin identificar">Sin identificar</option></select>
  <button class="viewbtn" onclick={exportCSV}>Exportar CSV</button>
  <span class="count">{visibleOrders.length} visibles · {orders.length} cargados{#if ordTotal}{' de '+ordTotal}{/if}</span></div>
- <div class="bj-grid" class:has-sel={!!selected}>
-  <div class="bj-list">
-   <p class="bj-title">Pedidos</p>
-   {#each visibleOrders as o}<button class="order-card" class:on={selected?.id===o.id} onclick={()=>openOrder(o)}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)} · {o.status} · entrega {methodLabel[methodOf(o)]}{#if o.unread_admin} · sin leer{/if}</small></span><b>{money(o.total)}</b></button>
- {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
-   {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos ('+orders.length+' de '+ordTotal+')'}</button>{/if}
-  </div>
-  <div class="bj-det">
-  {#if selected}
-  <button class="link-btn od-back" onclick={()=>selected=null}>← Bandeja</button>
-  <div class="order-detail">
-  {#snippet sumSpans()}
+ {#snippet sumSpans()}
     <span class="od-l1"><span class="od-folio">Pedido #{selected.id}</span><span class="od-pill od-{selected.status}">{selected.status}</span><span class="od-total">{money(selected.total)}</span><span class="od-cli">{selected.customer_name||selected.client_name} · {selected.customer_phone||selected.client_phone||'sin teléfono'}</span></span>
     <span class="od-l2"><span class="od-prod">{selected.items?.[0]?.title||selected.product_title||'Pedido'}{#if selected.items?.[0]?.option} · {selected.items[0].option}{/if}</span><span class="od-meta">{when(selected.created_at)} · Pago: <b>{payMethodOf(selected)}</b> · Entrega: <b>{methodLabel[methodOf(selected)]}</b>{#if selected.customer_email} · {selected.customer_email}{/if}</span></span>
   {/snippet}
@@ -1867,7 +1876,10 @@ async function setTiendaEstado(on){
   <label class="field">Entregar código / datos<textarea rows="3" bind:value={deliverText} placeholder="Código, cuenta o instrucciones para el cliente"></textarea></label>
   <button class="add buy" disabled={busy||!deliverText.trim()} onclick={deliver}>Enviar entrega al chat</button>
   {/snippet}
-  <div class="od-head">
+{#snippet detalleE(conVolver)}
+{#if conVolver}<button class="link-btn od-back" onclick={()=>selected=null}>← Bandeja</button>{/if}
+<div class="order-detail">
+<div class="od-head">
    <div class="od-sum">{@render sumSpans()}</div>
    <div class="od-line">{@render accionesBtns()}{@render metodoBtns()}</div>
   </div>
@@ -1892,12 +1904,105 @@ async function setTiendaEstado(on){
    <div class="odE-card full"><h4>Nota interna</h4>{@render bloqueNota()}<h4>Corregir pedido</h4>{@render bloqueCorregir()}</div>
   </div>
   {#if proofBig&&proof}<div class="od-lightbox" role="button" tabindex="-1" aria-label="Cerrar comprobante" onclick={()=>proofBig=false}><img src={proof} alt="Comprobante de pago ampliado"></div>{/if}
+</div>
+{/snippet}
+<div class="bj-switch" role="group" aria-label="Vista de la bandeja">
+ <span class="bj-switch-label">Vista:</span>
+ <button class:on={bjView==='E'} onclick={()=>setBjView('E')}>Dos paneles</button>
+ <button class:on={bjView==='G'} onclick={()=>setBjView('G')}>Correo</button>
+ <button class:on={bjView==='H'} onclick={()=>setBjView('H')}>Tarjetas</button>
+ <button class:on={bjView==='I'} onclick={()=>setBjView('I')}>Cola</button>
+</div>
+{#if bjView==='E'}
+ <div class="bj-grid" class:has-sel={!!selected}>
+  <div class="bj-list">
+   <p class="bj-title">Pedidos</p>
+   {#each visibleOrders as o}<button class="order-card" class:on={selected?.id===o.id} onclick={()=>openOrder(o)}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)} · {o.status} · entrega {methodLabel[methodOf(o)]}{#if o.unread_admin} · sin leer{/if}</small></span><b>{money(o.total)}</b></button>
+ {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
+   {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos ('+orders.length+' de '+ordTotal+')'}</button>{/if}
   </div>
-  {:else}
-  <div class="order-detail bj-empty"><p class="desc">Elige un pedido de la lista para ver su detalle aquí mismo: autorizar, comprobante, entrega y chat, sin salir de la Bandeja.</p></div>
-  {/if}
+  <div class="bj-det">
+  {#if selected}{@render detalleE(true)}
+  {:else}<div class="order-detail bj-empty"><p class="desc">Elige un pedido de la lista para ver su detalle aquí mismo: autorizar, comprobante, entrega y chat, sin salir de la Bandeja.</p></div>{/if}
   </div>
  </div>
+{:else if bjView==='G'}
+ <div class="bjG" class:has-sel={!!selected}>
+  <div class="bjG-list">
+   {#each visibleOrders as o}
+   <div class="gRow" class:on={selected?.id===o.id}>
+    <button class="gRow-main" onclick={()=>openOrder(o)}>
+     <span class="gRow-l1"><b>#{o.id} · {o.items?.[0]?.title||o.product_title||'Pedido'}</b><span class="od-pill od-{o.status}">{o.status}</span><b class="gRow-total">{money(o.total)}</b></span>
+     <span class="gRow-l2">{o.customer_name||o.client_name||'Cliente'}{#if o.items?.[0]?.option} · {o.items[0].option}{/if} · Pago: {payMethodOf(o)} · Entrega: {methodLabel[methodOf(o)]} · {when(o.created_at)}</span>
+    </button>
+    <span class="gRow-actions">
+     {#if o.status==='pendiente'}<button class="mini buy" onclick={()=>quickStatus(o,'proceso')}>Proceso</button>{/if}
+     {#if o.status==='proceso'}<button class="mini" onclick={()=>quickStatus(o,'entregado')}>Entregado</button>{/if}
+    </span>
+   </div>
+   {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
+   {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos ('+orders.length+' de '+ordTotal+')'}</button>{/if}
+  </div>
+  <div class="bj-det">
+  {#if selected}{@render detalleE(true)}
+  {:else}<div class="order-detail bj-empty"><p class="desc">Vista previa: elige un pedido de la lista. Los datos clave ya se ven en cada fila y Proceso / Entregado se pulsan sin abrir.</p></div>{/if}
+  </div>
+ </div>
+{:else if bjView==='H'}
+ <div class="bjH">
+  {#each visibleOrders as o}
+  <article class="hCard">
+   <div class="hHead">
+    <span class="od-folio">Pedido #{o.id}</span><span class="od-pill od-{o.status}">{o.status}</span><span class="od-total">{money(o.total)}</span>
+    <span class="hMeta">{o.customer_name||o.client_name||'Cliente'} · {o.items?.[0]?.title||o.product_title||'Pedido'}{#if o.items?.[0]?.option} · {o.items[0].option}{/if} · {when(o.created_at)} · Pago: <b>{payMethodOf(o)}</b> · Entrega: <b>{methodLabel[methodOf(o)]}</b>{#if o.customer_email} · {o.customer_email}{/if}</span>
+   </div>
+   <div class="hGrid">
+    <div class="hBlock"><h4>Datos de entrega</h4>
+     {#each o.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
+     {#each ddRowsOf(o) as r}<div class="drow">{#if r.label}<span>{r.label}:</span> {/if}<b>{r.value}</b></div>{/each}
+     {#if profitOf(o,costoMap)&&profitOf(o,costoMap).nCosto}<p class="desc">Ganancia en códigos con costo: <b>{profitOf(o,costoMap).ganancia>=0?'+':''}{money(profitOf(o,costoMap).ganancia)}</b></p>{/if}
+    </div>
+    <div class="hBlock"><h4>Comprobante</h4>
+     {#if hProof[o.id]}<div class="od-proof-flex"><button class="od-thumb" onclick={()=>hLightbox=hProof[o.id]}><img src={hProof[o.id]} alt="Comprobante de pago"><span>Toca para ampliar</span></button><div class="od-proof-txt"><b>{payMethodOf(o)}</b><br>{when(o.created_at)}</div></div>
+     {:else}<button class="viewbtn" onclick={()=>verComprobanteH(o)}>Ver comprobante</button>{/if}
+    </div>
+    {#if smmBlocksOf(o).length}<div class="hBlock"><h4>Seguimiento SMMTurk</h4>
+     {#each smmBlocksOf(o) as b}<p class="desc"><b>Servicio {b.service} · cantidad {b.qty}</b><br>{#if b.oid}Orden SMMTurk #{b.oid} · {b.estadoLocal||'—'}{:else}Aún no enviado: se manda al pasar a proceso.{/if}</p>{/each}
+     <button class="viewbtn" onclick={()=>{openOrder(o);setBjView('E')}}>Estado / Refill / Cancelar en Dos paneles →</button>
+    </div>{/if}
+    <div class="hBlock hEntrega"><h4>Entregar</h4>
+     <div class="od-line"><span class="od-metodo-label">Método:</span>{#each ['manual','kinguin','smmturk'] as m}<button class="pay-method mini" class:on={methodOf(o)===m} onclick={()=>metodoH(o,m)}><b>{methodLabel[m]}</b></button>{/each}</div>
+     <label class="field">Entregar código / datos<textarea rows="2" bind:value={hText[o.id]} placeholder="Código, cuenta o instrucciones para el cliente"></textarea></label>
+     <div class="plantillas-chips">{#each plantillas as p}<button class="pchip" onclick={()=>hText[o.id]=p}>{p}</button>{/each}</div>
+     <div class="checkout-actions">
+      {#if o.status==='pendiente'}<button class="add buy" onclick={()=>quickStatus(o,'proceso')}>Pago verificado → Proceso</button>{/if}
+      <button class="add buy" disabled={!hText[o.id]?.trim()} onclick={()=>entregarH(o)}>Enviar entrega y marcar entregado</button>
+      {#if o.status!=='entregado'&&o.status!=='cancelado'}<button class="viewbtn danger" onclick={()=>quickStatus(o,'cancelado')}>Cancelar</button>{/if}
+      <button class="viewbtn" onclick={()=>hChat[o.id]=!hChat[o.id]}>💬 Chat del pedido</button>
+     </div>
+     {#if hChat[o.id]}<Chat type="order" refId={o.id} {user} {profile} admin={true}/>{/if}
+     <p class="desc">Nota interna y corregir pedido: ábrelo en la vista Dos paneles.</p>
+    </div>
+   </div>
+  </article>
+  {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
+  {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos ('+orders.length+' de '+ordTotal+')'}</button>{/if}
+  {#if hLightbox}<div class="od-lightbox" role="button" tabindex="-1" aria-label="Cerrar comprobante" onclick={()=>hLightbox=''}><img src={hLightbox} alt="Comprobante de pago ampliado"></div>{/if}
+ </div>
+{:else}
+ <div class="bjI">
+  <div class="cola-bar">
+   <span><b>Cola de pendientes:</b> {cola.length} en espera{#if colaActual} · atendiendo el #{colaActual.id} ({when(colaActual.created_at)}){/if}</span>
+   <span class="cola-btns">
+    <button class="add buy" disabled={!colaActual} onclick={entregarYSiguiente}>Entregar y siguiente →</button>
+    <button class="viewbtn" disabled={!colaActual} onclick={saltarCola}>Saltar →</button>
+    <button class="viewbtn" onclick={()=>setBjView('E')}>Ver lista</button>
+   </span>
+  </div>
+  {#if colaActual}{@render detalleE(false)}
+  {:else}<div class="order-detail bj-empty"><p class="desc">🎉 Cola vacía: no hay pedidos pendientes por autorizar.</p></div>{/if}
+ </div>
+{/if}
 {:else if tab==='secciones'}
  <div class="sec-edit">
  <h3>Secciones</h3><p class="tab-sub">Elige la sección: cada editor guarda en la misma fuente que la tienda lee. Si un guardado no se aplica, verás el error aquí en vez de un «Guardado» falso.</p>
@@ -2442,6 +2547,7 @@ async function setTiendaEstado(on){
 .od-proof-txt{font-size:14px}
 .od-proof-txt .desc{margin-top:6px}
 .odE-card .row b,.bj-list .order-card>b{white-space:nowrap}
+.odE-card .row>span,.hBlock .row>span{min-width:0;overflow-wrap:anywhere}
 .odE-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
 .odE-grid .full{grid-column:1/-1}
 .odE-card{background:#10121c;border:1px solid var(--line,#2a2a38);border-radius:16px;padding:18px 20px;min-width:0}
@@ -2462,6 +2568,45 @@ async function setTiendaEstado(on){
 .pchip{font:inherit;font-size:13px;font-weight:700;padding:7px 12px;border-radius:999px;border:1px solid var(--line,#2a2a38);background:#171a29;color:inherit;cursor:pointer;text-align:left}
 .pchip:hover{border-color:var(--pur,#7c3aed)}
 .pchip.edit{border-style:dashed;color:var(--mut,#9aa3c0)}
+/* Conmutador de vistas de la Bandeja (E/G/H/I). */
+.bj-switch{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.bj-switch-label{font-size:13px;color:var(--mut,#9aa3c0);font-weight:700}
+.bj-switch button{font:inherit;font-size:13px;font-weight:800;padding:7px 13px;border-radius:999px;border:1px solid var(--line,#2a2a38);background:#12141f;color:inherit;cursor:pointer}
+.bj-switch button.on{background:var(--pur,#7c3aed);border-color:var(--pur,#7c3aed);color:#fff}
+/* G · Tipo correo: filas densas + vista previa. */
+.bjG{display:grid;grid-template-columns:minmax(340px,44%) minmax(0,1fr);gap:18px;align-items:start}
+.bjG-list{display:grid;gap:7px;align-content:start;grid-template-columns:minmax(0,1fr);min-width:0}
+@media(min-width:901px){.bjG-list{position:sticky;top:70px;max-height:calc(100vh - 88px);overflow:auto;padding-right:2px}}
+.gRow{display:flex;gap:8px;align-items:center;min-width:0;background:#10121c;border:1px solid var(--line,#2a2a38);border-radius:12px;padding:9px 11px}
+.gRow.on{border-color:var(--pur,#7c3aed);background:#171230}
+.gRow-main{flex:1;min-width:0;overflow:hidden;background:none;border:none;color:inherit;font:inherit;text-align:left;cursor:pointer;display:grid;gap:3px;padding:0}
+.gRow-l1{display:flex;gap:9px;align-items:center;min-width:0}
+.gRow-main>*{min-width:0}
+.gRow-l1 b:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gRow-total{margin-left:auto;white-space:nowrap}
+.gRow-l2{font-size:12.5px;color:var(--mut,#9aa3c0);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gRow-actions{display:flex;gap:6px;flex:none}
+.mini{font:inherit;font-size:12.5px;font-weight:800;padding:6px 11px;border-radius:9px;border:1px solid var(--line,#2a2a38);background:#171a29;color:#fff;cursor:pointer}
+.mini.buy{background:var(--pur,#7c3aed);border-color:var(--pur,#7c3aed)}
+/* H · Tarjetas completas sin detalle. */
+.bjH{display:grid;gap:14px}
+.hCard{background:#10121c;border:1px solid var(--line,#2a2a38);border-radius:16px;padding:16px 18px}
+.hHead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hMeta{color:var(--mut,#9aa3c0);font-size:13.5px}
+.hGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;align-items:start}
+.hBlock{background:#0c0e17;border:1px solid #1e2130;border-radius:12px;padding:12px 14px;min-width:0}
+.hBlock h4{margin:0 0 8px;font-size:14px}
+.hEntrega{grid-column:1/-1}
+/* I · Cola de trabajo. */
+.cola-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#10121c;border:1px solid var(--line,#2a2a38);border-radius:14px;padding:12px 16px;margin-bottom:14px}
+.cola-btns{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+@media(max-width:900px){
+ .bjG{grid-template-columns:1fr}
+ .bjG.has-sel .bjG-list{display:none}
+ .bjG:not(.has-sel) .bj-det{display:none}
+ .hGrid{grid-template-columns:1fr}
+ .gRow-l2{white-space:normal}
+}
 /* Diálogo de confirmación propio del panel (paso a proceso). */
 .vgcf-back{position:fixed;inset:0;background:#030208b8;z-index:300;display:grid;place-items:center;padding:18px}
 .vgcf-box{background:#11131f;border:1px solid var(--line,#2a2a38);border-radius:16px;max-width:440px;width:100%;padding:22px}
