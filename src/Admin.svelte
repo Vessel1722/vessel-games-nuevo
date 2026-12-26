@@ -684,9 +684,9 @@ let ddRows=$derived(selected?ddRowsOf(selected):[]);
    Miguel) + G tipo correo, H tarjetas completas e I cola de
    trabajo, pensadas para revisar y entregar más rápido. La vista
    se recuerda en este equipo. */
-let bjView=$state('E');
-try{const v0=localStorage.getItem('vg_bj_view');if(v0==='E'||v0==='J'||v0==='K'||v0==='L')bjView=v0}catch{}
-function setBjView(v){bjView=v;try{localStorage.setItem('vg_bj_view',v)}catch{};if(v==='I'){colaIdx=0;if(colaActual)openOrder(colaActual)}}
+let bjView=$state('M');
+try{const v0=localStorage.getItem('vg_bj_view');if(v0==='M'||v0==='E'||v0==='J'||v0==='K'||v0==='L')bjView=v0}catch{}
+function setBjView(v){bjView=v;try{localStorage.setItem('vg_bj_view',v)}catch{};if(v==='M')cargarPlantillas();if(v==='I'){colaIdx=0;if(colaActual)openOrder(colaActual)}}
 function quickStatus(o,st){openOrder(o);setStatus(st)}
 /* Cola de trabajo (vista I): pendientes del más viejo al más nuevo. */
 let colaIdx=$state(0);
@@ -696,6 +696,7 @@ function saltarCola(){if(!cola.length)return;colaIdx=Math.min(colaIdx+1,cola.len
 async function entregarYSiguiente(){if(!colaActual)return;await deliver();await new Promise(r=>setTimeout(r,450));if(colaActual)openOrder(colaActual)}
 /* Vista H (tarjetas completas): estado por pedido. */
 let hText=$state({}),hChat=$state({}),hProof=$state({}),hLightbox=$state('');
+let mMenu=$state(null),mChat=$state({});
 async function verComprobanteH(o){try{const c=await sb();const {data}=await c.from('orders').select('proof_data_url,proof_file_name').eq('id',o.id).maybeSingle();if(data?.proof_data_url)hProof[o.id]=data.proof_data_url}catch{}}
 function entregarH(o){openOrder(o);deliverText=hText[o.id]||'';deliver()}
 function metodoH(o,m){openOrder(o);deliveryMethod=m;saveDeliveryMethod()};
@@ -1909,12 +1910,75 @@ async function setTiendaEstado(on){
 {/snippet}
 <div class="bj-switch" role="group" aria-label="Vista de la bandeja">
  <span class="bj-switch-label">Vista:</span>
+ <button class:on={bjView==='M'} onclick={()=>setBjView('M')}>Nueva</button>
  <button class:on={bjView==='E'} onclick={()=>setBjView('E')}>Dos paneles</button>
  <button class:on={bjView==='J'} onclick={()=>setBjView('J')}>Kanban</button>
  <button class:on={bjView==='K'} onclick={()=>setBjView('K')}>Claro</button>
  <button class:on={bjView==='L'} onclick={()=>setBjView('L')}>Consola</button>
 </div>
-{#if bjView==='E'}
+{#if bjView==='M'}
+ <div class="bjM">
+  <div class="mCounts">
+   <div class="mStat"><b>{orders.filter(o=>o.status==='pendiente').length}</b><span>Pendientes</span></div>
+   <div class="mStat"><b>{orders.filter(o=>o.status==='proceso').length}</b><span>En proceso</span></div>
+   <div class="mStat"><b>{orders.filter(o=>o.status==='entregado'&&new Date(o.created_at).toDateString()===new Date().toDateString()).length}</b><span>Entregados hoy</span></div>
+   <p class="mCounts-note">Conteos sobre los pedidos cargados en la lista.</p>
+  </div>
+  {#each visibleOrders as o}
+  <article class="mRow">
+   <div class="mHead">
+    <div class="mHead-main">
+     <p class="mL1"><span class="mFolio">#{o.id}</span><span class="od-pill od-{o.status}">{o.status}</span><span class="mTotal">{money(o.total)}</span></p>
+     <p class="mProd">{o.items?.[0]?.title||o.product_title||'Pedido'}{#if o.items?.[0]?.option} · <span class="mOpt">{o.items[0].option}</span>{/if}</p>
+     <p class="mCli">{o.customer_name||o.client_name||'Cliente'}{#if o.customer_phone||o.client_phone} · {o.customer_phone||o.client_phone}{/if} · {when(o.created_at)}</p>
+    </div>
+    {#if hProof[o.id]}<button class="mThumbBtn" onclick={()=>hLightbox=hProof[o.id]}><img class="mThumb" src={hProof[o.id]} alt="Comprobante"></button>
+    {:else}<button class="mProofBtn" onclick={()=>verComprobanteH(o)}>🧾<span>Comprobante</span></button>{/if}
+    <div class="mMenuWrap">
+     <button class="mDots" onclick={()=>mMenu=mMenu===o.id?null:o.id} aria-label="Más acciones">⋯</button>
+     {#if mMenu===o.id}
+     <div class="mMenu">
+      <button onclick={()=>{mMenu=null;const abrir=!mChat[o.id];mChat[o.id]=abrir;if(abrir)openOrder(o)}}>💬 Chat del pedido</button>
+      <button onclick={()=>{mMenu=null;setBjView('E');openOrder(o)}}>Nota interna / Corregir…</button>
+      {#if o.status!=='cancelado'}<button class="danger" onclick={()=>{mMenu=null;quickStatus(o,'cancelado')}}>Cancelar pedido</button>{/if}
+     </div>
+     {/if}
+    </div>
+   </div>
+   <div class="mData">
+    <div class="mDrow"><span>Pago</span><b>{payMethodOf(o)}</b></div>
+    <div class="mDrow"><span>Entrega</span><b>{methodLabel[methodOf(o)]}</b></div>
+    {#each ddRowsOf(o) as r}<div class="mDrow"><span>{r.label}</span><b>{r.value}</b></div>{/each}
+    {#if profitOf(o,costoMap).hayCosto}<div class="mDrow"><span>Ganancia</span><b class="mGan">+{money(profitOf(o,costoMap).ganancia)}</b></div>{/if}
+   </div>
+   {#each smmBlocksOf(o) as b}
+   <p class="mSmm">SMMTurk · servicio {b.service} · cantidad {b.qty}{#if b.oid} · orden #{b.oid} · {b.estadoLocal||''}{:else} · aún no enviado{/if}</p>
+   {/each}
+   {#if o.status==='pendiente'}
+   <div class="mAction"><button class="mPrimary" onclick={()=>quickStatus(o,'proceso')}>Autorizar y enviar</button></div>
+   {:else if o.status==='proceso'}
+   <div class="mDeliver">
+    <div class="plantillas">
+     <p class="plantillas-label">Mensajes rápidos</p>
+     <div class="pchips">{#each plantillas as p}<button class="pchip" onclick={()=>hText[o.id]=p}>{p}</button>{/each}<button class="pchip edit" onclick={()=>{setBjView('E');openOrder(o)}}>✎ Editar mensajes</button></div>
+    </div>
+    <label class="field">Entregar código / datos<textarea rows="2" bind:value={hText[o.id]} placeholder="Pega aquí el código o los datos de la cuenta…"></textarea></label>
+    <div class="mAction"><button class="mPrimary" disabled={!hText[o.id]?.trim()} onclick={()=>entregarH(o)}>Enviar entrega</button></div>
+   </div>
+   {:else if o.status==='entregado'}
+   <p class="mDone">✓ Entregado</p>
+   {/if}
+   {#if mChat[o.id]&&selected?.id===o.id}
+   <div class="mChatBox"><Chat order={selected} {profile} preset={chatPreset} admin={true}/></div>
+   {/if}
+  </article>
+  {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
+  {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos'}</button>{/if}
+  {#if hLightbox}
+  <div class="od-lightbox" role="button" tabindex="-1" aria-label="Cerrar comprobante" onclick={()=>hLightbox=null}><img src={hLightbox} alt="Comprobante grande"></div>
+  {/if}
+ </div>
+{:else if bjView==='E'}
  <div class="bj-grid" class:has-sel={!!selected}>
   <div class="bj-list">
    <p class="bj-title">Pedidos</p>
@@ -2800,6 +2864,53 @@ async function setTiendaEstado(on){
 .lInsp .odE-grid{grid-template-columns:1fr}
 @media(max-width:1100px){.bjL{grid-template-columns:150px minmax(0,1fr)}}
 @media(max-width:900px){.bjL{grid-template-columns:1fr}.lRail{flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid #1d2030}.lHead{display:none}.lRow{grid-template-columns:46px minmax(0,1fr) 76px 88px}.lRow>span:nth-child(3),.lRow>span:nth-child(4){display:none}}
+/* M · Diseño único: una acción por pedido, todo a la vista, plano y limpio. */
+.bjM{max-width:880px}
+.mCounts{display:flex;gap:34px;align-items:baseline;padding:6px 2px 16px;border-bottom:1px solid #23263a;margin-bottom:6px;flex-wrap:wrap}
+.mStat{display:flex;align-items:baseline;gap:9px}
+.mStat b{font-size:24px;font-weight:800}
+.mStat span{color:var(--mut,#9aa3c0);font-size:13.5px}
+.mCounts-note{margin-left:auto;color:var(--mut,#9aa3c0);font-size:12px}
+.mRow{padding:20px 2px 22px;border-bottom:1px solid #1d2030}
+.mHead{display:flex;gap:14px;align-items:flex-start}
+.mHead-main{flex:1;min-width:0}
+.mL1{display:flex;gap:10px;align-items:center;margin:0}
+.mFolio{font-size:17px;font-weight:800}
+.mTotal{margin-left:auto;font-size:17px;font-weight:800;color:#2ee6a8;white-space:nowrap}
+.mProd{margin:5px 0 0;font-size:15px;font-weight:650}
+.mOpt{color:var(--mut,#9aa3c0);font-weight:500}
+.mCli{margin:3px 0 0;color:var(--mut,#9aa3c0);font-size:13px}
+.mThumb{width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#2a2a38);display:block}
+.mThumbBtn{background:none;border:none;padding:0;cursor:pointer}
+.mProofBtn{display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:11px;color:var(--mut,#9aa3c0);background:#12141f;border:1px solid var(--line,#2a2a38);border-radius:10px;padding:8px 10px;cursor:pointer}
+.mMenuWrap{position:relative;flex-shrink:0}
+.mDots{font:inherit;font-size:20px;line-height:1;background:none;border:1px solid var(--line,#2a2a38);color:inherit;border-radius:10px;width:38px;height:38px;cursor:pointer}
+.mMenu{position:absolute;right:0;top:44px;z-index:40;background:#141626;border:1px solid #2b2e45;border-radius:12px;padding:6px;min-width:220px;box-shadow:0 16px 40px rgba(0,0,0,.6);display:grid;gap:2px}
+.mMenu button{font:inherit;font-size:13.5px;text-align:left;background:none;border:none;color:inherit;padding:9px 10px;border-radius:8px;cursor:pointer}
+.mMenu button:hover{background:#1d2036}
+.mMenu button.danger{color:#ff9c9c}
+.mData{margin-top:14px}
+.mDrow{display:flex;gap:14px;padding:6px 0;border-bottom:1px dashed #1a1c29;font-size:14px;min-width:0}
+.mDrow span{color:var(--mut,#9aa3c0);min-width:118px;flex-shrink:0}
+.mDrow b{font-weight:600;overflow-wrap:anywhere;min-width:0}
+.mGan{color:#2ee6a8}
+.mSmm{margin:10px 0 0;color:var(--mut,#9aa3c0);font-size:13px}
+.mAction{margin-top:16px}
+.mPrimary{font:inherit;font-size:15.5px;font-weight:800;color:#fff;background:linear-gradient(90deg,#7c3aed,#9333ea);border:none;border-radius:12px;padding:14px 34px;cursor:pointer;min-width:min(320px,100%)}
+.mPrimary:disabled{opacity:.45;cursor:not-allowed}
+.mDeliver{margin-top:16px}
+.mDeliver .field{margin-top:10px}
+.mDone{margin:14px 0 0;color:#2ee6a8;font-weight:700}
+.mChatBox{margin-top:14px}
+@media(max-width:900px){
+ .mCounts{gap:20px}
+ .mCounts-note{margin-left:0}
+ .mL1{flex-wrap:wrap}
+ .mTotal{margin-left:0}
+ .mAction{position:sticky;bottom:10px;z-index:5}
+ .mPrimary{width:100%;padding:16px}
+ .mDrow span{min-width:96px}
+}
 /* Diálogo de confirmación propio del panel (paso a proceso). */
 .vgcf-back{position:fixed;inset:0;background:#030208b8;z-index:300;display:grid;place-items:center;padding:18px}
 .vgcf-box{background:#11131f;border:1px solid var(--line,#2a2a38);border-radius:16px;max-width:440px;width:100%;padding:22px}
