@@ -7,7 +7,7 @@ import {initNotify,notifyOnce,playTone,isMuted,setMuted} from './notify.js';
 import Chat from './Chat.svelte';
 import AnalyticsMap from './AnalyticsMap.svelte';
 let {user,profile,onclose,oncuenta}=$props();
-let tab=$state('mando'),orders=$state([]),messages=$state([]),busy=$state(true),err=$state(''),ok=$state(''),filter=$state('todos'),q=$state(''),selected=$state(null),proof=$state(''),proofBig=$state(false),deliverText=$state(''),deliveryMethod=$state('manual');
+let tab=$state('mando'),orders=$state([]),messages=$state([]),busy=$state(true),err=$state(''),ok=$state(''),filter=$state('todos'),q=$state(''),selected=$state(null),proof=$state(''),proofBig=$state(false),deliverText=$state(''),deliveryMethod=$state('manual'),odDesign=$state('A'),odTab=$state('resumen'),odAcc=$state({datos:true,smm:true,comp:false,entrega:true,nota:false,corr:false});
 let section=$state('inicio'),rows=$state([]),editQ=$state(''),analytics=$state([]),selId=$state(null),confirmPendiente=$state(null);
 const when=v=>v?new Date(v).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):'';
 const today=v=>v&&new Date(v).toDateString()===new Date().toDateString();
@@ -730,7 +730,7 @@ function exportCSV(){
 }
 let noteText=$state(''),noteBusy=$state(false),noteErr=$state(''),noteOk=$state('');
 let corrMode=$state(false),corr=$state(null),corrBusy=$state(false),corrErr=$state('');
-async function openOrder(o){selected=o;proof='';proofBig=false;deliveryMethod=methodOf(o);smmTrack={};loadCostos();
+async function openOrder(o){selected=o;proof='';proofBig=false;odTab='resumen';deliveryMethod=methodOf(o);smmTrack={};loadCostos();
  noteText=o.admin_notes||'';noteErr='';noteOk='';corrMode=false;corr=null;corrErr='';
  try{const c=await sb();const {data}=await c.from('orders').select('proof_data_url,proof_file_name').eq('id',o.id).maybeSingle();proof=data?.proof_data_url||''}catch{}}
 /* Nota interna del pedido (columna admin_notes): la guarda el
@@ -815,6 +815,10 @@ function panelConfirm(texto,okLabel='Sí, continuar'){
  return new Promise(res=>{confirmPendiente={texto,okLabel,res}});
 }
 function resolverConfirm(v){const c=confirmPendiente;confirmPendiente=null;if(c)c.res(v)}
+/* Vista previa de diseños del detalle de pedido (A/B/C): Miguel
+   elige por letra; el elegido queda y el conmutador se retira. */
+function setOdDesign(d){odDesign=d;try{localStorage.setItem('vg_od_design',d)}catch{}}
+try{const d0=localStorage.getItem('vg_od_design');if(d0==='A'||d0==='B'||d0==='C')odDesign=d0}catch{}
 async function setStatus(status){
  if(status==='proceso'){
   /* Redes con envío automático (v45): pasar a «proceso» ES la
@@ -1759,29 +1763,27 @@ async function setTiendaEstado(on){
  <span class="count">{visibleOrders.length} visibles · {orders.length} cargados{#if ordTotal} de {ordTotal}{/if}</span></div>
  {#if selected}<button class="link-btn" onclick={()=>selected=null}>← Bandeja</button>
   <div class="order-detail">
-  <div class="od-head">
-   <div class="od-sum">
+  {#snippet sumSpans()}
     <span class="od-folio">Pedido #{selected.id}</span>
     <span class="od-pill od-{selected.status}">{selected.status}</span>
     <span class="od-total">{money(selected.total)}</span>
     <span class="od-cli">{selected.customer_name||selected.client_name} · {selected.customer_phone||selected.client_phone||'sin teléfono'}</span>
     <span class="od-prod">{selected.items?.[0]?.title||selected.product_title||'Pedido'}{#if selected.items?.[0]?.option} · {selected.items[0].option}{/if}</span>
     <span class="od-meta">{when(selected.created_at)} · Pago: <b>{payMethodOf(selected)}</b> · Entrega: <b>{methodLabel[methodOf(selected)]}</b>{#if selected.customer_email} · {selected.customer_email}{/if}</span>
-   </div>
-   <div class="od-actions">
+  {/snippet}
+  {#snippet accionesBtns()}
     {#if selected.status==='pendiente'}<button class="add buy" onclick={()=>setStatus('proceso')}>Pago verificado → Proceso</button>{/if}
     {#if selected.status!=='entregado'}<button class="viewbtn" onclick={()=>setStatus('entregado')}>Marcar entregado</button>{/if}
     {#if selected.status!=='cancelado'}<button class="viewbtn danger" onclick={()=>setStatus('cancelado')}>Cancelar</button>{/if}
-   </div>
-   <div class="od-metodo"><span class="od-metodo-label">Método de entrega:</span>
+  {/snippet}
+  {#snippet metodoBtns()}
     <button class="pay-method mini" class:on={deliveryMethod==='manual'} onclick={()=>deliveryMethod='manual'}><b>Manual</b></button>
     <button class="pay-method mini" class:on={deliveryMethod==='kinguin'} onclick={()=>deliveryMethod='kinguin'}><b>API Kinguin</b></button>
     <button class="pay-method mini" class:on={deliveryMethod==='smmturk'} onclick={()=>deliveryMethod='smmturk'}><b>SMMTurk</b></button>
     <button class="viewbtn" onclick={saveDelivery}>Guardar método de entrega</button>
-   </div>
-  </div>
-  <div class="od-grid"><div class="od-col">
-  {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
+  {/snippet}
+  {#snippet bloqueDatos()}
+{#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
   {#if selCod.length}
   <h4>Costo y ganancia</h4>
   {#if !costoMap}<p class="desc">Cargando costos Kinguin…</p>
@@ -1795,12 +1797,29 @@ async function setTiendaEstado(on){
   {/if}
   {:else}<p class="desc">Costo: sin registro — este pedido no trae juegos en código; la ganancia solo se calcula en códigos Xbox con costo Kinguin cargado.</p>{/if}
   {#if selected.delivery_data}<p class="desc" style="white-space:pre-line"><b>Datos:</b> {selected.delivery_data}</p>{/if}
-  <h4>Nota interna</h4>
+  {/snippet}
+  {#snippet bloqueSMM()}
+{#each smmBlocks as b}
+   <div class="row"><span><b>Servicio {b.service} · cantidad {b.qty}</b><br><small>{#if b.oid}Orden SMMTurk #{b.oid} · anotado en el pedido: {b.estadoLocal||'—'}{:else}Aún no enviado a SMMTurk: el pedido no trae id de orden del proveedor.{/if}</small>
+   {#if b.oid&&smmTrack[b.oid]?.estado}<br><small>Estado en SMMTurk: <b>{smmTrack[b.oid].estado}</b><br>{smmTrack[b.oid].detalle}</small>{/if}
+   {#if b.oid&&smmTrack[b.oid]?.msg}<br><small>{smmTrack[b.oid].msg}</small>{/if}
+   {#if b.oid&&smmTrack[b.oid]?.err}<br><small style="color:#ff9c9c">{smmTrack[b.oid].err}</small>{/if}</span>
+   {#if b.oid}<span class="smm-btns">
+    <button class="viewbtn" disabled={smmTrack[b.oid]?.busy} onclick={()=>smmStatus(b)}>Estado</button>
+    <button class="viewbtn" disabled={smmTrack[b.oid]?.busy} onclick={()=>smmAccion(b,'refill')}>Refill</button>
+    <button class="viewbtn danger" disabled={smmTrack[b.oid]?.busy} onclick={()=>smmAccion(b,'cancel')}>Cancelar</button>
+   </span>{/if}
+   </div>
+  {/each}
+  <p class="desc">El estado, el refill y la cancelación se piden a SMMTurk en el momento por el endpoint del panel; lo que el proveedor responda es lo que se muestra, sin marcar nada a mano.</p>
+  {/snippet}
+  {#snippet bloqueNota()}
   <p class="desc">Solo la ve el panel: el cliente no la ve en su cuenta ni en el chat. Sirve para recordatorios del pedido («paga el viernes», «pedir a tal proveedor»).</p>
   <label class="field">Nota<textarea rows="2" bind:value={noteText} placeholder="Escribe tu nota interna de este pedido"></textarea></label>
   {#if noteErr}<p class="note">{noteErr}</p>{/if}{#if noteOk}<p class="ok-note">{noteOk}</p>{/if}
   <button class="viewbtn" disabled={noteBusy} onclick={saveNote}>{noteBusy?'Guardando…':'Guardar nota interna'}</button>
-  <h4>Corregir pedido</h4>
+  {/snippet}
+  {#snippet bloqueCorregir()}
   {#if !corrMode}
   <p class="desc">¿El pedido quedó mal capturado? Corrige el total, el producto o los datos de entrega; la corrección queda registrada en el Historial con el antes y el después.</p>
   <button class="viewbtn" onclick={openCorr}>Corregir este pedido</button>
@@ -1815,28 +1834,98 @@ async function setTiendaEstado(on){
   {#if corrErr}<p class="note">{corrErr}</p>{/if}
   <div class="checkout-actions"><button class="add" disabled={corrBusy} onclick={saveCorrection}>{corrBusy?'Guardando…':'Guardar corrección'}</button><button class="viewbtn" disabled={corrBusy} onclick={()=>{corrMode=false;corr=null}}>Cancelar</button></div>
   {/if}
-  {#if smmBlocks.length}
-  <h4>Seguimiento SMMTurk</h4>
-  {#each smmBlocks as b}
-   <div class="row"><span><b>Servicio {b.service} · cantidad {b.qty}</b><br><small>{#if b.oid}Orden SMMTurk #{b.oid} · anotado en el pedido: {b.estadoLocal||'—'}{:else}Aún no enviado a SMMTurk: el pedido no trae id de orden del proveedor.{/if}</small>
-   {#if b.oid&&smmTrack[b.oid]?.estado}<br><small>Estado en SMMTurk: <b>{smmTrack[b.oid].estado}</b><br>{smmTrack[b.oid].detalle}</small>{/if}
-   {#if b.oid&&smmTrack[b.oid]?.msg}<br><small>{smmTrack[b.oid].msg}</small>{/if}
-   {#if b.oid&&smmTrack[b.oid]?.err}<br><small style="color:#ff9c9c">{smmTrack[b.oid].err}</small>{/if}</span>
-   {#if b.oid}<span class="smm-btns">
-    <button class="viewbtn" disabled={smmTrack[b.oid]?.busy} onclick={()=>smmStatus(b)}>Estado</button>
-    <button class="viewbtn" disabled={smmTrack[b.oid]?.busy} onclick={()=>smmAccion(b,'refill')}>Refill</button>
-    <button class="viewbtn danger" disabled={smmTrack[b.oid]?.busy} onclick={()=>smmAccion(b,'cancel')}>Cancelar</button>
-   </span>{/if}
-   </div>
-  {/each}
-  <p class="desc">El estado, el refill y la cancelación se piden a SMMTurk en el momento por el endpoint del panel; lo que el proveedor responda es lo que se muestra, sin marcar nada a mano.</p>
-  {/if}
-  </div><div class="od-col">
-  {#if proof}<h4>Comprobante</h4><button class="od-thumb" onclick={()=>proofBig=true}><img src={proof} alt="Comprobante de pago"><span>Toca para ampliar</span></button>{/if}
-  <h4>Entregar al cliente</h4>
+  {/snippet}
+  {#snippet bloqueComprobante()}
+  <button class="od-thumb" onclick={()=>proofBig=true}><img src={proof} alt="Comprobante de pago"><span>Toca para ampliar</span></button>
+  {/snippet}
+  {#snippet bloqueEntregar()}
   <label class="field">Entregar código / datos<textarea rows="3" bind:value={deliverText} placeholder="Código, cuenta o instrucciones para el cliente"></textarea></label>
   <button class="add buy" disabled={busy||!deliverText.trim()} onclick={deliver}>Enviar entrega al chat</button>
-  <Chat type="order" refId={selected.id} {user} {profile} admin={true}/></div></div>
+  {/snippet}
+  <div class="od-switch"><span>Diseño del detalle · vista previa para elegir:</span>
+   <button class:on={odDesign==='A'} onclick={()=>setOdDesign('A')}>A · Acordeón</button>
+   <button class:on={odDesign==='B'} onclick={()=>setOdDesign('B')}>B · Pestañas</button>
+   <button class:on={odDesign==='C'} onclick={()=>setOdDesign('C')}>C · Riel lateral</button>
+  </div>
+  {#if odDesign==='A'}
+  <div class="od-head">
+   <div class="od-sum">{@render sumSpans()}</div>
+   <div class="od-actions">{@render accionesBtns()}</div>
+   <div class="od-metodo"><span class="od-metodo-label">Método de entrega:</span>{@render metodoBtns()}</div>
+  </div>
+  <div class="odA-acc">
+   <button class="odA-head" onclick={()=>odAcc.datos=!odAcc.datos}><b>Datos y costo</b><span>{odAcc.datos?'▾':'▸'}</span></button>
+   {#if odAcc.datos}<div class="odA-body">{@render bloqueDatos()}</div>{/if}
+   {#if smmBlocks.length}
+   <button class="odA-head" onclick={()=>odAcc.smm=!odAcc.smm}><b>Seguimiento SMMTurk</b><span>{odAcc.smm?'▾':'▸'}</span></button>
+   {#if odAcc.smm}<div class="odA-body">{@render bloqueSMM()}</div>{/if}
+   {/if}
+   {#if proof}
+   <button class="odA-head" onclick={()=>odAcc.comp=!odAcc.comp}><b>Comprobante</b><span>{odAcc.comp?'▾':'▸'}</span></button>
+   {#if odAcc.comp}<div class="odA-body">{@render bloqueComprobante()}</div>{/if}
+   {/if}
+   <button class="odA-head" onclick={()=>odAcc.entrega=!odAcc.entrega}><b>Entregar y chat</b><span>{odAcc.entrega?'▾':'▸'}</span></button>
+   {#if odAcc.entrega}<div class="odA-body">{@render bloqueEntregar()}<Chat type="order" refId={selected.id} {user} {profile} admin={true}/></div>{/if}
+   <button class="odA-head" onclick={()=>odAcc.nota=!odAcc.nota}><b>Nota interna</b><span>{odAcc.nota?'▾':'▸'}</span></button>
+   {#if odAcc.nota}<div class="odA-body">{@render bloqueNota()}</div>{/if}
+   <button class="odA-head" onclick={()=>odAcc.corr=!odAcc.corr}><b>Corregir pedido</b><span>{odAcc.corr?'▾':'▸'}</span></button>
+   {#if odAcc.corr}<div class="odA-body">{@render bloqueCorregir()}</div>{/if}
+  </div>
+  {:else if odDesign==='B'}
+  <div class="odB-bar">
+   <div class="od-sum">{@render sumSpans()}</div>
+   <div class="od-actions">{@render accionesBtns()}</div>
+   <div class="odB-tabs">
+    <button class:on={odTab==='resumen'} onclick={()=>odTab='resumen'}>Resumen</button>
+    <button class:on={odTab==='entrega'} onclick={()=>odTab='entrega'}>Entrega</button>
+    <button class:on={odTab==='chat'} onclick={()=>odTab='chat'}>Chat</button>
+   </div>
+  </div>
+  {#if odTab==='resumen'}
+  <div class="odB-panel">
+   {@render bloqueDatos()}
+   {#if smmBlocks.length}<h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}{/if}
+   {#if proof}<h4>Comprobante</h4>{@render bloqueComprobante()}{/if}
+  </div>
+  {:else if odTab==='entrega'}
+  <div class="odB-panel">
+   <h4>Método de entrega</h4>
+   <div class="od-metodo">{@render metodoBtns()}</div>
+   <h4>Entregar al cliente</h4>
+   {@render bloqueEntregar()}
+   <h4>Nota interna</h4>
+   {@render bloqueNota()}
+   <h4>Corregir pedido</h4>
+   {@render bloqueCorregir()}
+  </div>
+  {:else}
+  <div class="odB-panel"><Chat type="order" refId={selected.id} {user} {profile} admin={true}/></div>
+  {/if}
+  {:else}
+  <div class="odC-grid">
+   <div class="odC-main">
+    <h4>Datos y costo</h4>
+    {@render bloqueDatos()}
+    {#if smmBlocks.length}<h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}{/if}
+    <h4>Entregar al cliente</h4>
+    {@render bloqueEntregar()}
+    <Chat type="order" refId={selected.id} {user} {profile} admin={true}/>
+    <h4>Nota interna</h4>
+    {@render bloqueNota()}
+    <h4>Corregir pedido</h4>
+    {@render bloqueCorregir()}
+   </div>
+   <aside class="odC-rail">
+    <div class="odC-card">
+     <div class="od-sum">{@render sumSpans()}</div>
+     <div class="odC-actions">{@render accionesBtns()}</div>
+     <p class="odC-met-label">Método de entrega</p>
+     <div class="odC-met">{@render metodoBtns()}</div>
+     {#if proof}<p class="odC-met-label">Comprobante</p>{@render bloqueComprobante()}{/if}
+    </div>
+   </aside>
+  </div>
+  {/if}
   {#if proofBig&&proof}<div class="od-lightbox" role="button" tabindex="-1" aria-label="Cerrar comprobante" onclick={()=>proofBig=false}><img src={proof} alt="Comprobante de pago ampliado"></div>{/if}
   </div>
  {:else}{#each visibleOrders as o}<button class="order-card" onclick={()=>openOrder(o)}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)} · {o.status} · entrega {methodLabel[methodOf(o)]}{#if o.unread_admin} · sin leer{/if}</small></span><b>{money(o.total)}</b></button>
@@ -2319,6 +2408,34 @@ async function setTiendaEstado(on){
 .od-lightbox{position:fixed;inset:0;background:#030208d9;z-index:320;display:grid;place-items:center;padding:16px;cursor:zoom-out}
 .od-lightbox img{max-width:min(680px,94vw);max-height:90vh;border-radius:14px}
 @media(max-width:900px){.od-grid{grid-template-columns:1fr}.od-head{top:60px}}
+/* Conmutador de diseños del detalle (vista previa A/B/C). */
+.od-switch{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:12px;background:#0d0f18;border:1px dashed var(--line,#2a2a38);border-radius:12px;padding:8px 10px}
+.od-switch span{font-size:13px;color:var(--mut,#9aa3c0);font-weight:700;margin-right:2px}
+.od-switch button{font:inherit;font-weight:800;font-size:13.5px;padding:7px 14px;border-radius:999px;border:1px solid var(--line,#2a2a38);background:#171a29;color:inherit;cursor:pointer}
+.od-switch button.on{background:var(--pur,#7c3aed);border-color:var(--pur,#7c3aed);color:#fff}
+/* Diseño A: acordeón de bloques. */
+.odA-acc{display:grid;gap:8px}
+.odA-head{width:100%;display:flex;justify-content:space-between;align-items:center;font:inherit;font-size:15px;padding:11px 14px;border-radius:12px;border:1px solid var(--line,#2a2a38);background:#171a29;color:inherit;cursor:pointer}
+.odA-body{border:1px solid var(--line,#2a2a38);border-top:none;border-radius:0 0 12px 12px;padding:6px 14px 14px;margin-top:-8px;background:#10121c}
+.odA-body h4:first-child{margin-top:8px}
+/* Diseño B: barra fija + pestañas. */
+.odB-bar{position:sticky;top:70px;z-index:80;background:#151830;border:1px solid var(--line,#2a2a38);border-radius:14px;padding:12px 14px;margin-bottom:14px;box-shadow:0 12px 26px #0009}
+.odB-tabs{display:flex;gap:6px;margin-top:11px}
+.odB-tabs button{font:inherit;font-weight:800;font-size:14px;padding:8px 18px;border-radius:999px;border:1px solid var(--line,#2a2a38);background:#171a29;color:inherit;cursor:pointer}
+.odB-tabs button.on{background:var(--pur,#7c3aed);border-color:var(--pur,#7c3aed);color:#fff}
+.odB-panel{border:1px solid var(--line,#2a2a38);border-radius:14px;padding:6px 16px 16px;background:#10121c}
+/* Diseño C: contenido + riel lateral fijo. */
+.odC-grid{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:22px;grid-template-areas:"main rail";align-items:start}
+.odC-main{grid-area:main;min-width:0}
+.odC-main h4:first-child{margin-top:2px}
+.odC-rail{grid-area:rail}
+.odC-card{position:sticky;top:70px;background:#151830;border:1px solid var(--line,#2a2a38);border-radius:14px;padding:14px}
+.odC-actions{display:grid;gap:8px;margin-top:12px}
+.odC-actions button{width:100%}
+.odC-met-label{font-size:12.5px;font-weight:800;color:var(--mut,#9aa3c0);text-transform:uppercase;letter-spacing:.06em;margin:14px 0 6px}
+.odC-met{display:grid;gap:6px}
+.odC-met button{width:100%}
+@media(max-width:900px){.odC-grid{grid-template-columns:1fr;grid-template-areas:"rail" "main"}.odB-bar{top:60px}.odC-card{top:60px}}
 /* Diálogo de confirmación propio del panel (paso a proceso). */
 .vgcf-back{position:fixed;inset:0;background:#030208b8;z-index:300;display:grid;place-items:center;padding:18px}
 .vgcf-box{background:#11131f;border:1px solid var(--line,#2a2a38);border-radius:16px;max-width:440px;width:100%;padding:22px}
