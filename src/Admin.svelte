@@ -8,7 +8,7 @@ import Chat from './Chat.svelte';
 import AnalyticsMap from './AnalyticsMap.svelte';
 let {user,profile,onclose,oncuenta}=$props();
 let tab=$state('mando'),orders=$state([]),messages=$state([]),busy=$state(true),err=$state(''),ok=$state(''),filter=$state('todos'),q=$state(''),selected=$state(null),proof=$state(''),deliverText=$state(''),deliveryMethod=$state('manual');
-let section=$state('inicio'),rows=$state([]),editQ=$state(''),analytics=$state([]),selId=$state(null);
+let section=$state('inicio'),rows=$state([]),editQ=$state(''),analytics=$state([]),selId=$state(null),confirmPendiente=$state(null);
 const when=v=>v?new Date(v).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):'';
 const today=v=>v&&new Date(v).toDateString()===new Date().toDateString();
 /* Historial de cambios del panel (v10): registra guardados y borrados en
@@ -605,12 +605,26 @@ async function loadMando(){
    enviarRedesAuto): POST JSON + Bearer de la sesión; el endpoint
    responde {ok,data} con la respuesta del proveedor o {ok:false,
    error} con el error real, y eso es lo que se muestra. --- */
+/* conTiempo: si una promesa no resuelve en ms, se corta con un error
+   visible. Sin esto, una sesión atorada o un fetch colgado dejaban la
+   tarjeta «Consultando…» para siempre (o el clic parecía no hacer
+   nada). Con el corte, SIEMPRE hay saldo o error en pantalla. */
+const conTiempo=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))]);
 async function smmCall(payload){
- const c=await sb();const {data:{session}}=await c.auth.getSession();
+ const c=await sb();
+ const {data:{session}}=await conTiempo(c.auth.getSession(),15000,'La sesión tardó demasiado en leerse (15 s). Vuelve a entrar al panel e inténtalo de nuevo.');
  if(!session?.access_token)throw new Error('sin sesión válida: vuelve a entrar al panel.');
- const r=await fetch('/api/smmturk-order',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(payload)});
- const j=await r.json().catch(()=>null);
- if(!r.ok||!j?.ok)throw new Error((j&&j.error)||('HTTP '+r.status));
+ const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),25000);
+ let r,txt;
+ try{
+  r=await fetch('/api/smmturk-order',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(payload),signal:ctl.signal});
+  txt=await r.text();
+ }catch(e){
+  throw new Error(e?.name==='AbortError'?'SMMTurk no respondió en 25 s (tiempo agotado). Revisa tu conexión e inténtalo de nuevo.':('No se pudo contactar el endpoint del panel: '+(e.message||e)));
+ }finally{clearTimeout(t)}
+ let j=null;try{j=JSON.parse(txt)}catch{}
+ if(!j)throw new Error('El endpoint /api/smmturk-order respondió HTTP '+r.status+' sin JSON: «'+String(txt||'').slice(0,120)+'». Puede que la función no esté desplegada en este proyecto.');
+ if(!r.ok||!j.ok)throw new Error(j.error||('HTTP '+r.status));
  return j.data;
 }
 let smmSaldo=$state(null),smmSaldoBusy=$state(false),smmSaldoErr=$state('');
@@ -619,7 +633,7 @@ async function loadSmmSaldo(){
  try{const d=await smmCall({action:'balance'});
   smmSaldo=d&&d.balance!=null?(String(d.balance)+' '+(d.currency||'')).trim():('Respuesta sin saldo: '+JSON.stringify(d).slice(0,140));
  }catch(e){smmSaldoErr=e.message||'No se pudo consultar el saldo.'}
- smmSaldoBusy=false;
+ finally{smmSaldoBusy=false}
 }
 /* Bloques SMMTURK del delivery_data, con el mismo parseo que hace
    el endpoint: servicio, cantidad, estado anotado y el id de orden
@@ -790,18 +804,29 @@ async function updateOrder(patch){
  logAdmin('actualizar','orders',data.id,patch.status?'Estado → '+patch.status:patch.delivery_data?'Método de entrega guardado':'','bandeja');
  return true;
 }
+/* Diálogo de confirmación PROPIO del panel (reemplaza al confirm()
+   nativo en el paso a proceso): el 2026-12-25 el confirm() nativo no
+   apareció nunca en el Chrome de Miguel al dar «Pago verificado →
+   Proceso» en el pedido #134 — el clic moría en silencio porque el
+   único paso previo es `if(!confirm(...)) return;` y un navegador que
+   suprime los diálogos devuelve false sin mostrar nada. Un diálogo
+   DOM no se puede suprimir y funciona igual en PC y móvil. */
+function panelConfirm(texto,okLabel='Sí, continuar'){
+ return new Promise(res=>{confirmPendiente={texto,okLabel,res}});
+}
+function resolverConfirm(v){const c=confirmPendiente;confirmPendiente=null;if(c)c.res(v)}
 async function setStatus(status){
  if(status==='proceso'){
   /* Redes con envío automático (v45): pasar a «proceso» ES la
      autorización de Miguel — con su clic, el pedido de Redes se
-     envía solo a SMMTurk. El confirm lo dice explícito para que
+     envía solo a SMMTurk. El aviso lo dice explícito para que
      nunca pase por accidente; si el método de entrega del pedido
      quedó en manual/kinguin, no se envía y el aviso es el normal. */
   const dd=String(selected?.delivery_data||'');
   const esRedesAuto=/SMMTURK:/.test(dd)&&/smmturk_status=pending/.test(dd)&&methodOf(selected)==='smmturk';
-  if(!confirm(esRedesAuto
+  if(!(await panelConfirm(esRedesAuto
    ?'¿Ya verificaste el comprobante de pago? Al pasar a proceso, este pedido de Redes se enviará AUTOMÁTICAMENTE a SMMTurk.'
-   :'¿Ya verificaste el comprobante de pago?'))return;
+   :'¿Ya verificaste el comprobante de pago?',esRedesAuto?'Sí, pasar a proceso y enviar':'Sí, pasar a proceso')))return;
  }
  const hecho=await updateOrder({status,unread_admin:false});
  if(status==='proceso'&&hecho)await enviarRedesAuto();
@@ -1700,7 +1725,7 @@ async function setTiendaEstado(on){
  <p class="desc">«Pagado» = en proceso o entregado, igual que Ingresos hoy. La ganancia se calcula SOLO con juegos en código cuyo costo Kinguin está cargado (pestaña Precios): este mes se vendieron {money(mandoStats.mes.ventaCod)} en códigos con costo conocido. Los otros {money(mandoStats.mes.sinCosto)} de ingresos (cuentas nuevas, servicios y códigos sin costo cargado) no tienen costo registrado y NO se estiman.{#if costoOff} ⚠ Hoy no hay costos Kinguin cargados (vg_precios_kinguin sin datos): la ganancia sale en $0 porque no hay con qué calcularla, no porque no haya.{/if}</p>
  {/if}
  <h4>Saldo SMMTurk</h4>
- <div class="row"><span><b>{smmSaldo||'Sin consultar'}</b><br><small>Saldo real en SMMTurk para los envíos automáticos de Redes. Se consulta al momento por el endpoint del panel, con tu sesión de admin; se muestra la respuesta o el error tal cual.</small></span>
+ <div class="row"><span><b>{smmSaldoBusy?'Consultando saldo en SMMTurk…':(smmSaldo||'Sin consultar')}</b><br><small>Saldo real en SMMTurk para los envíos automáticos de Redes. Se consulta al momento por el endpoint del panel, con tu sesión de admin; se muestra la respuesta o el error tal cual.</small></span>
  <button class="viewbtn" disabled={smmSaldoBusy} onclick={loadSmmSaldo}>{smmSaldoBusy?'Consultando…':'Consultar saldo'}</button></div>
  {#if smmSaldoErr}<p class="note">{smmSaldoErr}</p>{/if}
  <p class="desc">El saldo de Kinguin ESA no se puede consultar desde el panel: su llave no vive en ningún endpoint de la tienda (solo en el conector de Muse, por decisión de seguridad), así que el navegador no tiene forma segura de pedirla. Queda anotado como pendiente en el reporte del lote.</p>
@@ -2240,8 +2265,24 @@ async function setTiendaEstado(on){
   {:else}<p class="desc">Sin registros con ese filtro.</p>{/each}
  {/if}
 {/if}
+{#if confirmPendiente}
+<div class="vgcf-back">
+ <div class="vgcf-box" role="alertdialog" aria-modal="true" aria-label="Confirmación">
+  <p>{confirmPendiente.texto}</p>
+  <div class="vgcf-btns">
+   <button class="viewbtn" onclick={()=>resolverConfirm(false)}>Cancelar</button>
+   <button class="add buy" onclick={()=>resolverConfirm(true)}>{confirmPendiente.okLabel}</button>
+  </div>
+ </div>
+</div>
+{/if}
 </section></div></div>
 <style>
+/* Diálogo de confirmación propio del panel (paso a proceso). */
+.vgcf-back{position:fixed;inset:0;background:#030208b8;z-index:300;display:grid;place-items:center;padding:18px}
+.vgcf-box{background:#11131f;border:1px solid var(--line,#2a2a38);border-radius:16px;max-width:440px;width:100%;padding:22px}
+.vgcf-box p{line-height:1.55;margin:0 0 18px;font-size:15.5px}
+.vgcf-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 /* Usuarios: el formulario de ajuste de tokens va en dos columnas en
    PC y una en móvil; el resto de la pestaña reusa las clases del
    panel (.order-card, .row, .kpis, .tools, .field). */
