@@ -1,8 +1,14 @@
 <script>
 import {sb,rpc,cleanPhone} from './auth.js';
 import {initNotify,notifyOnce,playTone,isMuted,setMuted} from './notify.js';
-let {type='order',refId='',user=null,profile=null,admin=false,title='Chat de entrega',onactivity=null}=$props();
+let {type='order',refId='',user=null,profile=null,admin=false,title='Chat de entrega',onactivity=null,preset=null}=$props();
 let msgs=$state([]),text=$state(''),busy=$state(false),err=$state(''),box;
+/* Mensajes precargados (panel admin, 2026-12-25): el padre pasa
+   preset={msg,n}; cuando n cambia, el texto queda puesto en la
+   caja de mensaje, listo para ajustar y enviar — nunca se envía
+   solo al tocar el chip. */
+let presetN=0;
+$effect(()=>{if(preset&&preset.n&&preset.n!==presetN){presetN=preset.n;text=preset.msg||''}});
 /* Adjuntos (Lote 3, 2026-12-24): el RPC vg_live_chat_send_v10fixed
    ya recibía p_attachment_url en todos sus llamados (siempre null)
    y la lectura ya devuelve attachment_url, que esta misma vista
