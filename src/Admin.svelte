@@ -2411,6 +2411,10 @@ async function setTiendaEstado(on){
 .order-card.on{border-color:var(--pur,#7c3aed);background:#171230}
 .bj-empty{padding:26px}
 .od-back{display:none}
+/* En el diseño E el encabezado del detalle NO va pegado: con la
+   lista al lado, las acciones ya quedan a la vista al abrir el
+   pedido, y el sticky tapaba los chips de mensajes al bajar. */
+.bj-det .od-head{position:static}
 .odE-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 .odE-grid .full{grid-column:1/-1}
 .odE-card{background:#10121c;border:1px solid var(--line,#2a2a38);border-radius:14px;padding:4px 16px 14px;min-width:0}
