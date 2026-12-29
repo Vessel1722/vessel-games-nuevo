@@ -1617,9 +1617,16 @@ aside.side .side-done{display:none}
    el chat del pedido se puede abrir a pantalla completa y el de Mensajes
    respira; en el panel admin no cambia nada. */
 .account .chat-msgs{max-height:460px}
-.acc-chatwrap.full .chatbox{position:fixed;inset:0;z-index:90;background:#0b0e1a;border:0;border-radius:0;display:flex;flex-direction:column;padding:16px calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
+.acc-chatwrap.full{position:fixed;inset:0;z-index:90;background:#0b0e1a;display:flex;flex-direction:column;padding:14px calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
+.acc-chatwrap.full .chatbox{flex:1;min-height:0;display:flex;flex-direction:column;border:0;border-radius:0;background:transparent;padding:0;margin:0}
 .acc-chatwrap.full .chat-msgs{flex:1;max-height:none}
 .acc-chatwrap.full .chat-msg{max-width:78%}
+.acc-chatsum{flex:none;border-bottom:1px solid var(--line);padding:0 2px 10px;margin-bottom:10px}
+.acs-r{display:flex;align-items:center;gap:10px}
+.acs-r .st{margin-right:auto}
+.acs-toggle{margin-top:6px;background:none;border:0;color:#2ee6a8;font-weight:700;font-size:13.5px;cursor:pointer;padding:2px 0}
+.acc-chatsum .osteps{margin:12px 0 4px}
+.acc-chatsum .row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
 @media(max-width:900px){
  .acc-chatwrap.tall .chat-msgs{max-height:54dvh}
  .chat-send textarea{min-width:0}

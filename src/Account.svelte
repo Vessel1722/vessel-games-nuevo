@@ -9,7 +9,7 @@ let {user,profile,admin,onclose,onopen,onadmin,onlogin,recovery=false}=$props();
 // (@VESSEL1722). Si TELEGRAM_URL quedara vacía, el botón NO se pinta.
 const WHATSAPP_URL='https://wa.me/526611078412';
 const TELEGRAM_URL='https://t.me/VESSEL1722';
-let tab=$state(recovery?'datos':'cuenta'),orders=$state([]),wallet=$state(null),rewards=$state(null),busy=$state(true),err=$state(''),ok=$state(''),selected=$state(null),chatFull=$state(false),favList=$state([...favs]);
+let tab=$state(recovery?'datos':'cuenta'),orders=$state([]),wallet=$state(null),rewards=$state(null),busy=$state(true),err=$state(''),ok=$state(''),selected=$state(null),chatFull=$state(false),verDetalle=$state(false),favList=$state([...favs]);
 let name=$state(profile?.name||''),phone=$state(profile?.phone||''),newPass=$state(''),newPass2=$state('');
 let supportTitle=$state(''),supportDetail=$state('');
 let cntCod=$state(0),cntCta=$state(0);
@@ -17,7 +17,7 @@ let masOpen=$state(false);
 const irA=t=>{tab=t;masOpen=false;selected=null;chatFull=false};
 /* Pedido de Miguel (2026-12-29): en móvil el chat del pedido entra directo
    a pantalla completa, sin tener que tocar el botón de expandir. */
-$effect(()=>{if(selected&&window.matchMedia('(max-width: 900px)').matches)chatFull=true});
+$effect(()=>{selected;verDetalle=false;if(selected&&window.matchMedia('(max-width: 900px)').matches)chatFull=true});
 onMount(()=>{const f=()=>favList=[...favs];addEventListener('favs',f);return()=>removeEventListener('favs',f)});
 const first=v=>Array.isArray(v)?v[0]:v;
 async function load(){
@@ -140,7 +140,20 @@ function copyRef(){const url=refLink();if(!url)return;
   </div>
   {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
   {#if selected.status==='entregado'}<p class="canjear-link">¿Ya tienes tu código y no sabes canjearlo? <button class="link-btn" onclick={()=>tab='canjear'}>Ver el tutorial paso a paso →</button></p>{/if}
-  <div class="acc-chatwrap" class:full={chatFull}><Chat type="order" refId={selected.id} {user} {profile} onexpand={chatFull?null:()=>chatFull=true} onclose={chatFull?()=>chatFull=false:null}/></div></div>
+  <div class="acc-chatwrap" class:full={chatFull}>{#if chatFull}<div class="acc-chatsum">
+   <div class="acs-r"><b>Pedido #{selected.id}</b><span class="st st-{selected.status}">{statusLabel(selected.status)}</span><b>{money(selected.total)}</b></div>
+   <button class="acs-toggle" onclick={()=>verDetalle=!verDetalle}>{verDetalle?'Ocultar el detalle ▴':'Ver el detalle del pedido ▾'}</button>
+   {#if verDetalle}
+  <div class="osteps">
+   <div class="ostep on" class:now={selected.status==='pendiente'}><i>✓</i><span>Recibido</span></div><div class="oline on"></div>
+   <div class="ostep" class:on={['validado','proceso','entregado'].includes(selected.status)} class:now={selected.status==='validado'}><i>{['validado','proceso','entregado'].includes(selected.status)?'✓':'2'}</i><span>Pago verificado</span></div><div class="oline" class:on={['proceso','entregado'].includes(selected.status)}></div>
+   <div class="ostep" class:on={['proceso','entregado'].includes(selected.status)} class:now={selected.status==='proceso'}><i>{['proceso','entregado'].includes(selected.status)?'✓':'3'}</i><span>En proceso</span></div><div class="oline" class:on={selected.status==='entregado'}></div>
+   <div class="ostep" class:on={selected.status==='entregado'} class:now={selected.status==='entregado'}><i>{selected.status==='entregado'?'✓':'4'}</i><span>Entregado</span></div>
+  </div>
+   {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
+   {#if selected.status==='entregado'}<p class="canjear-link">¿Ya tienes tu código y no sabes canjearlo? <button class="link-btn" onclick={()=>{chatFull=false;tab='canjear'}}>Ver el tutorial paso a paso →</button></p>{/if}
+   {/if}
+  </div>{/if}<Chat type="order" refId={selected.id} {user} {profile} onexpand={chatFull?null:()=>chatFull=true} onclose={chatFull?()=>{chatFull=false;if(window.matchMedia('(max-width: 900px)').matches)selected=null}:null}/></div></div>
  {:else}{#each orders as o}<button class="order-card" onclick={()=>selected=o}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{when(o.created_at)}{#if o.unread_client} · <span class="oc-new">mensaje nuevo</span>{/if}</small></span><span class="oc-r"><b>{money(o.total)}</b><span class="st st-{o.status}">{statusLabel(o.status)}</span></span></button>
  {:else}<p class="desc">Todavía no tienes pedidos.</p>{/each}{/if}
 {:else if tab==='tokens'}
