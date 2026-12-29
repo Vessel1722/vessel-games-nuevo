@@ -21,7 +21,9 @@ $effect(()=>{if(preset&&preset.n&&preset.n!==presetN){presetN=preset.n;text=pres
 let attUrl=$state(''),attName=$state(''),attBusy=$state(false),attErr=$state(''),fileEl=null;
 async function pickFile(ev){
  const f=ev.target.files?.[0];ev.target.value='';
- if(!f)return;attBusy=true;attErr='';
+ if(!f)return;
+ if(f.size>50*1024*1024){attErr='Ese archivo pasa de 50 MB, el límite del chat. Manda una foto o un video más corto o en menor calidad.';return}
+ attBusy=true;attErr='';
  try{
   const c=await sb();
   const ext=(f.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
@@ -117,6 +119,7 @@ let items=$derived.by(()=>{const out=[];let last='';
   out.push({kind:'msg',id:m.id,m})}
  return out});
 const isImg=u=>!!u&&/\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(u);
+const isVideo=u=>!!u&&/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u);
 const soloAdjunto=m=>!!m.attachment_url&&(!m.message||m.message.trim()==='Adjunto');
 </script>
 <section class="chatbox"><div class="chat-head"><h3>{title}</h3><button class="viewbtn chat-snd" onclick={toggleSound} title="Sonido de aviso cuando llega un mensaje nuevo">{muted?'🔕 Sonido apagado':'🔔 Sonido activado'}</button></div>
@@ -127,6 +130,7 @@ const soloAdjunto=m=>!!m.attachment_url&&(!m.message||m.message.trim()==='Adjunt
   {:else}<div class="chat-msg" class:mine={admin?it.m.sender_role==='admin':it.m.sender_role!=='admin'}>
    {#if it.m.attachment_url}
     {#if isImg(it.m.attachment_url)}<a class="chat-att" href={it.m.attachment_url} target="_blank" rel="noopener"><img src={it.m.attachment_url} alt="Adjunto del chat" loading="lazy" onload={()=>{if(box&&(box.scrollHeight-box.scrollTop-box.clientHeight<260))box.scrollTop=box.scrollHeight}}></a>
+    {:else if isVideo(it.m.attachment_url)}<video class="chat-vid" src={it.m.attachment_url} controls preload="metadata" playsinline onloadedmetadata={()=>{if(box&&(box.scrollHeight-box.scrollTop-box.clientHeight<260))box.scrollTop=box.scrollHeight}}></video>
     {:else}<a class="chat-attfile" href={it.m.attachment_url} target="_blank" rel="noopener">📎 Ver adjunto</a>{/if}
    {/if}
    {#if !soloAdjunto(it.m)}<p>{it.m.message}</p>{/if}
@@ -138,7 +142,7 @@ const soloAdjunto=m=>!!m.attachment_url&&(!m.message||m.message.trim()==='Adjunt
 {#if canWrite}
 <div class="chat-send"><textarea rows="1" bind:value={text} placeholder="Escribe un mensaje..." onkeydown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}}></textarea>
 <input type="file" bind:this={fileEl} onchange={pickFile} style="display:none" aria-hidden="true">
-<button class="chat-clip" disabled={busy||attBusy} onclick={()=>fileEl&&fileEl.click()} title="Adjuntar una imagen o archivo: se sube y se manda con tu mensaje">{attBusy?'…':'📎'}</button>
+<button class="chat-clip" disabled={busy||attBusy} onclick={()=>fileEl&&fileEl.click()} title="Adjuntar una foto o un video: se sube y se manda con tu mensaje">{attBusy?'…':'📎'}</button>
 <button class="chat-go" disabled={busy||attBusy||(!text.trim()&&!attUrl)} onclick={send} title="Enviar mensaje">{busy?'…':'➤'}</button></div>
 {#if attUrl}<p class="desc">Adjunto listo: <b>{attName||'archivo'}</b> — se envía con tu mensaje. <button class="link-btn" onclick={()=>{attUrl='';attName=''}}>Quitar</button></p>{/if}
 {#if attErr}<p class="note">{attErr}</p>{/if}
@@ -148,6 +152,6 @@ const soloAdjunto=m=>!!m.attachment_url&&(!m.message||m.message.trim()==='Adjunt
 </section>
 <style>
 .chat-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.chat-head h3{margin:0}
+.chat-head h3{margin:0;font-size:19px;line-height:1.25}
 .chat-snd{padding:6px 10px;font-size:12.5px;flex:none}
 </style>
