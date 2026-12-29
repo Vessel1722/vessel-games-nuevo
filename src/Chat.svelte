@@ -1,7 +1,7 @@
 <script>
 import {sb,rpc,cleanPhone} from './auth.js';
 import {initNotify,notifyOnce,playTone,isMuted,setMuted} from './notify.js';
-let {type='order',refId='',user=null,profile=null,admin=false,title='Chat de entrega',onactivity=null,preset=null}=$props();
+let {type='order',refId='',user=null,profile=null,admin=false,title='Chat de tu pedido',onactivity=null,preset=null}=$props();
 let msgs=$state([]),text=$state(''),busy=$state(false),err=$state(''),box;
 /* Mensajes precargados (panel admin, 2026-12-25): el padre pasa
    preset={msg,n}; cuando n cambia, el texto queda puesto en la
@@ -76,8 +76,10 @@ async function load(){
 }
 /* El chat no tenía realtime ni refresco: sin esto, un mensaje que
    llega con el chat abierto no se veía (ni avisaba) hasta recargar.
-   Polling ligero cada 15 s mientras el chat está montado. */
-$effect(()=>{const iv=setInterval(()=>load(),15000);return()=>clearInterval(iv)});
+   Polling ligero mientras el chat está montado (15 s al nacer;
+   bajado a 8 s en el rediseño tipo app de mensajería, 2026-12-28,
+   para que la conversación se sienta viva sin recargar). */
+$effect(()=>{const iv=setInterval(()=>load(),8000);return()=>clearInterval(iv)});
 /* Regla de Miguel: el mensaje directo lo inicia SOLO Vessel Games.
    El cliente ve el hilo y puede responder, pero su cuadro de
    escritura solo aparece cuando ya hay un mensaje del admin en el
@@ -95,21 +97,49 @@ async function send(){
  }catch(e){err=/row-level|violates/i.test(e.message||'')?'Espera a que Vessel Games te escriba primero para responder aquí.':(e.message||'No se pudo enviar.')}
  busy=false;
 }
-const when=v=>v?new Date(v).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):'';
+/* Rediseño tipo app de mensajería (2026-12-28, pedido de Miguel:
+   «que ellos lo entiendan como mensajes comunes de alguna app
+   conocida»): burbujas propias a la derecha en morado de la marca
+   y de la otra parte a la izquierda, hora corta dentro de la
+   burbuja, separadores de día (Hoy/Ayer/fecha), avisos del sistema
+   como píldora discreta al centro (ya no como bloque enorme que se
+   confunde con un mensaje) y foto del adjunto dentro de la burbuja
+   cuando el adjunto es imagen. */
+const fmtTime=v=>v?new Date(v).toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit'}):'';
+const dayKey=v=>{const d=new Date(v);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()};
+const dayLabel=v=>{const d=new Date(v),hoy=new Date(),ayer=new Date(Date.now()-864e5);
+ if(dayKey(v)===dayKey(hoy))return 'Hoy';
+ if(dayKey(v)===dayKey(ayer))return 'Ayer';
+ return d.toLocaleDateString('es-MX',{day:'numeric',month:'long',...(d.getFullYear()!==hoy.getFullYear()?{year:'numeric'}:{})})};
+let items=$derived.by(()=>{const out=[];let last='';
+ for(const m of msgs){const k=dayKey(m.created_at);
+  if(k!==last){last=k;out.push({kind:'day',id:'dia-'+k,label:dayLabel(m.created_at)})}
+  out.push({kind:'msg',id:m.id,m})}
+ return out});
+const isImg=u=>!!u&&/\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(u);
+const soloAdjunto=m=>!!m.attachment_url&&(!m.message||m.message.trim()==='Adjunto');
 </script>
 <section class="chatbox"><div class="chat-head"><h3>{title}</h3><button class="viewbtn chat-snd" onclick={toggleSound} title="Sonido de aviso cuando llega un mensaje nuevo">{muted?'🔕 Sonido apagado':'🔔 Sonido activado'}</button></div>
 <div class="chat-msgs" bind:this={box}>
- {#each msgs as m}<div class="chat-msg" class:mine={admin?m.sender_role==='admin':m.sender_role!=='admin'} class:system={m.sender_role==='system'}>
-  <small>{m.sender_name||(m.sender_role==='admin'?'Vessel Games':'Cliente')} · {when(m.created_at)}</small>
-  <p>{m.message}</p>{#if m.attachment_url}<a href={m.attachment_url} target="_blank" rel="noopener">Ver adjunto</a>{/if}
- </div>{:else}<p class="desc">Todavía no hay mensajes en este chat.</p>{/each}
+ {#each items as it (it.id)}
+  {#if it.kind==='day'}<div class="chat-day"><span>{it.label}</span></div>
+  {:else if it.m.sender_role==='system'}<div class="chat-sys"><span>{it.m.message} · {fmtTime(it.m.created_at)}</span></div>
+  {:else}<div class="chat-msg" class:mine={admin?it.m.sender_role==='admin':it.m.sender_role!=='admin'}>
+   {#if it.m.attachment_url}
+    {#if isImg(it.m.attachment_url)}<a class="chat-att" href={it.m.attachment_url} target="_blank" rel="noopener"><img src={it.m.attachment_url} alt="Adjunto del chat" loading="lazy" onload={()=>{if(box&&(box.scrollHeight-box.scrollTop-box.clientHeight<260))box.scrollTop=box.scrollHeight}}></a>
+    {:else}<a class="chat-attfile" href={it.m.attachment_url} target="_blank" rel="noopener">📎 Ver adjunto</a>{/if}
+   {/if}
+   {#if !soloAdjunto(it.m)}<p>{it.m.message}</p>{/if}
+   <span class="chat-time">{fmtTime(it.m.created_at)}</span>
+  </div>{/if}
+ {:else}<p class="desc chat-empty">{admin?'Todavía no hay mensajes en este chat.':'Aquí aparecerán los mensajes de tu pedido. Escríbenos lo que necesites.'}</p>{/each}
 </div>
 {#if err}<p class="note">{err}</p>{/if}
 {#if canWrite}
-<div class="chat-send"><textarea rows="2" bind:value={text} placeholder="Escribe tu mensaje..." onkeydown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}}></textarea>
+<div class="chat-send"><textarea rows="1" bind:value={text} placeholder="Escribe un mensaje..." onkeydown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}}></textarea>
 <input type="file" bind:this={fileEl} onchange={pickFile} style="display:none" aria-hidden="true">
-<button class="viewbtn" disabled={busy||attBusy} onclick={()=>fileEl&&fileEl.click()} title="Adjuntar una imagen o archivo: se sube y se manda con tu mensaje">{attBusy?'Subiendo…':'📎 Adjuntar'}</button>
-<button class="add" disabled={busy||attBusy||(!text.trim()&&!attUrl)} onclick={send}>{busy?'Enviando...':'Enviar'}</button></div>
+<button class="chat-clip" disabled={busy||attBusy} onclick={()=>fileEl&&fileEl.click()} title="Adjuntar una imagen o archivo: se sube y se manda con tu mensaje">{attBusy?'…':'📎'}</button>
+<button class="chat-go" disabled={busy||attBusy||(!text.trim()&&!attUrl)} onclick={send} title="Enviar mensaje">{busy?'…':'➤'}</button></div>
 {#if attUrl}<p class="desc">Adjunto listo: <b>{attName||'archivo'}</b> — se envía con tu mensaje. <button class="link-btn" onclick={()=>{attUrl='';attName=''}}>Quitar</button></p>{/if}
 {#if attErr}<p class="note">{attErr}</p>{/if}
 {:else}
