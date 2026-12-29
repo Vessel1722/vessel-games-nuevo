@@ -1630,3 +1630,11 @@ aside.side .side-done{display:none}
    chat del cliente con más altura en móvil. */
 .account .chat-sys{max-width:88%}
 @media(max-width:900px){.account .chat-msgs{max-height:58dvh}}
+
+/* Ajustes finos del chat del cliente (Miguel, 2026-12-29): botones de la
+   cabecera mas chicos en pantallas angostas para que el titulo no se corte,
+   y aire abajo del detalle para que la caja de escribir nunca quede pegada
+   al borde. */
+@media(max-width:480px){.chat-nav,.chat-snd{width:32px;height:32px;font-size:15px}.chat-head h3{font-size:16px}}
+.order-detail{padding-bottom:24px}
+.acc-chatwrap.tall .chat-msgs{max-height:62dvh}

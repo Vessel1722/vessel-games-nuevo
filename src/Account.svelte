@@ -15,6 +15,9 @@ let supportTitle=$state(''),supportDetail=$state('');
 let cntCod=$state(0),cntCta=$state(0);
 let masOpen=$state(false);
 const irA=t=>{tab=t;masOpen=false;selected=null;chatFull=false};
+/* Pedido de Miguel (2026-12-29): en móvil el chat del pedido entra directo
+   a pantalla completa, sin tener que tocar el botón de expandir. */
+$effect(()=>{if(selected&&window.matchMedia('(max-width: 900px)').matches)chatFull=true});
 onMount(()=>{const f=()=>favList=[...favs];addEventListener('favs',f);return()=>removeEventListener('favs',f)});
 const first=v=>Array.isArray(v)?v[0]:v;
 async function load(){
@@ -137,7 +140,7 @@ function copyRef(){const url=refLink();if(!url)return;
   </div>
   {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
   {#if selected.status==='entregado'}<p class="canjear-link">¿Ya tienes tu código y no sabes canjearlo? <button class="link-btn" onclick={()=>tab='canjear'}>Ver el tutorial paso a paso →</button></p>{/if}
-  <div class="acc-chatwrap" class:full={chatFull}><Chat type="order" refId={selected.id} {user} {profile} onexpand={()=>chatFull=true} onclose={chatFull?()=>chatFull=false:null}/></div></div>
+  <div class="acc-chatwrap" class:full={chatFull}><Chat type="order" refId={selected.id} {user} {profile} onexpand={chatFull?null:()=>chatFull=true} onclose={chatFull?()=>chatFull=false:null}/></div></div>
  {:else}{#each orders as o}<button class="order-card" onclick={()=>selected=o}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{when(o.created_at)}{#if o.unread_client} · <span class="oc-new">mensaje nuevo</span>{/if}</small></span><span class="oc-r"><b>{money(o.total)}</b><span class="st st-{o.status}">{statusLabel(o.status)}</span></span></button>
  {:else}<p class="desc">Todavía no tienes pedidos.</p>{/each}{/if}
 {:else if tab==='tokens'}
@@ -188,7 +191,7 @@ function copyRef(){const url=refLink();if(!url)return;
   </div>
  </div>
 
- {#if profile?.phone||user?.user_metadata?.phone}<div class="acc-chatwrap tall" class:full={chatFull}><Chat type="direct" {user} {profile} title="Mensajes con Vessel Games" onexpand={()=>chatFull=true} onclose={chatFull?()=>chatFull=false:null}/></div>
+ {#if profile?.phone||user?.user_metadata?.phone}<div class="acc-chatwrap tall" class:full={chatFull}><Chat type="direct" {user} {profile} title="Mensajes con Vessel Games" onexpand={chatFull?null:()=>chatFull=true} onclose={chatFull?()=>chatFull=false:null}/></div>
  {:else}<p class="desc">Agrega tu WhatsApp en Mis datos para ver los mensajes directos que te inicie Vessel Games.</p>{/if}
  <h4>Soporte / cotización</h4><label class="field">¿Qué necesitas?<input bind:value={supportTitle} placeholder="Juego, servicio o falla"></label>
  <label class="field">Detalle<textarea rows="3" bind:value={supportDetail}></textarea></label>
