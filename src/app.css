@@ -542,9 +542,28 @@ footer{padding:24px 2.2vw 92px}
 .copy-row{display:flex;gap:9px}.token-balance{background:linear-gradient(90deg,#2b1454,#07303a);border:1px solid var(--pur);border-radius:16px;padding:20px}.token-balance b{display:block;font-size:34px;color:var(--mint)}
 .gift-grid,.fav-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-top:16px}.gift,.fav-card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px}.gift img,.fav-card img{width:100%;height:130px;object-fit:cover;border-radius:11px}
 .gift .add{margin-top:12px}.fav-card div{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.danger{color:#ff7285!important}
-.chatbox{margin-top:22px;background:#0d0f18;border:1px solid var(--line);border-radius:16px;padding:17px}.chat-msgs{max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:9px;padding-right:4px}
-.chat-msg{max-width:82%;background:#171a29;border-radius:14px;padding:10px 13px}.chat-msg.mine{align-self:flex-end;background:#123b36}.chat-msg.system{align-self:center;background:#24104a;text-align:center}
-.chat-msg small{color:var(--mut)}.chat-msg p{margin:4px 0;white-space:pre-wrap;line-height:1.45}.chat-send{display:flex;gap:9px;margin-top:12px}.chat-send textarea{flex:1;background:#10121c;color:#fff;border:1px solid var(--line);border-radius:11px;padding:11px}.chat-send .add{width:auto}
+/* Chat tipo app de mensajería (rediseño 2026-12-28, pedido de Miguel):
+   burbujas propias a la derecha en morado de la marca, de la otra parte
+   a la izquierda en gris oscuro, hora corta dentro de la burbuja,
+   separadores de día, avisos del sistema como píldora discreta y
+   compositor de una sola píldora con botón redondo de enviar. */
+.chatbox{margin-top:22px;background:#0b0d16;border:1px solid var(--line);border-radius:16px;padding:16px}
+.chat-msgs{max-height:430px;overflow:auto;display:flex;flex-direction:column;gap:3px;padding:4px 2px 6px}
+.chat-day{align-self:center;margin:10px 0 6px}.chat-day span{background:#1b1f30;color:var(--mut);font-size:11.5px;font-weight:700;padding:4px 13px;border-radius:999px}
+.chat-sys{align-self:center;max-width:94%;margin:5px 0}.chat-sys span{display:inline-block;background:#232842;color:#c6cbf2;font-size:12.5px;line-height:1.4;padding:6px 14px;border-radius:999px;text-align:center}
+.chat-msg{max-width:78%;background:#1e2333;color:#f2f3fa;border-radius:16px;border-bottom-left-radius:6px;padding:8px 11px 7px;align-self:flex-start;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.chat-msg.mine{align-self:flex-end;background:linear-gradient(135deg,#6d28d9,#7c3aed);border-bottom-left-radius:16px;border-bottom-right-radius:6px;color:#fff}
+.chat-msg p{margin:0;white-space:pre-wrap;line-height:1.45;font-size:14.5px;overflow-wrap:anywhere}
+.chat-time{float:right;margin:9px 0 0 10px;font-size:10.5px;line-height:1;opacity:.62}
+.chat-att{display:block;margin-bottom:5px}.chat-att img{display:block;max-width:230px;width:100%;border-radius:10px}
+.chat-attfile{display:inline-block;color:#9fd8ff;font-size:13.5px;margin-bottom:3px}
+.chat-empty{text-align:center;padding:16px 10px}
+.chat-send{display:flex;align-items:flex-end;gap:8px;margin-top:12px}
+.chat-send textarea{flex:1;background:#141827;color:#fff;border:1px solid var(--line);border-radius:999px;padding:12px 17px;font-size:14.5px;line-height:1.35;resize:none;max-height:110px;min-height:47px}
+.chat-clip{flex:none;width:47px;height:47px;border-radius:50%;border:1px solid var(--line);background:#141827;font-size:19px;cursor:pointer}
+.chat-go{flex:none;width:47px;height:47px;border-radius:50%;border:0;background:linear-gradient(135deg,#6d28d9,#9333ea);color:#fff;font-size:18px;cursor:pointer;padding-left:3px}
+.chat-go:disabled,.chat-clip:disabled{opacity:.42;cursor:default}
+@media(max-width:760px){.chat-msg{max-width:86%}.chat-msgs{max-height:52vh}}
 .checkout{padding:28px;max-height:94vh;overflow:auto}.checkout h2{margin:0 0 16px;font-size:32px}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;list-style:none;padding:0;margin:0 0 22px}.steps li{background:#171a29;color:var(--mut);border-radius:99px;padding:9px;text-align:center;font-weight:900}.steps li.on{background:#0b2f2b;color:var(--mint);border:1px solid var(--mint)}
 .checkout-grid{display:grid;grid-template-columns:1fr 340px;gap:24px}.summary{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:19px;height:fit-content}.summary-total{font-size:21px}.summary-total b{color:var(--cyan)}
