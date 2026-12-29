@@ -1,7 +1,7 @@
 <script>
 import {sb,rpc,cleanPhone} from './auth.js';
 import {initNotify,notifyOnce,playTone,isMuted,setMuted} from './notify.js';
-let {type='order',refId='',user=null,profile=null,admin=false,title='Chat de tu pedido',onactivity=null,preset=null}=$props();
+let {type='order',refId='',user=null,profile=null,admin=false,title='Chat de tu pedido',onactivity=null,preset=null,onclose=null,onexpand=null}=$props();
 let msgs=$state([]),text=$state(''),busy=$state(false),err=$state(''),box;
 /* Mensajes precargados (panel admin, 2026-12-25): el padre pasa
    preset={msg,n}; cuando n cambia, el texto queda puesto en la
@@ -122,7 +122,7 @@ const isImg=u=>!!u&&/\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(u);
 const isVideo=u=>!!u&&/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u);
 const soloAdjunto=m=>!!m.attachment_url&&(!m.message||m.message.trim()==='Adjunto');
 </script>
-<section class="chatbox"><div class="chat-head"><h3>{title}</h3><button class="viewbtn chat-snd" onclick={toggleSound} title="Sonido de aviso cuando llega un mensaje nuevo">{muted?'🔕 Sonido apagado':'🔔 Sonido activado'}</button></div>
+<section class="chatbox"><div class="chat-head">{#if onclose}<button class="chat-nav" onclick={onclose} title="Volver">←</button>{/if}<h3>{title}</h3>{#if onexpand}<button class="chat-nav" onclick={onexpand} title="Abrir el chat en pantalla completa">⛶</button>{/if}<button class="chat-snd" onclick={toggleSound} title="Sonido de aviso cuando llega un mensaje nuevo">{muted?'🔕':'🔔'}</button></div>
 <div class="chat-msgs" bind:this={box}>
  {#each items as it (it.id)}
   {#if it.kind==='day'}<div class="chat-day"><span>{it.label}</span></div>
@@ -140,7 +140,7 @@ const soloAdjunto=m=>!!m.attachment_url&&(!m.message||m.message.trim()==='Adjunt
 </div>
 {#if err}<p class="note">{err}</p>{/if}
 {#if canWrite}
-<div class="chat-send"><textarea rows="1" bind:value={text} placeholder="Escribe un mensaje..." onkeydown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}}></textarea>
+<div class="chat-send"><textarea rows="1" bind:value={text} placeholder="Mensaje..." onkeydown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}}></textarea>
 <input type="file" bind:this={fileEl} onchange={pickFile} style="display:none" aria-hidden="true">
 <button class="chat-clip" disabled={busy||attBusy} onclick={()=>fileEl&&fileEl.click()} title="Adjuntar una foto o un video: se sube y se manda con tu mensaje">{attBusy?'…':'📎'}</button>
 <button class="chat-go" disabled={busy||attBusy||(!text.trim()&&!attUrl)} onclick={send} title="Enviar mensaje">{busy?'…':'➤'}</button></div>
@@ -151,7 +151,8 @@ const soloAdjunto=m=>!!m.attachment_url&&(!m.message||m.message.trim()==='Adjunt
 {/if}
 </section>
 <style>
-.chat-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.chat-head h3{margin:0;font-size:19px;line-height:1.25}
-.chat-snd{padding:6px 10px;font-size:12.5px;flex:none}
+.chat-head{display:flex;align-items:center;gap:8px}
+.chat-head h3{margin:0;font-size:17px;line-height:1.25;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-snd{width:36px;height:36px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:16px;background:#1e2333;border:1px solid #2c3350;color:#f2f3fa;cursor:pointer;flex:none}
+.chat-nav{width:36px;height:36px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:17px;background:transparent;border:1px solid #2c3350;color:#f2f3fa;cursor:pointer;flex:none}
 </style>

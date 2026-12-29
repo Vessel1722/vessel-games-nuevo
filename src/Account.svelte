@@ -9,10 +9,12 @@ let {user,profile,admin,onclose,onopen,onadmin,onlogin,recovery=false}=$props();
 // (@VESSEL1722). Si TELEGRAM_URL quedara vacía, el botón NO se pinta.
 const WHATSAPP_URL='https://wa.me/526611078412';
 const TELEGRAM_URL='https://t.me/VESSEL1722';
-let tab=$state(recovery?'datos':'cuenta'),orders=$state([]),wallet=$state(null),rewards=$state(null),busy=$state(true),err=$state(''),ok=$state(''),selected=$state(null),favList=$state([...favs]);
+let tab=$state(recovery?'datos':'cuenta'),orders=$state([]),wallet=$state(null),rewards=$state(null),busy=$state(true),err=$state(''),ok=$state(''),selected=$state(null),chatFull=$state(false),favList=$state([...favs]);
 let name=$state(profile?.name||''),phone=$state(profile?.phone||''),newPass=$state(''),newPass2=$state('');
 let supportTitle=$state(''),supportDetail=$state('');
 let cntCod=$state(0),cntCta=$state(0);
+let masOpen=$state(false);
+const irA=t=>{tab=t;masOpen=false;selected=null;chatFull=false};
 onMount(()=>{const f=()=>favList=[...favs];addEventListener('favs',f);return()=>removeEventListener('favs',f)});
 const first=v=>Array.isArray(v)?v[0]:v;
 async function load(){
@@ -85,15 +87,30 @@ function copyRef(){const url=refLink();if(!url)return;
 {#if busy&&!orders.length}<p class="desc">Cargando tu cuenta...</p>{/if}
 {#if err}<p class="note">{err}</p>{/if}{#if ok}<p class="ok-note">{ok}</p>{/if}
 {#if tab==='cuenta'}
+ {@const curso=orders.find(o=>['pendiente','validado','proceso'].includes(o.status))}
  <h3>Hola, {profile?.name||'cliente'}</h3>
- <div class="kpis"><article><small>Tokens</small><b>{balance().toLocaleString('es-MX')}</b><span>para regalos</span></article>
- <article><small>Compras</small><b>{Number(profile?.total_purchases||orders.filter(o=>o.status==='entregado').length).toLocaleString('es-MX')}</b><span>pedidos entregados</span></article>
+ {#if curso}
+ <div class="curso-card">
+  <div class="curso-top"><span class="curso-tag">Tu pedido en curso</span><span class="st st-{curso.status}">{statusLabel(curso.status)}</span></div>
+  <b class="curso-title">{curso.product_title||curso.items?.[0]?.title||'Pedido'} · #{curso.id}</b>
+  <div class="osteps">
+   <div class="ostep on" class:now={curso.status==='pendiente'}><i>✓</i><span>Recibido</span></div><div class="oline on"></div>
+   <div class="ostep" class:on={['validado','proceso','entregado'].includes(curso.status)} class:now={curso.status==='validado'}><i>{['validado','proceso','entregado'].includes(curso.status)?'✓':'2'}</i><span>Pago verificado</span></div><div class="oline" class:on={['proceso','entregado'].includes(curso.status)}></div>
+   <div class="ostep" class:on={['proceso','entregado'].includes(curso.status)} class:now={curso.status==='proceso'}><i>{['proceso','entregado'].includes(curso.status)?'✓':'3'}</i><span>En proceso</span></div><div class="oline" class:on={curso.status==='entregado'}></div>
+   <div class="ostep" class:on={curso.status==='entregado'} class:now={curso.status==='entregado'}><i>{curso.status==='entregado'?'✓':'4'}</i><span>Entregado</span></div>
+  </div>
+  <p class="curso-note">{curso.status==='pendiente'?'Recibimos tu pedido. En cuanto verifiquemos tu pago, avanza al siguiente paso.':curso.status==='validado'?'Tu pago ya está verificado. Estamos preparando tu entrega.':'Estamos preparando tu entrega. Llega aquí mismo, en el chat de tu pedido.'}</p>
+  <button class="add buy curso-btn" onclick={()=>{selected=curso;tab='pedidos'}}>Abrir mi pedido</button>
+ </div>
+ {/if}
+ <div class="tok-card"><div><small>Tu saldo en tokens</small><b>{balance().toLocaleString('es-MX')} tokens</b><span>Son regalos de Vessel Games: cámbialos por juegos y descuentos.</span></div><button class="tok-btn" onclick={()=>irA('tokens')}>Ver regalos</button></div>
+ <div class="kpis"><article><small>Compras</small><b>{Number(profile?.total_purchases||orders.filter(o=>o.status==='entregado').length).toLocaleString('es-MX')}</b><span>entregadas</span></article>
  <article><small>Pedidos</small><b>{orders.length}</b><span>en tu historial</span></article>
  <article><small>Favoritos</small><b>{favList.length}</b><span>guardados</span></article></div>
  {#if refLink()}<h4>Tu link de referido</h4><div class="copy-row"><input readonly value={refLink()}><button class="viewbtn" onclick={copyRef}>{copied?'¡Copiado!':'Copiar'}</button></div>{/if}
  {#if orders.length}
  <h4>Tus últimos pedidos</h4>
- {#each orders.slice(0,3) as o}<button class="order-card" onclick={()=>{selected=o;tab='pedidos'}}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{when(o.created_at)} · {statusLabel(o.status)}</small></span><b>{money(o.total)}</b></button>{/each}
+ {#each orders.slice(0,3) as o}<button class="order-card" onclick={()=>{selected=o;tab='pedidos'}}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{when(o.created_at)}</small></span><span class="oc-r"><b>{money(o.total)}</b><span class="st st-{o.status}">{statusLabel(o.status)}</span></span></button>{/each}
  {:else}
  <div class="welcome-card"><b>Bienvenido a Vessel Games</b><p>Tu primera compra en 3 pasos:</p><ol>
  <li>Elige un juego o servicio y dale Comprar.</li>
@@ -110,13 +127,18 @@ function copyRef(){const url=refLink();if(!url)return;
  <div class="help-card"><div><b>{orders.length?'¿Dudas con un pedido?':'¿Dudas para empezar?'}</b><small>Te ayudamos por mensajes, sin salir de tu cuenta.</small></div><button class="add" onclick={()=>tab='mensajes'}>Escribir</button></div>
 {:else if tab==='pedidos'}
  <h3>Mis pedidos</h3>
- {#if selected}<button class="link-btn" onclick={()=>selected=null}>← Todos mis pedidos</button>
+ {#if selected}<button class="link-btn" onclick={()=>{selected=null;chatFull=false}}>← Todos mis pedidos</button>
   <div class="order-detail"><h4>Pedido #{selected.id}</h4><p class="desc">{when(selected.created_at)} · <b>{statusLabel(selected.status)}</b> · {money(selected.total)}</p>
-  <ol class="order-steps"><li class:on={true}>Recibido</li><li class:on={['validado','proceso','entregado'].includes(selected.status)}>Pago verificado</li><li class:on={['proceso','entregado'].includes(selected.status)}>En proceso</li><li class:on={selected.status==='entregado'}>Entregado</li></ol>
+  <div class="osteps">
+   <div class="ostep on" class:now={selected.status==='pendiente'}><i>✓</i><span>Recibido</span></div><div class="oline on"></div>
+   <div class="ostep" class:on={['validado','proceso','entregado'].includes(selected.status)} class:now={selected.status==='validado'}><i>{['validado','proceso','entregado'].includes(selected.status)?'✓':'2'}</i><span>Pago verificado</span></div><div class="oline" class:on={['proceso','entregado'].includes(selected.status)}></div>
+   <div class="ostep" class:on={['proceso','entregado'].includes(selected.status)} class:now={selected.status==='proceso'}><i>{['proceso','entregado'].includes(selected.status)?'✓':'3'}</i><span>En proceso</span></div><div class="oline" class:on={selected.status==='entregado'}></div>
+   <div class="ostep" class:on={selected.status==='entregado'} class:now={selected.status==='entregado'}><i>{selected.status==='entregado'?'✓':'4'}</i><span>Entregado</span></div>
+  </div>
   {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
   {#if selected.status==='entregado'}<p class="canjear-link">¿Ya tienes tu código y no sabes canjearlo? <button class="link-btn" onclick={()=>tab='canjear'}>Ver el tutorial paso a paso →</button></p>{/if}
-  <Chat type="order" refId={selected.id} {user} {profile}/></div>
- {:else}{#each orders as o}<button class="order-card" onclick={()=>selected=o}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{when(o.created_at)} · {statusLabel(o.status)}{#if o.unread_client} · mensaje nuevo{/if}</small></span><b>{money(o.total)}</b></button>
+  <div class="acc-chatwrap" class:full={chatFull}><Chat type="order" refId={selected.id} {user} {profile} onexpand={()=>chatFull=true} onclose={chatFull?()=>chatFull=false:null}/></div></div>
+ {:else}{#each orders as o}<button class="order-card" onclick={()=>selected=o}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title||'Pedido'}</b><small>{when(o.created_at)}{#if o.unread_client} · <span class="oc-new">mensaje nuevo</span>{/if}</small></span><span class="oc-r"><b>{money(o.total)}</b><span class="st st-{o.status}">{statusLabel(o.status)}</span></span></button>
  {:else}<p class="desc">Todavía no tienes pedidos.</p>{/each}{/if}
 {:else if tab==='tokens'}
  <h3>Tokens y regalos</h3><div class="token-balance"><small>Tu saldo</small><b>{balance().toLocaleString('es-MX')} tokens</b></div>
@@ -166,7 +188,7 @@ function copyRef(){const url=refLink();if(!url)return;
   </div>
  </div>
 
- {#if profile?.phone||user?.user_metadata?.phone}<Chat type="direct" {user} {profile} title="Mensajes con Vessel Games"/>
+ {#if profile?.phone||user?.user_metadata?.phone}<div class="acc-chatwrap tall" class:full={chatFull}><Chat type="direct" {user} {profile} title="Mensajes con Vessel Games" onexpand={()=>chatFull=true} onclose={chatFull?()=>chatFull=false:null}/></div>
  {:else}<p class="desc">Agrega tu WhatsApp en Mis datos para ver los mensajes directos que te inicie Vessel Games.</p>{/if}
  <h4>Soporte / cotización</h4><label class="field">¿Qué necesitas?<input bind:value={supportTitle} placeholder="Juego, servicio o falla"></label>
  <label class="field">Detalle<textarea rows="3" bind:value={supportDetail}></textarea></label>
@@ -182,4 +204,19 @@ function copyRef(){const url=refLink();if(!url)return;
  <label class="field">Repite la contraseña<input bind:value={newPass2} type="password" autocomplete="new-password" placeholder="La misma contraseña"></label>
  <button class="add buy" disabled={busy||newPass.length<6||!newPass2} onclick={savePass}>Guardar contraseña</button>
 {/if}
-</section></div></div>
+</section>
+{#if masOpen}<div class="acc-mas">
+ <button onclick={()=>irA('favoritos')}>Favoritos {#if favList.length}<em>{favList.length}</em>{/if}</button>
+ <button onclick={()=>irA('canjear')}>Cómo canjear tu código</button>
+ <button onclick={()=>irA('datos')}>Mis datos</button>
+ {#if admin}<button class="admin-entry" onclick={onadmin}>Panel admin</button>{/if}
+ <button class="side-logout" onclick={async()=>{await signOut();onclose()}}>Cerrar sesión</button>
+</div>{/if}
+<nav class="acc-tabbar">
+ <button class:on={tab==='cuenta'} onclick={()=>irA('cuenta')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 10v9h12v-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Cuenta</span></button>
+ <button class:on={tab==='pedidos'} onclick={()=>irA('pedidos')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Pedidos</span>{#if orders.some(o=>o.unread_client)}<i class="tb-dot"></i>{/if}</button>
+ <button class:on={tab==='tokens'} onclick={()=>irA('tokens')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m12 8.2 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.2-2.4 1.2.5-2.6-1.9-1.8 2.6-.4Z" fill="currentColor"/></svg><span>Tokens</span></button>
+ <button class:on={tab==='mensajes'} onclick={()=>irA('mensajes')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H12l-4.6 3.6c-.6.5-1.4.1-1.4-.7V6.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Mensajes</span></button>
+ <button class:on={masOpen||['favoritos','canjear','datos'].includes(tab)} onclick={()=>masOpen=!masOpen}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg><span>Más</span></button>
+</nav>
+</div></div>
