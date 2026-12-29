@@ -5,7 +5,11 @@ export const ACTAS_GRUPOS=[{"id":"actas","label":"ACTAS (TRAMITE LEGAL)","tab":"
 export const ACTAS_TOTAL=127;
 /* Servicios CLON (decision de Miguel 2026-12-28): etiqueta visible y aviso
    de que NO es un tramite oficial, en la tarjeta y en el buscador. */
-export const esActaClon=(n)=>String(n||'').toUpperCase().includes('CLON');
+/* Clones (orden de Miguel 2026-12-28): los que traen «CLON» en el nombre
+   MAS los productos GENERICO (grupos Certificados y Titulo+Cedula). Un
+   clon NUNCA lleva la leyenda de «oficial»: lleva su etiqueta y su aviso. */
+const ACTAS_CLON_NOMBRES=new Set(ACTAS_GRUPOS.filter(g=>g.id==='certificados'||g.id==='titulo').flatMap(g=>g.items.map(x=>x.n.toUpperCase())));
+export const esActaClon=(n)=>{const t=String(n||'').toUpperCase();return t.includes('CLON')||ACTAS_CLON_NOMBRES.has(t);};
 export const ACTA_CLON_BADGE='CLON · NO OFICIAL';
 export const ACTA_CLON_DESC='⚠ Servicio CLON: no es un trámite oficial. Revisa que tus datos estén exactos antes de pagar.';
 
