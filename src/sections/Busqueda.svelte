@@ -1,6 +1,6 @@
 <script>
 import {supaCount,products,supa,minPrice,searchIndex,runSearch,queryPlan,matchSearch,searchPrep} from '../data.js';
-import {ACTAS_GRUPOS} from '../actas-data.js';
+import {ACTAS_GRUPOS,esActaClon,ACTA_CLON_BADGE,ACTA_CLON_DESC} from '../actas-data.js';
 import Card from '../Card.svelte';
 import {serviceImage,serviceFallback,productImage} from '../service-images.js';
 import {hashParts} from '../urlstate.js';
@@ -61,8 +61,8 @@ function actasGroup(plan,overrides){
   const precio=overrides[x.n.toUpperCase()]??x.p;
   items.push({id:'acta-'+i,title:x.n,price:precio||0,tag:'Actas Gob',categoryLabel:g.label,
    delivery:'Entrega digital · 3 a 8 horas hábiles',region:'México',
-   desc:precio?'Trámite oficial sin salir de casa. Revisa que tus datos estén exactos antes de pagar.':'Precio por confirmar en el chat de tu cuenta',
-   image:'/servicios/actas-'+g.id+'.webp',fallbackImage:'/servicios/actas-actas.webp',watermark:true,fit:'contain',badge:precio?'Disponible':'Por confirmar',
+   desc:!precio?'Precio por confirmar en el chat de tu cuenta':(esActaClon(x.n)?ACTA_CLON_DESC:'Trámite oficial sin salir de casa. Revisa que tus datos estén exactos antes de pagar.'),
+   image:'/servicios/actas-'+g.id+'.webp',fallbackImage:'/servicios/actas-actas.webp',watermark:true,fit:'contain',badge:!precio?'Por confirmar':(esActaClon(x.n)?ACTA_CLON_BADGE:'Disponible'),
    tags:[g.label],soldout:!precio,cta:precio?'Comprar':'Precio por confirmar',order:i})}
  return items.length?{key:'actas',label:'Actas Gob',secLabel:'Actas Gob',sec:'actas',grid:'g4',total:items.length,items}:null}
 async function run(){
