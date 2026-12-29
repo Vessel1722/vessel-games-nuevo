@@ -1607,3 +1607,8 @@ aside.side .side-done{display:none}
    se lean sin cortes ni encimes. La cuenta del cliente NO cambia. */
 .overlay.admin-overlay{padding:0}
 .overlay.admin-overlay .account.admin{width:100%;max-width:none;height:100dvh;min-height:0;max-height:100dvh;margin:0;border:0;border-radius:0;box-shadow:none}
+
+/* Video del chat dentro de la burbuja (2026-12-29): se reproduce en el
+   mismo chat, como en las apps de mensajes. */
+.chat-vid{display:block;width:100%;max-width:250px;border-radius:10px;background:#000}
+@media(max-width:760px){.chat-vid{max-width:210px}}
