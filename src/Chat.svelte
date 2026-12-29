@@ -91,7 +91,7 @@ $effect(()=>{const iv=setInterval(()=>load(),8000);return()=>clearInterval(iv)})
 let canWrite=$derived(admin||type!=='direct'||msgs.some(m=>m.sender_role==='admin'));
 $effect(()=>{refId;profile?.phone;load()});
 async function send(){
- const ref=threadRef();if((!text.trim()&&!attUrl)||!ref)return;busy=true;err='';
+ const ref=threadRef();if(!text.trim()&&!attUrl)return;if(!ref){err='No se pudo identificar el chat de este pedido. Cierra el pedido y vuelve a abrirlo.';return}busy=true;err='';
  const role=admin?'admin':'client';
  try{
   await rpc('vg_live_chat_send_v10fixed',{p_thread_type:type,p_thread_ref:ref,p_sender_role:role,p_sender_name:admin?'Vessel Games':(profile?.name||'Cliente'),p_sender_phone:role==='client'?ref:null,p_message:text.trim()||'Adjunto',p_attachment_url:attUrl||null});

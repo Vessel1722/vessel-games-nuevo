@@ -1969,7 +1969,7 @@ async function setTiendaEstado(on){
    <p class="mDone">✓ Entregado</p>
    {/if}
    {#if mChat[o.id]&&selected?.id===o.id}
-   <div class="mChatBox"><Chat order={selected} {profile} preset={chatPreset} admin={true}/></div>
+   <div class="mChatBox"><Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/></div>
    {/if}
   </article>
   {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
