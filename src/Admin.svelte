@@ -1726,7 +1726,7 @@ async function setTiendaEstado(on){
  mantBusy=false;
 }
 </script>
-<div class="overlay account-overlay" role="dialog" aria-label="Panel admin"><div class="account admin">
+<div class="overlay account-overlay admin-overlay" role="dialog" aria-label="Panel admin"><div class="account admin">
 <button class="x" onclick={onclose} aria-label="Cerrar">×</button>
 <aside class="account-side"><img src="/vesselito.webp" alt="Vesselito"><h2>Panel admin</h2><p class="side-email" title={user?.email}>{profile?.name||user?.email}</p>
 <nav>
@@ -2701,9 +2701,10 @@ async function setTiendaEstado(on){
 .od-proof-flex .od-thumb{width:112px;flex:none}
 .od-proof-txt{font-size:14px}
 .od-proof-txt .desc{margin-top:6px}
-.odE-card .row b,.bj-list .order-card>b{white-space:nowrap}
+.bj-list .order-card>b{white-space:nowrap}
+.odE-card .row b{overflow-wrap:anywhere}
 .odE-card .row>span,.hBlock .row>span{min-width:0;overflow-wrap:anywhere}
-.odE-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.odE-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .odE-grid .full{grid-column:1/-1}
 .odE-card{background:#10121c;border:1px solid var(--line,#2a2a38);border-radius:16px;padding:18px 20px;min-width:0}
 .odE-card h4{margin:0 0 10px;font-size:15px}
