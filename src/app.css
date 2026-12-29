@@ -1544,3 +1544,66 @@ aside.side .side-done{display:none}
 .mant-wa{display:inline-block;margin-top:6px;background:#22c55e;color:#04150a;font-weight:800;padding:13px 22px;border-radius:999px;text-decoration:none}
 .mant-admin{margin-top:18px;background:none;border:0;color:var(--mut,#9aa);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px}
 .mant-bar{background:#3a2403;color:#ffd68a;text-align:center;padding:9px 14px;font-size:13.5px;font-weight:600}
+
+/* ===== Panel del cliente v2 (2026-12-28): móvil primero =====
+   Resumen guiado (pedido en curso + tokens), pasos con puntos y barra
+   inferior de navegación en móvil. Sustituye el riel horizontal de
+   pestañas que se cortaba («Toke…») en el teléfono del cliente. */
+.st{display:inline-block;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.st-pendiente{background:#3a2b07;color:#ffc94d}.st-validado{background:#0e2a4a;color:#6fc3ff}
+.st-proceso{background:#3a2b07;color:#ffc94d}.st-entregado{background:#0b2f2b;color:#2ee6a8}
+.st-cancelado{background:#3a1420;color:#ff8fa3}
+.oc-r{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+.oc-new{color:#2ee6a8;font-weight:800}
+.curso-card{background:#12152a;border:1px solid #2b3050;border-radius:18px;padding:18px;margin-bottom:16px;max-width:860px}
+.curso-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.curso-tag{font-size:11.5px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#b79cff}
+.curso-title{display:block;font-size:17.5px;margin-top:9px}
+.curso-note{color:#9aa0bd;font-size:13.5px;line-height:1.5;margin:4px 0 14px}
+.curso-btn{width:100%}
+.osteps{display:flex;align-items:flex-start;margin:16px 0 8px}
+.ostep{display:flex;flex-direction:column;align-items:center;gap:6px;width:66px;text-align:center;flex:none}
+.ostep i{width:27px;height:27px;border-radius:50%;background:#232842;color:#8b90a7;font-style:normal;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.ostep span{font-size:11px;color:#8b90a7;line-height:1.25}
+.ostep.on i{background:#123b36;color:#2ee6a8}
+.ostep.on span{color:#c6cbf2}
+.oline{flex:1;height:3px;background:#232842;border-radius:2px;margin-top:12px;min-width:8px}
+.oline.on{background:#2ee6a8}
+.tok-card{background:linear-gradient(120deg,#2a1350,#4c1d95);border:1px solid #6d28d955;border-radius:18px;padding:18px;display:flex;gap:14px;align-items:center;margin-bottom:16px;max-width:860px}
+.tok-card small{display:block;color:#cdbcf5;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;font-weight:800}
+.tok-card b{display:block;font-size:25px;margin:3px 0;color:#fff}
+.tok-card span{color:#cfc6ee;font-size:13px;line-height:1.4}
+.tok-btn{margin-left:auto;flex:none;background:#fff;color:#4c1d95;border:0;border-radius:999px;padding:11px 18px;font-weight:800;cursor:pointer;font:inherit}
+.kpis{grid-template-columns:repeat(3,1fr);max-width:860px}
+.acc-tabbar{display:none}
+.acc-mas{display:none}
+@media(max-width:900px){
+ .account{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}
+ .account-side nav{display:none}
+ .account-main{padding:18px 15px 22px}
+ .acc-tabbar{display:grid;grid-template-columns:repeat(5,1fr);background:#0b0d16;border-top:1px solid var(--line);padding:7px 4px calc(7px + env(safe-area-inset-bottom));position:relative;z-index:6}
+ .acc-tabbar button{position:relative;background:none;border:0;color:#8b90a7;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;font:inherit;cursor:pointer;border-radius:12px}
+ .acc-tabbar button svg{width:22px;height:22px}
+ .acc-tabbar button span{font-size:10.5px;font-weight:700}
+ .acc-tabbar button.on{color:#cdbcf5}
+ .acc-tabbar button.on::before{content:'';position:absolute;top:-7px;width:26px;height:3px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,#7c3aed,#2563eb)}
+ .tb-dot{position:absolute;top:3px;right:calc(50% - 17px);width:9px;height:9px;border-radius:50%;background:#f43f5e;border:2px solid #0b0d16}
+ .acc-mas{display:flex;flex-direction:column;gap:7px;position:absolute;right:10px;bottom:calc(74px + env(safe-area-inset-bottom));width:min(300px,86vw);background:#12152a;border:1px solid #2b3050;border-radius:16px;padding:12px;z-index:30;box-shadow:0 18px 50px #000a}
+ .acc-mas button{display:flex;justify-content:space-between;align-items:center;background:#171a29;color:#fff;border:1px solid transparent;border-radius:11px;padding:12px 14px;text-align:left;font-weight:800;font:inherit;cursor:pointer}
+ .acc-mas button em{font-style:normal;background:var(--red);border-radius:99px;padding:1px 8px}
+ .acc-mas .admin-entry{background:linear-gradient(90deg,#7c3aed,#0d9488)}
+ .acc-mas .side-logout{color:#ff8fa3}
+ .curso-card,.tok-card{padding:16px}
+ .ostep{width:58px}
+ .kpis article{padding:13px}
+ .kpis b{font-size:22px}
+}
+.ostep.now i{background:linear-gradient(135deg,#6d28d9,#9333ea);color:#fff}
+.ostep.now span{color:#fff;font-weight:700}
+
+/* Panel admin a PANTALLA COMPLETA (Miguel 2026-12-29): el panel deja de
+   vivir en la caja de 1180px de la cuenta del cliente y usa todo el
+   ancho/alto de la ventana, para que la Bandeja y el detalle del pedido
+   se lean sin cortes ni encimes. La cuenta del cliente NO cambia. */
+.overlay.admin-overlay{padding:0}
+.overlay.admin-overlay .account.admin{width:100%;max-width:none;height:100dvh;min-height:0;max-height:100dvh;margin:0;border:0;border-radius:0;box-shadow:none}
