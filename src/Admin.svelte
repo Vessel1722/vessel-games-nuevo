@@ -497,7 +497,12 @@ async function adjustTokens(dir){
  const actual=Number(uWallet?.balance??0);
  const delta=dir>0?amt:-amt;
  const nuevo=actual+delta;
- if(nuevo<0){uDetailErr='Ese resta dejaría el saldo en negativo: el cliente tiene '+actual+' tokens.';return}
+ /* La guarda es contra RESTAR por debajo de cero. Antes miraba solo
+    el saldo resultante y bloqueaba también las SUMAS en cuentas con
+    saldo ya negativo (la del propio admin, −197,286.25): ni siquiera
+    se podía corregir sumando, y el aviso decía «resta» en una suma
+    (auditoría 2026-12-29). */
+ if(dir<0&&nuevo<0){uDetailErr='Esa resta dejaría el saldo en negativo: el cliente tiene '+actual+' tokens.';return}
  if(!(await panelConfirm((dir>0?'¿Sumar ':'¿Restar ')+amt+' tokens a '+uName(u)+''+(u.email?' ('+u.email+')':'')+'?\n\nMotivo: '+motivo+'\nSaldo: '+actual+' → '+nuevo+' tokens.',dir>0?'Sí, sumar':'Sí, restar')))return;
  tokBusy=true;uDetailErr='';err='';ok='';
  try{
