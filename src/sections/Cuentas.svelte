@@ -28,7 +28,7 @@ export function getGroupsCache(){return groupsCache}
 export function setGroupsCache(g){groupsCache=g}
 </script>
 <script>
-import {supa,supaCount,warmSearchIndex,searchIndex,searchIndexReady,queryPlan,matchSearch,searchPrep} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
+import {supa,supaCount,warmCuentasIndex,cuentasIndex,cuentasIndexReady,queryPlan,matchSearch,searchPrep} from '../data.js';import Card from '../Card.svelte';import Banner from '../Banner.svelte';import Pager from '../Pager.svelte';
 import {hashParts,writeHash,shareUrl,copyText} from '../urlstate.js';import {onMount} from 'svelte';
 let {onopen,onbuy}= $props();
 let q=$state(''),plat=$state(''),min=$state(''),max=$state(''),preset=$state(0),sort=$state('rec'),page=$state(0),allTotal=$state(null),
@@ -127,15 +127,15 @@ async function load(reset=true){if(reset)page=0;syncUrl();
    está listo manda el estado de carga: nunca «Sin resultados» en
    falso. */
 let loadSeq=0;
-async function loadSearch(){const my=++loadSeq;loading=true;syncUrl();warmSearchIndex();
+async function loadSearch(){const my=++loadSeq;loading=true;syncUrl();warmCuentasIndex();
  /* Si el índice aún no baja, fuera la página anterior: mostrar el
     catálogo sin filtrar rotulado «con esos filtros» sería un falso
     positivo; mandan los esqueletos de carga hasta que esté. */
- if(!searchIndexReady()){items=[];total=null}
- const idx=await searchIndex().catch(()=>null);
+ if(!cuentasIndexReady()){items=[];total=null}
+ const ctaRows=await cuentasIndex().catch(()=>null);
  if(my!==loadSeq)return;
- if(!idx){items=[];total=0;loading=false;return}
- const plan=queryPlan(q);let rows=idx.cta.filter(r=>matchSearch(r,plan));
+ if(!ctaRows){items=[];total=0;loading=false;return}
+ const plan=queryPlan(q);let rows=ctaRows.filter(r=>matchSearch(r,plan));
  if(plat)rows=rows.filter(r=>r.platform===plat);
  if(min)rows=rows.filter(r=>r.venta_mxn>=+min);
  if(max)rows=rows.filter(r=>r.venta_mxn<=+max);
