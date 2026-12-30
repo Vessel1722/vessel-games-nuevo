@@ -1,5 +1,5 @@
 <script>
-import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs,cartGone,favsGone,cartState,favsState,mergeSynced,warmSearchIndex,searchIndexReady,searchIndex,runSearch,queryPlan,matchSearch,searchPrep,customQtyCtx,customQtyCalc,optQty,siteConfig} from './data.js';
+import {cart,removeCart,money,img,addCart,supa,currency,setCurrency,favs,setCart,setFavs,toggleFav,cartTs,favsTs,cartGone,favsGone,cartState,favsState,mergeSynced,warmSearchIndex,searchIndexReady,searchIndex,warmCuentasIndex,cuentasIndexReady,searchIndexFull,runSearch,queryPlan,matchSearch,searchPrep,customQtyCtx,customQtyCalc,optQty,siteConfig} from './data.js';
 import {hashParts,legacySection} from './urlstate.js';
 import {fetchActasCamposDb,specActaDe} from './actas-data.js';
 /* Campos de Actas editados en el panel (vg_site_config, clave
@@ -395,11 +395,14 @@ function buscar(){clearTimeout(t);if(q.trim().length<2){res=null;return}
     ilike de antes y el resultado se refresca solo al terminar la
     descarga, sin que el cliente tenga que teclear de nuevo. */
  warmSearchIndex();
+ /* El buscador global sí necesita Cuentas: su índice (2.6 MB) se
+    pide apenas el cliente empieza a buscar aquí, no antes. */
+ warmCuentasIndex();
  t=setTimeout(async()=>{const my=++bseq,s=q.trim();
   const actP=import('./actas-data.js').then(m=>{const plan=queryPlan(s);
    return m.ACTAS_GRUPOS.flatMap(gr=>gr.items.map(x=>x.n)).filter(n=>matchSearch(searchPrep(n),plan)).slice(0,6)}).catch(()=>[]);
-  if(searchIndexReady()){
-   const idx=await searchIndex().catch(()=>null);
+  if(searchIndexReady()&&cuentasIndexReady()){
+   const idx=await searchIndexFull().catch(()=>null);
    if(my!==bseq||!idx)return;
    const r=runSearch(idx,s),act=await actP;
    if(my!==bseq)return;
@@ -428,7 +431,7 @@ function buscar(){clearTimeout(t);if(q.trim().length<2){res=null;return}
      «Buscando en el catálogo…» y NUNCA «Sin resultados»; al bajar
      el índice, la búsqueda se repite sola y pinta lo real. */
   res={cod:cod.status==='fulfilled'?cod.value:[],cta:cta.status==='fulfilled'?cta.value:[],prod:prod.status==='fulfilled'?prod.value:[],actas:act.status==='fulfilled'?act.value:[],pending:true};
-  searchIndex().then(()=>{if(my===bseq&&res&&q.trim()===s)buscar()}).catch(()=>{});
+  searchIndexFull().then(()=>{if(my===bseq&&res&&q.trim()===s)buscar()}).catch(()=>{});
  },300)}
 /* «Ver todos» del buscador (pedido de Miguel, 2026-12-21): el
    desplegable solo dejaba elegir UN resultado; esta acción abre
