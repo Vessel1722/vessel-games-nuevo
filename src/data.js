@@ -441,6 +441,7 @@ async function fetchAllIdx(t,select,extra){
   off+=4*IDX_PAGE;
  }
 }
+const prepIdx=r=>({...r,...searchPrep(r.title)});
 export function warmSearchIndex(){
  if(idxPromise)return idxPromise;
  /* Los alias editados en el panel se cargan en paralelo a la
@@ -448,12 +449,10 @@ export function warmSearchIndex(){
     lee los efectivos (o los de fábrica si la base no respondió). */
  cargarAliasDb();
  idxPromise=(async()=>{
-  const [cod,cta,prod]=await Promise.all([
+  const [cod,prod]=await Promise.all([
    fetchAllIdx('vg_xbox_games','select=slug,title,edicion,platform,price,precio_lista,image,generos','status=eq.active'),
-   fetchAllIdx('vg_xbox_tr','select=slug,title,image,venta_mxn,mx,platform','status=eq.active'),
    supa('products','select=id,title,category,image,options&active=eq.true&limit=1000').catch(()=>[])]);
-  const prep=r=>({...r,...searchPrep(r.title)});
-  const idx={cod:cod.map(prep),cta:cta.map(prep),prod:prod.map(prep)};
+  const idx={cod:cod.map(prepIdx),cta:ctaRows,prod:prod.map(prepIdx)};
   idxDone=true;
   return idx;
  })();
@@ -462,6 +461,33 @@ export function warmSearchIndex(){
 }
 export const searchIndexReady=()=>idxDone;
 export function searchIndex(){return warmSearchIndex()}
+/* Índice de Xbox Cuentas APARTE (2026-12-29, opción 1 de Miguel
+   contra el egress): sus ~9,500 filas (2.6 MB) ya NO bajan con el
+   índice general. Se descargan solo cuando el cliente usa el
+   buscador global (encabezado o vista de resultados) o entra a la
+   sección Xbox Cuentas. Quien espera este índice muestra su estado
+   de carga de siempre: nunca un «sin resultados» en falso. */
+let ctaPromise=null,ctaDone=false,ctaRows=[];
+export function warmCuentasIndex(){
+ if(ctaPromise)return ctaPromise;
+ ctaPromise=(async()=>{
+  const cta=await fetchAllIdx('vg_xbox_tr','select=slug,title,image,venta_mxn,mx,platform','status=eq.active');
+  ctaRows=cta.map(prepIdx);
+  ctaDone=true;
+  return ctaRows;
+ })();
+ ctaPromise.catch(()=>{ctaPromise=null});
+ return ctaPromise;
+}
+export const cuentasIndexReady=()=>ctaDone;
+export function cuentasIndex(){return warmCuentasIndex()}
+/* Índice completo (códigos + productos + cuentas ya descargadas)
+   para el buscador global: espera a que Cuentas baje también. */
+export async function searchIndexFull(){
+ const idx=await warmSearchIndex();
+ await warmCuentasIndex();
+ return {...idx,cta:ctaRows};
+}
 /* Coincidencias del índice ya ordenadas como las mostraban las
    consultas al servidor: por precio y luego por slug. Único cambio:
    el título EXACTO a la consulta (ya normalizado) va primero — con
