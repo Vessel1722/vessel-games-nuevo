@@ -1,5 +1,5 @@
 <script>
-import {supaCount,products,supa,minPrice,searchIndex,runSearch,queryPlan,matchSearch,searchPrep} from '../data.js';
+import {supaCount,products,supa,minPrice,searchIndexFull,runSearch,queryPlan,matchSearch,searchPrep} from '../data.js';
 import {ACTAS_GRUPOS,esActaClon,ACTA_CLON_BADGE,ACTA_CLON_DESC} from '../actas-data.js';
 import Card from '../Card.svelte';
 import {serviceImage,serviceFallback,productImage} from '../service-images.js';
@@ -79,7 +79,7 @@ async function run(){
     precio, como antes. Si el índice no pudo bajar, se cae a las
     consultas ilike de antes para no dejar la vista sin juegos. */
  const out=[];
- const idx=await searchIndex().catch(()=>null);
+ const idx=await searchIndexFull().catch(()=>null);
  if(my!==seq)return;
  if(idx){
   const r=runSearch(idx,s);
