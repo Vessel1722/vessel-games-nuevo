@@ -71,10 +71,26 @@ async function load(){
  const nearBottom=!box||(box.scrollHeight-box.scrollTop-box.clientHeight<140);
  let list=null;
  try{const d=await rpc('vg_live_chat_fetch_v10fixed',{p_thread_type:type,p_thread_ref:ref});if(Array.isArray(d))list=d}catch{
-  try{const c=await sb();const {data,error}=await c.from('vg_live_chat_messages').select('id,sender_role,sender_name,message,attachment_url,created_at').eq('thread_type',type).eq('thread_ref',ref).order('created_at').limit(400);if(!error)list=data||[]}catch{}
+  try{const c=await sb();const {data,error}=await c.from('vg_live_chat_messages').select('id,sender_role,sender_name,message,attachment_url,created_at,read_by_admin,read_by_client').eq('thread_type',type).eq('thread_ref',ref).order('created_at').limit(400);if(!error)list=data||[]}catch{}
  }
- if(list){msgs=list;detectNew(list);if(nearBottom)queueMicrotask(()=>box&&(box.scrollTop=box.scrollHeight))}
+ if(list){msgs=list;detectNew(list);marcarLeidos(list);if(nearBottom)queueMicrotask(()=>box&&(box.scrollTop=box.scrollHeight))}
  if(onactivity)try{onactivity()}catch{}
+}
+/* Confirmación de lectura tipo WhatsApp (2026-12-29, pedido de
+   Miguel: «no veo si mi cliente ya miró el mensaje»): al cargar el
+   hilo se marcan leídos los mensajes de la OTRA parte vía el RPC
+   vg_live_chat_marcar_leido (el cliente marca los del admin en
+   read_by_client; el admin, los del cliente en read_by_admin, igual
+   que ya hacía la pestaña Mensajes). Las palomitas de los mensajes
+   propios salen de esas columnas, que el fetch ya devuelve. Sin
+   mensajes nuevos por marcar no se llama al RPC. */
+let marcando=false;
+function marcarLeidos(list){
+ if(marcando)return;
+ const hay=admin?list.some(m=>m.sender_role==='client'&&!m.read_by_admin)
+              :list.some(m=>m.sender_role!=='client'&&!m.read_by_client);
+ if(!hay)return;marcando=true;
+ rpc('vg_live_chat_marcar_leido',{p_thread_type:type,p_thread_ref:threadRef()}).catch(()=>{}).finally(()=>{marcando=false});
 }
 /* El chat no tenía realtime ni refresco: sin esto, un mensaje que
    llega con el chat abierto no se veía (ni avisaba) hasta recargar.
@@ -134,7 +150,7 @@ const soloAdjunto=m=>!!m.attachment_url&&(!m.message||m.message.trim()==='Adjunt
     {:else}<a class="chat-attfile" href={it.m.attachment_url} target="_blank" rel="noopener">📎 Ver adjunto</a>{/if}
    {/if}
    {#if !soloAdjunto(it.m)}<p>{it.m.message}</p>{/if}
-   <span class="chat-time">{fmtTime(it.m.created_at)}</span>
+   <span class="chat-time">{fmtTime(it.m.created_at)}</span>{#if admin?it.m.sender_role==='admin':it.m.sender_role==='client'}{@const leido=admin?it.m.read_by_client:it.m.read_by_admin}<span class="chat-ticks" class:read={!!leido} title={leido?'Leído':'Enviado'}>{leido?'✓✓':'✓'}</span>{/if}
   </div>{/if}
  {:else}<p class="desc chat-empty">{admin?'Todavía no hay mensajes en este chat.':'Aquí aparecerán los mensajes de tu pedido. Escríbenos lo que necesites.'}</p>{/each}
 </div>
@@ -155,4 +171,8 @@ const soloAdjunto=m=>!!m.attachment_url&&(!m.message||m.message.trim()==='Adjunt
 .chat-head h3{margin:0;font-size:17px;line-height:1.25;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chat-snd{width:36px;height:36px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:16px;background:#1e2333;border:1px solid #2c3350;color:#f2f3fa;cursor:pointer;flex:none}
 .chat-nav{width:36px;height:36px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:17px;background:transparent;border:1px solid #2c3350;color:#f2f3fa;cursor:pointer;flex:none}
+/* Palomitas de lectura junto a la hora, solo en mensajes propios:
+   ✓ enviado (gris) y ✓✓ leído (azul, como WhatsApp). */
+.chat-ticks{float:right;margin:10px 0 0 3px;font-size:10px;line-height:1;letter-spacing:-2.5px;color:#9aa3b2}
+.chat-ticks.read{color:#53bdeb}
 </style>
