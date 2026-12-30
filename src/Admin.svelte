@@ -141,7 +141,7 @@ async function pkSaveEdit(r){
  const cambiaPrecio=nuevoPrecio!==Number(r.price);
  const cambiaCosto=nuevoCosto!==r.costo;
  if(!cambiaPrecio&&!cambiaCosto){pkCloseEdit();return}
- if(!confirm('¿Corregir «'+r.title+'»?\n'+(cambiaPrecio?('· Precio de venta: '+money(r.price)+' → '+money(nuevoPrecio)+'\n'):'')+(cambiaCosto?('· Costo Kinguin cargado: '+(r.costo==null?'sin costo':money(r.costo))+' → '+(nuevoCosto==null?'sin costo':money(nuevoCosto))+'\n'):'')+'El precio nuevo se ve en la tienda al momento; el costo corregido puede cambiar en la próxima corrida ESA.'))return;
+ if(!(await panelConfirm('¿Corregir «'+r.title+'»?\n'+(cambiaPrecio?('· Precio de venta: '+money(r.price)+' → '+money(nuevoPrecio)+'\n'):'')+(cambiaCosto?('· Costo Kinguin cargado: '+(r.costo==null?'sin costo':money(r.costo))+' → '+(nuevoCosto==null?'sin costo':money(nuevoCosto))+'\n'):'')+'El precio nuevo se ve en la tienda al momento; el costo corregido puede cambiar en la próxima corrida ESA.','Sí, corregir')))return;
  pkEditBusy=true;err='';ok='';
  try{
   const c=await sb();
@@ -429,9 +429,9 @@ async function setAdmin(u,make){
  if(!make&&u.id===user?.id){uDetailErr='No puedes quitarte a ti mismo el acceso de administrador.';return}
  if(!make&&adminCount<=1){uDetailErr='Debe quedar al menos un administrador: primero da acceso a otra persona.';return}
  const quien=uName(u)+(u.email?' ('+u.email+')':'');
- if(!confirm(make
+ if(!(await panelConfirm(make
   ?'¿Dar acceso de ADMINISTRADOR a '+quien+'?\n\nPodrá entrar al panel, editar precios y secciones, ver pedidos y mensajes. Úsalo solo para personas de tu confianza.'
-  :'¿Quitar el acceso de administrador a '+quien+'?\n\nYa no podrá entrar al panel; su cuenta de cliente sigue igual.'))return;
+  :'¿Quitar el acceso de administrador a '+quien+'?\n\nYa no podrá entrar al panel; su cuenta de cliente sigue igual.',make?'Sí, dar acceso':'Sí, quitar acceso')))return;
  admBusy=true;uDetailErr='';err='';ok='';
  try{
   const c=await sb();
@@ -498,7 +498,7 @@ async function adjustTokens(dir){
  const delta=dir>0?amt:-amt;
  const nuevo=actual+delta;
  if(nuevo<0){uDetailErr='Ese resta dejaría el saldo en negativo: el cliente tiene '+actual+' tokens.';return}
- if(!confirm((dir>0?'¿Sumar ':'¿Restar ')+amt+' tokens a '+uName(u)+''+(u.email?' ('+u.email+')':'')+'?\n\nMotivo: '+motivo+'\nSaldo: '+actual+' → '+nuevo+' tokens.'))return;
+ if(!(await panelConfirm((dir>0?'¿Sumar ':'¿Restar ')+amt+' tokens a '+uName(u)+''+(u.email?' ('+u.email+')':'')+'?\n\nMotivo: '+motivo+'\nSaldo: '+actual+' → '+nuevo+' tokens.',dir>0?'Sí, sumar':'Sí, restar')))return;
  tokBusy=true;uDetailErr='';err='';ok='';
  try{
   const c=await sb();
@@ -698,9 +698,9 @@ async function smmStatus(b){
 async function smmAccion(b,accion){
  if(!b.oid)return;
  const esRefill=accion==='refill';
- if(!confirm(esRefill
+ if(!(await panelConfirm(esRefill
   ?'¿Pedir REFILL a SMMTurk para la orden '+b.oid+' (servicio '+b.service+')?\n\nSMMTurk repone lo caído según su garantía y puede crear una orden de refill nueva. El pedido de Vessel Games no cambia.'
-  :'¿CANCELAR la orden '+b.oid+' en SMMTurk (servicio '+b.service+')?\n\nSMMTurk detiene el envío y devuelve lo no entregado según sus reglas. Esto NO cambia el estado del pedido en Vessel Games.'))return;
+  :'¿CANCELAR la orden '+b.oid+' en SMMTurk (servicio '+b.service+')?\n\nSMMTurk detiene el envío y devuelve lo no entregado según sus reglas. Esto NO cambia el estado del pedido en Vessel Games.',esRefill?'Sí, pedir refill':'Sí, cancelar la orden')))return;
  smmSet(b.oid,{busy:true,err:''});
  try{const d=await smmCall({action:accion,order:b.oid});
   const msg=esRefill
@@ -844,7 +844,7 @@ async function saveCorrection(){
   if(Array.isArray(selected.items)&&selected.items.length)patch.items=selected.items.map((x,i)=>i===0?{...x,title:patch.product_title??x.title,option:patch.product_option??x.option}:x);
  }
  if(!cambios.length){corrErr='No cambiaste nada: ajusta algún campo antes de guardar.';return}
- if(!confirm('¿Corregir el pedido #'+selected.id+'?\n\n'+cambios.join('\n')+(selected.status==='entregado'?'\n\nOJO: este pedido ya está ENTREGADO. La corrección cambia lo que se ve de un pedido ya cerrado.':'')))return;
+ if(!(await panelConfirm('¿Corregir el pedido #'+selected.id+'?\n\n'+cambios.join('\n')+(selected.status==='entregado'?'\n\nOJO: este pedido ya está ENTREGADO. La corrección cambia lo que se ve de un pedido ya cerrado.':''),'Sí, corregir')))return;
  corrBusy=true;corrErr='';err='';ok='';
  try{
   const c=await sb();
@@ -1177,7 +1177,7 @@ async function deleteRow(r){
  const e=editors[section];
  if(section==='regalos')return deleteRegalo(r);
  const fid=e.key?JSON.parse(r._orig)[e.key]:r.id;
- if(!confirm('¿Eliminar «'+cardTitle(r)+'» de '+e.label+'? Se borra la fila de '+e.table+' y NO se puede deshacer. Si solo quieres ocultarlo de la tienda, cancela y usa el campo «Activo».'))return;
+ if(!(await panelConfirm('¿Eliminar «'+cardTitle(r)+'» de '+e.label+'? Se borra la fila de '+e.table+' y NO se puede deshacer. Si solo quieres ocultarlo de la tienda, cancela y usa el campo «Activo».','Sí, eliminar')))return;
  busy=true;err='';ok='';
  try{
   const c=await sb();let res;
@@ -1231,7 +1231,7 @@ async function saveRegalo(r){
  busy=false;
 }
 async function deleteRegalo(r){
- if(!confirm('¿Eliminar el regalo «'+(r.nombre||'')+'» del catálogo? Se borra de vg_token_rewards con el RPC de admin y el cliente ya no lo verá. Si solo quieres esconderlo, cancela y quítale el «Activo».'))return;
+ if(!(await panelConfirm('¿Eliminar el regalo «'+(r.nombre||'')+'» del catálogo? Se borra de vg_token_rewards con el RPC de admin y el cliente ya no lo verá. Si solo quieres esconderlo, cancela y quítale el «Activo».','Sí, eliminar')))return;
  busy=true;err='';ok='';
  try{
   await rpc('vg_admin_borrar_premio',{p_id:r.id});
@@ -1245,7 +1245,7 @@ async function deleteRegalo(r){
  busy=false;
 }
 let showNewReg=$state(false),newReg=$state(null);
-function openNewReg(){newReg={nombre:'',descripcion:'',costo:'',icono:'🎁',imagen:'',orden:'',activo:true};showNewReg=true;err='';ok=''}
+function openNewReg(){newReg={nombre:'',descripcion:'',costo:'',icono:'🎁',imagen:'',orden:'',activo:true};showNewReg=true;err='';ok='';requestAnimationFrame(()=>{document.querySelector('.sec-addcard')?.scrollIntoView({behavior:'smooth',block:'start'})})}
 async function addRegalo(){
  if(!newReg)return;
  const nombre=newReg.nombre.trim();
@@ -1278,7 +1278,7 @@ async function resolverCanje(cj,estado){
  const txt=estado==='entregada'
   ?'¿Marcar como ENTREGADO el canje de «'+cj.reward_nombre+'» de '+(cj.cliente_nombre||'el cliente')+'? Queda registrado con tu nota.'
   :'¿RECHAZAR el canje de «'+cj.reward_nombre+'» de '+(cj.cliente_nombre||'el cliente')+'? El sistema le devuelve sus '+cj.costo+' tokens a su wallet y lo registra en sus movimientos.';
- if(!confirm(txt))return;
+ if(!(await panelConfirm(txt,estado==='entregada'?'Sí, marcar entregado':'Sí, rechazar y devolver')))return;
  canjesBusy=true;canjesErr='';
  try{
   await rpc('vg_admin_resolver_canje',{p_canje:cj.id,p_estado:estado,p_nota:nota||null});
@@ -1336,6 +1336,7 @@ let showNew=$state(false),newProd=$state(null);
 function openNewProd(){
  newProd={title:'',price:'',optName:'',image:'',description:'',badge:'',stock:'',options:[],active:true};
  showNew=true;imgMsg='';
+ requestAnimationFrame(()=>{document.querySelector('.sec-addcard')?.scrollIntoView({behavior:'smooth',block:'start'})});
 }
 function closeNewProd(){showNew=false;newProd=null;imgMsg=''}
 async function addProduct(){
@@ -1389,7 +1390,7 @@ async function bulkSetStatus(status){
  const ids=[...bulkSel];
  if(!ids.length)return;
  const accion=status==='active'?'Activar':'Ocultar';
- if(!confirm('¿'+accion+' '+ids.length+' juegos de '+e.label+'? El cambio se aplica en '+e.table+' y se refleja en la tienda al momento.'))return;
+ if(!(await panelConfirm('¿'+accion+' '+ids.length+' juegos de '+e.label+'? El cambio se aplica en '+e.table+' y se refleja en la tienda al momento.','Sí, aplicar')))return;
  busy=true;err='';ok='';
  try{
   const c=await sb();
@@ -1624,9 +1625,9 @@ async function saveActasCfg(){
 async function clearActasCfg(){
  if(!actSrv)return;
  const fabrica=!!ACTAS_CAMPOS[actSrv];
- if(!confirm(fabrica
+ if(!(await panelConfirm(fabrica
   ?'¿Quitar los campos propios de «'+actSrv+'»? El trámite vuelve a pedir los campos de fábrica (los levantados de CyberDocs).'
-  :'¿Quitar los campos propios de «'+actSrv+'»? Este trámite NO tiene campos de fábrica: quedará sin campos propios y el checkout le pedirá el dato genérico, como a los servicios sin tarjeta vigente.'))return;
+  :'¿Quitar los campos propios de «'+actSrv+'»? Este trámite NO tiene campos de fábrica: quedará sin campos propios y el checkout le pedirá el dato genérico, como a los servicios sin tarjeta vigente.','Sí, quitar')))return;
  const out={...(actDb||{})};
  /* Con spec de fábrica basta borrar la clave; sin fábrica, el
     valor null es la marca explícita de «sin campos propios». */
@@ -1755,7 +1756,7 @@ async function loadTiendaEstado(){
 }
 async function setTiendaEstado(on){
  if(mantBusy)return;
- if(!confirm(on?'¿Poner la tienda en MANTENIMIENTO? Los clientes verán solo el letrero de «Estamos haciendo mejoras». Tú sigues viendo la tienda normal con tu sesión de admin.':'¿Abrir la tienda? Los clientes vuelven a ver el catálogo completo.'))return;
+ if(!(await panelConfirm(on?'¿Poner la tienda en MANTENIMIENTO? Los clientes verán solo el letrero de «Estamos haciendo mejoras». Tú sigues viendo la tienda normal con tu sesión de admin.':'¿Abrir la tienda? Los clientes vuelven a ver el catálogo completo.',on?'Sí, poner en mantenimiento':'Sí, abrir la tienda')))return;
  mantBusy=true;err='';ok='';
  try{
   await cfgSave('tienda_estado',{mantenimiento:on,mensaje:mantMsg.trim()},on?'Tienda en mantenimiento':'Tienda abierta');
@@ -2355,6 +2356,54 @@ async function setTiendaEstado(on){
  {:else}
  {#if editors[section].hint}<p class="sec-hint">{editors[section].hint}</p>{/if}
  <input type="file" accept="image/*" bind:this={imgFileEl} onchange={onImgFile} style="display:none" aria-hidden="true">
+ <!-- Auditoría 2026-12-29: las tarjetas de «agregar» van ANTES de las
+      columnas; antes abrían hasta abajo, fuera de pantalla, y el clic en
+      «＋ Agregar servicio» parecía no hacer nada (queja de Miguel). -->
+ {#if showNew&&newProd&&editors[section].optionsEditor}<article class="sec-card sec-addcard">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Agregar servicio a {editors[section].label}</b><small>Se guarda en products (categoría «{editors[section].where[1]}»), la misma tabla que lee la tienda; al guardar aparece en la lista de la izquierda.</small></div></header>
+  <div class="sec-fields">
+  <label class="sec-field"><span>Nombre</span><input bind:value={newProd.title} placeholder="Ej. Netflix, Office 365…"></label>
+  <label class="sec-field"><span>Precio principal (MXN)</span><input type="number" bind:value={newProd.price} placeholder="Ej. 90"></label>
+  <label class="sec-field"><span>Nombre de la opción principal</span><input bind:value={newProd.optName} placeholder="Ej. Cuenta Completa · Perfil 1 Mes"></label>
+  <label class="sec-field"><span>Etiqueta</span><input bind:value={newProd.badge} placeholder="Ej. Disponible · Oferta"></label>
+  <label class="sec-field"><span>Existencia</span><input bind:value={newProd.stock} placeholder="Vacío = disponible"></label>
+  <label class="sec-field wide"><span>Imagen (URL)</span><input bind:value={newProd.image} placeholder="Pega la URL o sube la foto con el botón de abajo"></label>
+  <div class="sec-upload"><button class="viewbtn" disabled={imgBusy} onclick={()=>pickImage(u=>{newProd.image=u})}>{imgBusy?'Subiendo foto…':'⬆ Subir foto desde mi equipo'}</button>{#if imgMsg}<small>{imgMsg}</small>{/if}</div>
+  <label class="sec-field wide"><span>Descripción</span><textarea rows="2" bind:value={newProd.description} placeholder="Lo que ve el cliente en la ficha del servicio"></textarea></label>
+  </div>
+  <div class="secc-variants" style="margin-top:12px"><span class="sec-opts-title">Más variantes (opcional)</span>
+   {#each newProd.options as o,i}<div class="secc-vrow"><input class="secc-vname" bind:value={o.name} placeholder="Ej. Perfil 3 Meses" aria-label="Nombre de la variante"><span class="secc-vprice">$<input type="number" bind:value={o.price} aria-label="Precio de la variante"> MXN</span><button class="secc-vx" onclick={()=>removeOpt(newProd,i)} aria-label="Quitar variante">✕</button></div>
+   {:else}<p class="desc">Sin variantes extra: el servicio se vende con el precio principal.</p>{/each}
+   <button class="secc-addvar" onclick={()=>addOpt(newProd)}>＋ Agregar variante</button></div>
+  <label class="sec-check"><input type="checkbox" bind:checked={newProd.active}> Activo (visible en la tienda)</label>
+  <div class="sec-save"><button class="add" disabled={busy} onclick={addProduct}>Agregar servicio</button><button class="viewbtn" disabled={busy} onclick={closeNewProd}>Cancelar</button></div>
+ </article>{/if}
+ {#if section==='temporadas'}<article class="sec-card">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Agregar temporada</b><small>Se guarda en vg_coins_temporadas, la misma tabla que lee COINS.</small></div></header>
+  <div class="sec-fields">
+  <label class="sec-field"><span>Juego</span><select bind:value={newTemp.juego}>{#each coinGames as [id,name]}<option value={id}>{name} ({id})</option>{/each}</select></label>
+  <label class="sec-field"><span>Temporada</span><input bind:value={newTemp.temporada} placeholder="Ej. Temporada 43 · Whimsical Tour"></label>
+  <label class="sec-field"><span>Etiqueta</span><input bind:value={newTemp.etiqueta} placeholder="Ej. Temporada 1 · Nombre"></label>
+  <label class="sec-field"><span>Inicio</span><input type="date" bind:value={newTemp.inicio}></label>
+  <label class="sec-field"><span>Fin</span><input type="date" bind:value={newTemp.fin}></label>
+  <label class="sec-field"><span>Imagen del banner (URL)</span><input bind:value={newTemp.imagen} placeholder="URL del arte del banner"></label>
+  </div>
+  <label class="sec-check"><input type="checkbox" bind:checked={newTemp.activo}> Activa</label>
+  <div class="sec-save"><button class="add" disabled={busy} onclick={addTemporada}>Agregar temporada</button></div>
+ </article>{/if}
+ {#if showNewReg&&newReg}<article class="sec-card sec-addcard">
+  <header class="sec-card-head"><div class="sec-card-title"><b>Agregar regalo</b><small>Se crea con el RPC de admin (vg_admin_guardar_premio) en vg_token_rewards, el mismo catálogo que el cliente ve en Tokens y regalos.</small></div></header>
+  <div class="sec-fields">
+  <label class="sec-field"><span>Nombre</span><input bind:value={newReg.nombre} placeholder="Ej. Netflix 1 mes"></label>
+  <label class="sec-field"><span>Costo (tokens, entero)</span><input type="number" min="0" step="1" bind:value={newReg.costo} placeholder="Ej. 50"></label>
+  <label class="sec-field"><span>Icono</span><input bind:value={newReg.icono} placeholder="🎁"></label>
+  <label class="sec-field"><span>Orden</span><input type="number" step="1" bind:value={newReg.orden} placeholder="Ej. 8"></label>
+  <label class="sec-field wide"><span>Imagen (URL, opcional)</span><input bind:value={newReg.imagen} placeholder="Vacío = se muestra el icono"></label>
+  <label class="sec-field wide"><span>Descripción</span><textarea rows="2" bind:value={newReg.descripcion} placeholder="Lo que ve el cliente en la tarjeta del regalo"></textarea></label>
+  </div>
+  <label class="sec-check"><input type="checkbox" bind:checked={newReg.activo}> Activo (visible en el catálogo del cliente)</label>
+  <div class="sec-save"><button class="add" disabled={busy} onclick={addRegalo}>Agregar regalo</button><button class="viewbtn" disabled={busy} onclick={()=>{showNewReg=false;newReg=null}}>Cancelar</button></div>
+ </article>{/if}
  <div class="secc-cols">
   <div class="secc-list">
    <div class="secc-search"><input bind:value={editQ} placeholder="Buscar en {editors[section].label}…" onkeydown={e=>e.key==='Enter'&&loadSection()}><button class="viewbtn" onclick={loadSection}>Buscar</button></div>
@@ -2416,51 +2465,6 @@ async function setTiendaEstado(on){
   {:else}<p class="desc secc-empty">{busy?'Cargando...':'Sin filas para editar en esta sección.'}</p>{/if}
   </div>
  </div>
- {#if showNew&&newProd&&editors[section].optionsEditor}<article class="sec-card">
-  <header class="sec-card-head"><div class="sec-card-title"><b>Agregar servicio a {editors[section].label}</b><small>Se guarda en products (categoría «{editors[section].where[1]}»), la misma tabla que lee la tienda; al guardar aparece en la lista de la izquierda.</small></div></header>
-  <div class="sec-fields">
-  <label class="sec-field"><span>Nombre</span><input bind:value={newProd.title} placeholder="Ej. Netflix, Office 365…"></label>
-  <label class="sec-field"><span>Precio principal (MXN)</span><input type="number" bind:value={newProd.price} placeholder="Ej. 90"></label>
-  <label class="sec-field"><span>Nombre de la opción principal</span><input bind:value={newProd.optName} placeholder="Ej. Cuenta Completa · Perfil 1 Mes"></label>
-  <label class="sec-field"><span>Etiqueta</span><input bind:value={newProd.badge} placeholder="Ej. Disponible · Oferta"></label>
-  <label class="sec-field"><span>Existencia</span><input bind:value={newProd.stock} placeholder="Vacío = disponible"></label>
-  <label class="sec-field wide"><span>Imagen (URL)</span><input bind:value={newProd.image} placeholder="Pega la URL o sube la foto con el botón de abajo"></label>
-  <div class="sec-upload"><button class="viewbtn" disabled={imgBusy} onclick={()=>pickImage(u=>{newProd.image=u})}>{imgBusy?'Subiendo foto…':'⬆ Subir foto desde mi equipo'}</button>{#if imgMsg}<small>{imgMsg}</small>{/if}</div>
-  <label class="sec-field wide"><span>Descripción</span><textarea rows="2" bind:value={newProd.description} placeholder="Lo que ve el cliente en la ficha del servicio"></textarea></label>
-  </div>
-  <div class="secc-variants" style="margin-top:12px"><span class="sec-opts-title">Más variantes (opcional)</span>
-   {#each newProd.options as o,i}<div class="secc-vrow"><input class="secc-vname" bind:value={o.name} placeholder="Ej. Perfil 3 Meses" aria-label="Nombre de la variante"><span class="secc-vprice">$<input type="number" bind:value={o.price} aria-label="Precio de la variante"> MXN</span><button class="secc-vx" onclick={()=>removeOpt(newProd,i)} aria-label="Quitar variante">✕</button></div>
-   {:else}<p class="desc">Sin variantes extra: el servicio se vende con el precio principal.</p>{/each}
-   <button class="secc-addvar" onclick={()=>addOpt(newProd)}>＋ Agregar variante</button></div>
-  <label class="sec-check"><input type="checkbox" bind:checked={newProd.active}> Activo (visible en la tienda)</label>
-  <div class="sec-save"><button class="add" disabled={busy} onclick={addProduct}>Agregar servicio</button><button class="viewbtn" disabled={busy} onclick={closeNewProd}>Cancelar</button></div>
- </article>{/if}
- {#if section==='temporadas'}<article class="sec-card">
-  <header class="sec-card-head"><div class="sec-card-title"><b>Agregar temporada</b><small>Se guarda en vg_coins_temporadas, la misma tabla que lee COINS.</small></div></header>
-  <div class="sec-fields">
-  <label class="sec-field"><span>Juego</span><select bind:value={newTemp.juego}>{#each coinGames as [id,name]}<option value={id}>{name} ({id})</option>{/each}</select></label>
-  <label class="sec-field"><span>Temporada</span><input bind:value={newTemp.temporada} placeholder="Ej. Temporada 43 · Whimsical Tour"></label>
-  <label class="sec-field"><span>Etiqueta</span><input bind:value={newTemp.etiqueta} placeholder="Ej. Temporada 1 · Nombre"></label>
-  <label class="sec-field"><span>Inicio</span><input type="date" bind:value={newTemp.inicio}></label>
-  <label class="sec-field"><span>Fin</span><input type="date" bind:value={newTemp.fin}></label>
-  <label class="sec-field"><span>Imagen del banner (URL)</span><input bind:value={newTemp.imagen} placeholder="URL del arte del banner"></label>
-  </div>
-  <label class="sec-check"><input type="checkbox" bind:checked={newTemp.activo}> Activa</label>
-  <div class="sec-save"><button class="add" disabled={busy} onclick={addTemporada}>Agregar temporada</button></div>
- </article>{/if}
- {#if showNewReg&&newReg}<article class="sec-card">
-  <header class="sec-card-head"><div class="sec-card-title"><b>Agregar regalo</b><small>Se crea con el RPC de admin (vg_admin_guardar_premio) en vg_token_rewards, el mismo catálogo que el cliente ve en Tokens y regalos.</small></div></header>
-  <div class="sec-fields">
-  <label class="sec-field"><span>Nombre</span><input bind:value={newReg.nombre} placeholder="Ej. Netflix 1 mes"></label>
-  <label class="sec-field"><span>Costo (tokens, entero)</span><input type="number" min="0" step="1" bind:value={newReg.costo} placeholder="Ej. 50"></label>
-  <label class="sec-field"><span>Icono</span><input bind:value={newReg.icono} placeholder="🎁"></label>
-  <label class="sec-field"><span>Orden</span><input type="number" step="1" bind:value={newReg.orden} placeholder="Ej. 8"></label>
-  <label class="sec-field wide"><span>Imagen (URL, opcional)</span><input bind:value={newReg.imagen} placeholder="Vacío = se muestra el icono"></label>
-  <label class="sec-field wide"><span>Descripción</span><textarea rows="2" bind:value={newReg.descripcion} placeholder="Lo que ve el cliente en la tarjeta del regalo"></textarea></label>
-  </div>
-  <label class="sec-check"><input type="checkbox" bind:checked={newReg.activo}> Activo (visible en el catálogo del cliente)</label>
-  <div class="sec-save"><button class="add" disabled={busy} onclick={addRegalo}>Agregar regalo</button><button class="viewbtn" disabled={busy} onclick={()=>{showNewReg=false;newReg=null}}>Cancelar</button></div>
- </article>{/if}
  {#if section==='regalos'}<article class="sec-card">
   <header class="sec-card-head"><div class="sec-card-title"><b>Bandeja de canjes</b><small>Las solicitudes de regalo de los clientes (vg_token_redemptions). Al rechazar, el sistema devuelve los tokens a la wallet del cliente automáticamente; no se tocan saldos a mano.</small></div></header>
   {#if canjesErr}<p class="note">{canjesErr}</p>{/if}
@@ -2965,7 +2969,7 @@ async function setTiendaEstado(on){
 /* Diálogo de confirmación propio del panel (paso a proceso). */
 .vgcf-back{position:fixed;inset:0;background:#030208b8;z-index:300;display:grid;place-items:center;padding:18px}
 .vgcf-box{background:#11131f;border:1px solid var(--line,#2a2a38);border-radius:16px;max-width:440px;width:100%;padding:22px}
-.vgcf-box p{line-height:1.55;margin:0 0 18px;font-size:15.5px}
+.vgcf-box p{line-height:1.55;margin:0 0 18px;font-size:15.5px;white-space:pre-line}
 .vgcf-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 /* Usuarios: el formulario de ajuste de tokens va en dos columnas en
    PC y una en móvil; el resto de la pestaña reusa las clases del
