@@ -198,7 +198,7 @@ footer{border-top:1px solid #22f1d122;background:linear-gradient(180deg,#ffffff0
 .modal .mimg.contain{object-fit:contain;background:radial-gradient(circle at 50% 35%,#23263f,#0d0f18 74%);padding:14px}
 .modal .mbody{padding:28px}.modal h2{margin:8px 0;font-size:29px;line-height:1.15}
 .modal small{color:#c084fc;font-weight:950;text-transform:uppercase}
-.modal .desc{color:var(--mut);line-height:1.55}
+.modal .desc{color:var(--mut);line-height:1.55;white-space:pre-line}
 .x{position:absolute;top:14px;right:14px;z-index:30;width:42px;height:42px;border-radius:50%;border:1px solid #ffffff30;background:#20243c;color:#fff;font-size:24px;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 8px 20px #0008}
 .x:hover{background:#2e3352;border-color:var(--pur)}
 .x:active{transform:scale(.95)}
@@ -862,7 +862,7 @@ footer .logo .logo-mark{width:82px;height:66px}
 .pm-right{flex:1;min-width:0;padding:26px 28px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .pm-right>small{color:#c084fc;font-weight:950;text-transform:uppercase;letter-spacing:.06em}
 .pm-right h2{margin:0;font-size:27px;line-height:1.18;padding-right:44px}
-.pm-right .desc{color:var(--mut);line-height:1.55;margin:0}
+.pm-right .desc{color:var(--mut);line-height:1.55;margin:0;white-space:pre-line}
 .pmodal .modal-meta{margin:2px 0}
 .pm-vlabel{font-size:12px;font-weight:800;letter-spacing:1.8px;color:var(--mut);text-transform:uppercase;margin:4px 0 0}
 .pm-vars{display:flex;flex-direction:column;gap:10px}
