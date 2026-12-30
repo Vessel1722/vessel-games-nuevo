@@ -52,11 +52,22 @@ async function loadProfile(user){
 async function loadProfileNow(user){
  profile=null;admin=false;if(!user){try{localStorage.removeItem('vg_nuevo_user')}catch{}return}
  const c=await sb();
- try{const {data}=await c.from('vg_users').select('id,name,phone,email,referral_code,total_purchases,rol').eq('id',user.id).maybeSingle();profile=data||null}catch{}
+ try{const {data}=await c.from('vg_users').select('id,name,phone,email,referral_code,total_purchases,rol,bloqueado').eq('id',user.id).maybeSingle();profile=data||null}catch{}
  if(!profile){
   const meta=user.user_metadata||{};
   profile={id:user.id,name:meta.name||meta.full_name||user.email?.split('@')[0]||'Cliente',phone:meta.phone||'',email:user.email||'',referral_code:'',total_purchases:0};
   try{await c.from('vg_users').upsert({id:user.id,name:profile.name,phone:profile.phone||null,email:profile.email},{onConflict:'id'})}catch{}
+ }
+ if(profile?.bloqueado){
+  /* Cuenta bloqueada desde el panel (vg_users.bloqueado; la base además
+     rechaza sus pedidos con el trigger trg_orders_bloqueado): se cierra
+     la sesión y se avisa. El throw lo muestra el acceso por correo como
+     error; en la carga inicial el mensaje queda en authError. */
+  const msg='Tu cuenta está bloqueada. Si crees que es un error, escríbenos por WhatsApp.';
+  authError=msg;profile=null;admin=false;current=null;
+  try{localStorage.removeItem('vg_nuevo_user')}catch{}
+  try{await c.auth.signOut()}catch{}
+  throw new Error(msg);
  }
  try{const {data}=await c.rpc('is_admin');admin=data===true}catch{admin=false}
  localStorage.setItem('vg_nuevo_user',JSON.stringify({id:user.id,name:profile.name,email:user.email,admin}));
