@@ -1158,6 +1158,11 @@ const coinGames=[['free_fire','Free Fire'],['warzone','Warzone'],['fortnite','Fo
 let newTemp=$state({juego:'free_fire',temporada:'',etiqueta:'',inicio:'',fin:'',imagen:'',activo:true});
 async function addTemporada(){
  busy=true;err='';ok='';
+ /* Auditoría 2026-12-29: `inicio` es obligatorio en la tabla; sin fecha
+    el insert reventaba con el error crudo de la base. Se valida aquí con
+    un mensaje claro en español antes de intentar guardar. */
+ if(!newTemp.inicio){err='La temporada necesita su fecha de Inicio: sin ella la base la rechaza. Pon la fecha de Inicio y guarda de nuevo.';busy=false;return}
+ if(!newTemp.temporada.trim()&&!newTemp.etiqueta.trim()){err='La temporada necesita nombre: llena «Temporada» o al menos la «Etiqueta».';busy=false;return}
  /* La tabla exige `temporada` NOT NULL además de `etiqueta`: si el campo
     queda vacío se usa la etiqueta como respaldo para no fallar el insert. */
  const payload={juego:newTemp.juego,temporada:newTemp.temporada.trim()||newTemp.etiqueta.trim(),etiqueta:newTemp.etiqueta.trim(),imagen:newTemp.imagen.trim(),inicio:newTemp.inicio||null,fin:newTemp.fin||null,activo:!!newTemp.activo};
