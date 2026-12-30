@@ -89,9 +89,9 @@ let slides=$derived.by(()=>{const s=[
     se le quita el modo sin texto, la lámina pinta su kicker,
     título y descripción como las demás. */
  {key:'gta',img:hero[0].image,kick:hero[0].kick,title:hero[0].slideTitle||hero[0].title,
-  desc:hero[0].desc,price:hero[0].price,list:hero[0].list,cta:hero[0].cta||'Ver promoción',bare:!!hero[0].bare,act:()=>onopen(hero[0])},
+  desc:hero[0].desc,price:hero[0].price,list:hero[0].list,cta:hero[0].cta||'Ver promoción',bare:!!hero[0].bare,act:()=>onopen({...hero[0],desc:hero[0].sub||hero[0].desc})},
  {key:'office',img:hero[1].image,kick:hero[1].kick,title:hero[1].slideTitle||hero[1].title,desc:hero[1].desc,bare:!!hero[1].bare,
-  price:hero[1].price,list:hero[1].list,cta:hero[1].cta||'Ver promoción',act:()=>onopen(hero[1])}];
+  price:hero[1].price,list:hero[1].list,cta:hero[1].cta||'Ver promoción',act:()=>onopen({...hero[1],desc:hero[1].sub||hero[1].desc})}];
  if(cuentasTotal)s.push({key:'cuentas',img:cuentas[0]?.image||'',kick:'Xbox Cuentas · Cuenta nueva',
   title:cuentasTotal.toLocaleString('es-MX')+' juegos <span class="hl">bajo el precio</span> de México',
   desc:cuentas.length?cuentas.slice(0,2).map(x=>x.title+' a '+money(x.price)).join(', ')+' y miles más en cuenta nueva.':'Miles de juegos en cuenta nueva, por debajo del precio oficial de México.',
