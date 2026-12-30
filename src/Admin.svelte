@@ -371,6 +371,7 @@ let uRows=$state([]),uTotal=$state(0),uQ=$state(''),uBusy=$state(false),uErr=$st
 let uSel=$state(null),uDetailBusy=$state(false),uDetailErr=$state(''),uOrders=$state([]),uWallet=$state(null),uTx=$state([]),uReferrer=$state(null),uReferred=$state([]),uRefRows=$state([]);
 let adminCount=$state(0),admBusy=$state(false);
 let tokAmt=$state(''),tokMotivo=$state(''),tokBusy=$state(false);
+let blkBusy=$state(false),delBusy=$state(false);
 const esAdminU=u=>!!u&&(u.rol==='admin'||u.is_admin===true);
 const uName=u=>u?.name||u?.email||'Cliente';
 async function loadAdminCount(){
@@ -383,7 +384,7 @@ async function loadUsers(reset=false){
  const from=reset?0:uRows.length;
  try{
   const c=await sb();
-  let query=c.from('vg_users').select('id,name,email,phone,rol,is_admin,referral_code,referred_by,total_purchases,tokens,created_at',{count:'exact'}).order('created_at',{ascending:false}).range(from,from+U_PAGE-1);
+  let query=c.from('vg_users').select('id,name,email,phone,rol,is_admin,bloqueado,referral_code,referred_by,total_purchases,tokens,created_at',{count:'exact'}).order('created_at',{ascending:false}).range(from,from+U_PAGE-1);
   const s=uQ.trim().replace(/[%_,()]/g,' ').trim();
   if(s)query=query.or(`name.ilike.%${s}%,email.ilike.%${s}%,phone.ilike.%${s}%`);
   const {data,error,count}=await query;
@@ -448,6 +449,44 @@ async function setAdmin(u,make){
   loadAdminCount();
  }catch(e){uDetailErr=e.message||'No se pudo cambiar el acceso de administrador.'}
  admBusy=false;
+}
+async function setBloqueo(u,make){
+ if(blkBusy)return;
+ if(make&&esAdminU(u)){uDetailErr='Es una cuenta administradora: quítale el acceso de administrador antes de bloquearla.';return}
+ const quien=uName(u)+(u.email?' ('+u.email+')':'');
+ if(!(await panelConfirm(make
+  ?'¿Bloquear a '+quien+'?\n\nNo podrá hacer pedidos (la base los rechaza) y al entrar se le cerrará la sesión con aviso. Sus datos, tokens e historial se conservan y puedes desbloquearla cuando quieras.'
+  :'¿Desbloquear a '+quien+'?\n\nVolverá a poder entrar y comprar normalmente.',make?'Sí, bloquear':'Sí, desbloquear')))return;
+ blkBusy=true;uDetailErr='';err='';ok='';
+ try{
+  const c=await sb();
+  const {data,error}=await c.from('vg_users').update({bloqueado:make}).eq('id',u.id).select('id,bloqueado');
+  if(error)throw error;
+  const row=(data||[])[0];
+  if(!row)throw new Error('Supabase no actualizó ninguna fila (permiso RLS). No se cambió nada.');
+  if(row.bloqueado!==make)throw new Error('La base no aplicó el cambio de bloqueo (quedó como estaba). No se cambió nada.');
+  uRows=uRows.map(x=>x.id===u.id?{...x,bloqueado:row.bloqueado}:x);
+  if(uSel?.id===u.id)uSel={...uSel,bloqueado:row.bloqueado};
+  ok=(make?'Cuenta bloqueada: ':'Cuenta desbloqueada: ')+quien+'.';
+  logAdmin(make?'bloquear cuenta':'desbloquear cuenta','vg_users',u.id,quien,'usuarios');
+ }catch(e){uDetailErr=e.message||'No se pudo cambiar el bloqueo.'}
+ blkBusy=false;
+}
+async function eliminarUsuario(u){
+ if(delBusy)return;
+ if(u.id===user?.id){uDetailErr='No puedes eliminar tu propia cuenta.';return}
+ const quien=uName(u)+(u.email?' ('+u.email+')':'');
+ if(!(await panelConfirm('¿ELIMINAR para siempre a '+quien+'?\n\nSe borra su acceso, su perfil, su billetera de tokens y sus pedidos no entregados. No se puede deshacer.\n\nSi tiene pedidos entregados, la base lo impide y solo podrás bloquearla.','Sí, eliminar')))return;
+ delBusy=true;uDetailErr='';err='';ok='';
+ try{
+  const c=await sb();
+  const {data,error}=await c.rpc('vg_admin_eliminar_usuario',{p_user_id:u.id});
+  if(error)throw error;
+  uRows=uRows.filter(x=>x.id!==u.id);uTotal=Math.max(0,uTotal-1);
+  if(uSel?.id===u.id)uSel=null;
+  ok='Cuenta eliminada: '+quien+(data?.pedidos_borrados?' · pedidos borrados: '+data.pedidos_borrados:'')+'.';
+ }catch(e){uDetailErr=(e.message||'No se pudo eliminar la cuenta.')}
+ delBusy=false;
 }
 async function adjustTokens(dir){
  const u=uSel;if(!u||tokBusy)return;
@@ -2545,7 +2584,18 @@ async function setTiendaEstado(on){
     <button class="add" disabled={admBusy} onclick={()=>setAdmin(uSel,true)}>Dar acceso de administrador</button>
    {/if}
    <h4>Bloquear cuenta</h4>
-   <p class="desc">Todavía <b>no se puede bloquear</b> desde el panel: la base no tiene campo de bloqueo en vg_users y ni el acceso ni la tienda revisan ningún candado, así que un botón aquí no bloquearía nada en realidad. Queda como pendiente de base (columna + revisión al entrar), documentado en el reporte de esta pestaña.</p>
+   {#if uSel.bloqueado}
+    <p class="desc">Esta cuenta está <b>bloqueada</b>: la base rechaza sus pedidos y al entrar se le cierra la sesión con aviso. Sus datos y su historial se conservan.</p>
+    <button class="add" disabled={blkBusy} onclick={()=>setBloqueo(uSel,false)}>Desbloquear cuenta</button>
+   {:else}
+    <p class="desc">Al bloquearla, la cuenta <b>no podrá hacer pedidos</b> (la base los rechaza aunque lo intenten por fuera de la página) y al entrar se le cerrará la sesión con aviso. Sus datos, tokens e historial se conservan.</p>
+    <button class="viewbtn danger" disabled={blkBusy||esAdminU(uSel)} onclick={()=>setBloqueo(uSel,true)}>Bloquear cuenta</button>
+    {#if esAdminU(uSel)}<p class="desc">Es administradora: quítale el acceso de administrador antes de bloquearla.</p>{/if}
+   {/if}
+   <h4>Eliminar cuenta</h4>
+   <p class="desc">Eliminar es <b>para siempre</b>: se borra el acceso, el perfil, la billetera de tokens y los pedidos no entregados. Si tiene pedidos <b>entregados</b>, la base no deja eliminarla (solo bloquearla), para no borrar historial de ventas.</p>
+   <button class="viewbtn danger" disabled={delBusy||uSel.id===user?.id} onclick={()=>eliminarUsuario(uSel)}>Eliminar esta cuenta</button>
+   {#if uSel.id===user?.id}<p class="desc">Es tu propia cuenta: no puedes eliminarla.</p>{/if}
   </div>
  {:else}
   <div class="tools"><input bind:value={uQ} placeholder="Buscar por nombre, correo o teléfono" onkeydown={e=>e.key==='Enter'&&loadUsers(true)}>
@@ -2553,7 +2603,7 @@ async function setTiendaEstado(on){
   <span class="count">{uBusy?'Cargando…':uTotal+' usuarios'}</span></div>
   {#if uErr}<p class="note">{uErr}</p>{/if}
   {#each uRows as u}
-   <button class="order-card" onclick={()=>openUser(u)}><span><b>{uName(u)}{#if esAdminU(u)} · Admin{/if}</b><small>{u.email||''}{#if u.phone} · {u.phone}{/if} · desde {when(u.created_at)}</small></span><b>{Number(u.total_purchases||0)} compras</b></button>
+   <button class="order-card" onclick={()=>openUser(u)}><span><b>{uName(u)}{#if esAdminU(u)} · Admin{/if}{#if u.bloqueado} · <span style="color:#ff8a8a">Bloqueado</span>{/if}</b><small>{u.email||''}{#if u.phone} · {u.phone}{/if} · desde {when(u.created_at)}</small></span><b>{Number(u.total_purchases||0)} compras</b></button>
   {:else}<p class="desc">{uBusy?'Cargando usuarios...':uLoaded?'Sin usuarios con ese criterio.':'Sin usuarios cargados.'}</p>{/each}
   {#if uMore}<button class="viewbtn" disabled={uBusy} onclick={()=>loadUsers(false)}>Cargar más usuarios ({uRows.length} de {uTotal})</button>{/if}
  {/if}
