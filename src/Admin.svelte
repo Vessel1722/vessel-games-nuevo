@@ -602,6 +602,10 @@ let sinLeer=$derived(messages.filter(m=>m.sender_role==='client'&&!m.read_by_adm
 /* Pendientes por tipo de entrega: lo que falta atender (pendiente o en
    proceso) agrupado por el método guardado en cada pedido. */
 let porEntrega=$derived(['manual','kinguin','smmturk'].map(m=>({m,label:methodLabel[m],n:orders.filter(o=>(o.status==='pendiente'||o.status==='proceso')&&methodOf(o)===m).length})));
+/* Mini gráfica de Mando: ingresos (proceso + entregado) por día de
+   los pedidos cargados, últimos 7 días. Solo presentación. */
+let mandoDias=$derived.by(()=>{const out=[];const now=new Date();for(let i=6;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);const key=d.toDateString();const v=orders.filter(o=>(o.status==='proceso'||o.status==='entregado')&&new Date(o.created_at).toDateString()===key).reduce((a,o)=>a+(+o.total||0),0);out.push({label:['dom','lun','mar','mié','jue','vie','sáb'][d.getDay()],v})}return out});
+let mandoDiasMax=$derived(Math.max(1,...mandoDias.map(x=>x.v)));
 /* ===== Lote 2 (2026-12-24): ganancia visible y proveedores =====
    Pedido de Miguel: ver la ganancia, no solo lo que entra, y el
    saldo/seguimiento de SMMTurk sin salir del panel. Fuentes REALES,
@@ -1977,33 +1981,34 @@ async function setTiendaEstado(on){
 {#if err}<p class="note">{err}</p>{/if}{#if ok}<p class="ok-note">{ok}</p>{/if}
 {#if tab==='mando'}
  <h3>Mando</h3><p class="tab-sub">El día de un vistazo: pedidos, ingresos y lo que falta por entregar.</p>
- <div class="kpis">
- <article><small>Pedidos hoy</small><b>{pedidosHoy}</b><span>creados hoy</span></article>
- <article><small>Ingresos hoy</small><b>{money(ingresosHoy)}</b><span>proceso + entregados de hoy</span></article>
- <article><small>Pendientes</small><b>{pendientes}</b><span>por verificar</span></article>
- <article><small>Mensajes sin leer</small><b>{sinLeer}</b><span>de clientes</span></article></div>
- <h4>Pendientes por tipo de entrega</h4>
- <div class="kpis kpis-3">
- {#each porEntrega as p}<article><small>{p.label}</small><b>{p.n}</b><span>pendientes o en proceso</span></article>{/each}
- </div>
- <p class="desc">{orders.length} pedidos recientes cargados. El tipo de entrega sale del método guardado en cada pedido; sin método guardado cuenta como Manual.</p>
- <h4>Ingresos y ganancia · semana y mes</h4>
+ <div class="mando2">
+ <div class="md-hero">
+ <div class="md-stat"><small>Pedidos hoy</small><b>{pedidosHoy}</b><span>creados hoy</span></div>
+ <div class="md-stat"><small>Ingresos hoy</small><b>{money(ingresosHoy)}</b><span>proceso + entregados de hoy</span></div>
+ <button type="button" class="md-stat md-go" onclick={()=>tab='bandeja'}><small>Pendientes</small><b>{pendientes}</b><span>por verificar → ir a la Bandeja</span></button>
+ <button type="button" class="md-stat md-go" class:md-alert={sinLeer>0} onclick={()=>tab='mensajes'}><small>Mensajes sin leer</small><b>{sinLeer}</b><span>{sinLeer>0?'de clientes · toca para leerlos →':'de clientes'}</span></button></div>
+ <div class="md-card md-wide"><h4>Pendientes por tipo de entrega</h4>
+ <div class="md-chips">{#each porEntrega as p}<span class="md-chip" class:on={p.n>0}>{p.label}<b>{p.n}</b></span>{/each}</div>
+ <p class="md-foot">{orders.length} pedidos recientes cargados · sin método guardado cuenta como Manual.</p></div>
+ <div class="md-card"><h4>Ingresos y ganancia · semana y mes</h4>
  {#if mandoErr}<p class="note">{mandoErr}</p>
- {:else if !mandoStats}<p class="desc">{mandoBusy?'Cargando ingresos del periodo…':'Sin datos del periodo todavía.'}</p>
+ {:else if !mandoStats}
+ {#if mandoBusy}<div class="md-skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p class="md-foot">Cargando ingresos del periodo…</p>{:else}<p class="md-foot">Sin datos del periodo todavía.</p>{/if}
  {:else}
- <div class="kpis">
- <article><small>Ingresos · semana</small><b>{money(mandoStats.semana.ing)}</b><span>{mandoStats.semana.nPed} pedidos pagados, desde el lunes</span></article>
- <article><small>Ingresos · mes</small><b>{money(mandoStats.mes.ing)}</b><span>{mandoStats.mes.nPed} pedidos pagados del mes</span></article>
- <article><small>Ganancia códigos · semana</small><b>{mandoStats.semana.gan>0?'+':''}{money(mandoStats.semana.gan)}</b><span>solo códigos con costo Kinguin cargado</span></article>
- <article><small>Ganancia códigos · mes</small><b>{mandoStats.mes.gan>0?'+':''}{money(mandoStats.mes.gan)}</b><span>solo códigos con costo Kinguin cargado</span></article></div>
- <p class="desc">«Pagado» = en proceso o entregado, igual que Ingresos hoy. La ganancia se calcula SOLO con juegos en código cuyo costo Kinguin está cargado (pestaña Precios): este mes se vendieron {money(mandoStats.mes.ventaCod)} en códigos con costo conocido. Los otros {money(mandoStats.mes.sinCosto)} de ingresos (cuentas nuevas, servicios y códigos sin costo cargado) no tienen costo registrado y NO se estiman.{#if costoOff} ⚠ Hoy no hay costos Kinguin cargados (vg_precios_kinguin sin datos): la ganancia sale en $0 porque no hay con qué calcularla, no porque no haya.{/if}</p>
- {/if}
- <h4>Saldo SMMTurk</h4>
- <div class="row"><span><b>{smmSaldoBusy?'Consultando saldo en SMMTurk…':(smmSaldo||(smmSaldoErr?'⚠ '+smmSaldoErr:'Sin consultar'))}</b><br><small>Saldo real en SMMTurk para los envíos automáticos de Redes. Se consulta al momento por el endpoint del panel, con tu sesión de admin; se muestra la respuesta o el error tal cual.</small></span>
- <button class="viewbtn" disabled={smmSaldoBusy} onclick={loadSmmSaldo}>{smmSaldoBusy?'Consultando…':'Consultar saldo'}</button></div>
- {#if smmSaldoErr}<p class="note">{smmSaldoErr}</p>{/if}
- <p class="desc">El saldo de Kinguin ESA no se puede consultar desde el panel: su llave no vive en ningún endpoint de la tienda (solo en el conector de Muse, por decisión de seguridad), así que el navegador no tiene forma segura de pedirla. Queda anotado como pendiente en el reporte del lote.</p>
- <h4>Estado de la tienda</h4>
+ <div class="md-nums">
+ <div><small>Ingresos · semana</small><b>{money(mandoStats.semana.ing)}</b><span>{mandoStats.semana.nPed} pedidos pagados, desde el lunes</span></div>
+ <div><small>Ingresos · mes</small><b>{money(mandoStats.mes.ing)}</b><span>{mandoStats.mes.nPed} pedidos pagados del mes</span></div>
+ <div><small>Ganancia códigos · semana</small><b class="md-gan">{mandoStats.semana.gan>0?'+':''}{money(mandoStats.semana.gan)}</b><span>solo códigos con costo cargado</span></div>
+ <div><small>Ganancia códigos · mes</small><b class="md-gan">{mandoStats.mes.gan>0?'+':''}{money(mandoStats.mes.gan)}</b><span>solo códigos con costo cargado</span></div></div>
+ <div class="md-chart" role="img" aria-label="Ingresos por día de los últimos 7 días">{#each mandoDias as d}<div class="md-col" title="{d.label}: {money(d.v)}"><i style="height:{Math.max(4,d.v/mandoDiasMax*100)}%"></i><small>{d.label}</small></div>{/each}</div>
+ <p class="md-foot">Ingresos por día · últimos 7 días (de los pedidos cargados). «Pagado» = en proceso o entregado. La ganancia usa solo códigos con costo Kinguin cargado (Precios): este mes, {money(mandoStats.mes.ventaCod)} en códigos con costo conocido; los otros {money(mandoStats.mes.sinCosto)} (cuentas, servicios y códigos sin costo) no se estiman.{#if costoOff} ⚠ Hoy no hay costos cargados: la ganancia sale en $0 porque no hay con qué calcularla.{/if}</p>
+ {/if}</div>
+ <div class="md-card md-smm"><h4>Saldo SMMTurk</h4>
+ <p class="md-saldo" class:err={!!smmSaldoErr}>{smmSaldoBusy?'Consultando…':(smmSaldo||(smmSaldoErr?'⚠ '+smmSaldoErr:'Sin consultar'))}</p>
+ <p class="md-foot">Saldo real para los envíos automáticos de Redes; se consulta al momento con tu sesión de admin.</p>
+ <button class="viewbtn md-smmbtn" disabled={smmSaldoBusy} onclick={loadSmmSaldo}>{smmSaldoBusy?'Consultando…':'Consultar saldo'}</button>
+ <p class="md-foot md-esa">El saldo de Kinguin ESA no se consulta desde el panel: su llave no vive en la tienda, solo en el conector de Muse (seguridad).</p></div>
+ <div class="md-card"><h4>Estado de la tienda</h4>
  {#if !mantSt}<p class="desc">Cargando el estado de la tienda…</p>
  {:else}
  <div class="row"><span><b>{mantSt.mantenimiento?'🟠 En mantenimiento':'🟢 Abierta'}</b><br><small>{mantSt.mantenimiento?'Los clientes solo ven el letrero de «Estamos haciendo mejoras». Con tu sesión de admin tú sigues viendo la tienda y el panel normales: el interruptor nunca te deja fuera.':'Los clientes ven la tienda completa.'} El estado se guarda en la base (vg_site_config) y la tienda lo lee al cargar; si la base no responde, la tienda abre como siempre.</small></span>
@@ -2011,7 +2016,8 @@ async function setTiendaEstado(on){
  <label class="field">Mensaje del letrero (opcional)<input bind:value={mantMsg} placeholder="Ej. Volvemos hoy a las 6 pm"></label>
  <p class="desc">Si escribes un mensaje, se guarda junto con el próximo cambio de estado y sale bajo el letrero. El letrero siempre trae el botón de WhatsApp de la tienda.</p>
  {/if}
- <h4>Respaldo de datos</h4>
+ </div>
+ <div class="md-card"><h4>Respaldo de datos</h4>
  <p class="desc">Descargas CSV generadas en tu navegador con tu sesión de admin, con la tabla completa (no solo lo cargado en pantalla). No cambian nada en la base: son solo lectura, para tu respaldo y tu contabilidad.</p>
  <div class="tools">
   <button class="viewbtn" disabled={!!bkBusy} onclick={()=>respaldo('products','catalogo-productos')}>{bkBusy==='catalogo-productos'?'Generando…':'Catálogo · Servicios'}</button>
@@ -2020,9 +2026,12 @@ async function setTiendaEstado(on){
   <button class="viewbtn" disabled={!!bkBusy} onclick={()=>respaldo('vg_users','usuarios')}>{bkBusy==='usuarios'?'Generando…':'Usuarios'}</button>
  </div>
  {#if bkMsg}<p class="ok-note">{bkMsg}</p>{/if}
- <h4>Cola de atención</h4>
+ </div>
+ <div class="md-card md-wide"><h4>Cola de atención</h4>
  {#each orders.filter(o=>o.status==='pendiente').slice(0,10) as o}<button class="order-card" onclick={()=>{tab='bandeja';openOrder(o)}}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)}</small></span><b>{money(o.total)}</b></button>
  {:else}<p class="desc">Sin pedidos pendientes.</p>{/each}
+ </div>
+ </div>
 {:else if tab==='bandeja'}
  <div class="bjRoot" class:kLight={bjView==='K'} class:aMode={bjView==='A'}>
  <h3>Bandeja de pedidos</h3><p class="tab-sub">Busca por folio, cliente, correo, teléfono o producto; filtra por estado, tipo de entrega y método de pago. Con «Cargar más pedidos» llegas a los pedidos viejos, y «Exportar CSV» baja los visibles para tu contabilidad.</p>
@@ -3068,6 +3077,52 @@ async function setTiendaEstado(on){
 {/if}
 </section></div></div>
 <style>
+/* ===== Mando rediseñado (2026-12-30): centro de mando del día.
+   Franja principal con los 4 números, tarjetas con jerarquía y
+   sin huecos muertos; solo presentación, datos intactos. ===== */
+.mando2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.mando2 h4{margin:0 0 10px;font-size:15px}
+.md-wide{grid-column:1/-1}
+.md-hero{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;background:linear-gradient(135deg,rgba(139,92,246,.16),rgba(34,241,209,.07));border:1px solid var(--line);border-radius:18px;padding:16px}
+.md-stat{background:rgba(10,10,22,.45);border:1px solid var(--line);border-radius:14px;padding:13px 14px;text-align:left;font:inherit;color:inherit;width:100%}
+.md-stat small{display:block;color:var(--mut);font-weight:900;text-transform:uppercase;letter-spacing:.07em;font-size:11px}
+.md-stat b{display:block;font-size:30px;margin:5px 0 2px;color:var(--cyan);font-variant-numeric:tabular-nums}
+.md-stat span{color:var(--mut);font-size:12.5px}
+button.md-stat{cursor:pointer}
+button.md-stat:hover{border-color:var(--cyan)}
+.md-stat.md-alert{border-color:rgba(255,77,94,.65);background:rgba(255,77,94,.10)}
+.md-stat.md-alert b{color:#ff8291}
+.md-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.md-card .row{border-bottom:0;padding:4px 0}
+.md-chips{display:flex;flex-wrap:wrap;gap:9px}
+.md-chip{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:999px;padding:8px 8px 8px 14px;font-weight:700;font-size:13.5px;color:var(--mut)}
+.md-chip b{background:var(--panel2,#1b1b2e);border-radius:999px;min-width:30px;text-align:center;padding:3px 8px;color:var(--txt);font-variant-numeric:tabular-nums}
+.md-chip.on{color:var(--txt);border-color:rgba(245,184,76,.6)}
+.md-chip.on b{background:rgba(245,184,76,.2);color:#f5b84c}
+.md-foot{color:var(--mut);font-size:12.5px;line-height:1.5;margin:11px 0 0}
+.md-nums{display:grid;grid-template-columns:1fr 1fr;gap:13px 16px}
+.md-nums small{display:block;color:var(--mut);font-weight:900;text-transform:uppercase;letter-spacing:.07em;font-size:11px}
+.md-nums b{display:block;font-size:23px;margin:4px 0 1px;color:var(--cyan);font-variant-numeric:tabular-nums}
+.md-nums b.md-gan{color:var(--mint,#5eead4)}
+.md-nums span{color:var(--mut);font-size:12px}
+.md-chart{display:flex;align-items:flex-end;gap:7px;height:86px;margin-top:15px;border-bottom:1px solid var(--line);padding:0 2px}
+.md-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px}
+.md-col i{display:block;width:100%;max-width:34px;border-radius:5px 5px 0 0;background:linear-gradient(180deg,var(--vio,#8b5cf6),rgba(139,92,246,.35))}
+.md-col small{color:var(--mut);font-size:10.5px;text-transform:capitalize}
+.md-skel{display:flex;align-items:flex-end;gap:7px;height:86px}
+.md-skel i{flex:1;border-radius:5px;background:var(--panel2,#1b1b2e);animation:mdpulse 1.1s ease-in-out infinite alternate}
+.md-skel i:nth-child(1){height:35%}.md-skel i:nth-child(2){height:60%}.md-skel i:nth-child(3){height:45%}.md-skel i:nth-child(4){height:75%}.md-skel i:nth-child(5){height:55%}.md-skel i:nth-child(6){height:85%}.md-skel i:nth-child(7){height:65%}
+@keyframes mdpulse{from{opacity:.45}to{opacity:1}}
+.md-saldo{font-size:29px;font-weight:800;color:var(--cyan);margin:2px 0 0;font-variant-numeric:tabular-nums;word-break:break-word}
+.md-saldo.err{color:#ff8291;font-size:16px}
+.md-smmbtn{width:100%;margin-top:13px;padding:12px;font-size:14.5px}
+.md-esa{opacity:.75}
+@media(max-width:900px){
+ .mando2{grid-template-columns:1fr}
+ .md-hero{grid-template-columns:1fr 1fr;padding:12px;gap:10px}
+ .md-stat b{font-size:25px}
+ .md-nums b{font-size:20px}
+}
 /* Analítica v2 (2026-12-30): gráfica de tendencia diaria en barras
    CSS (sin librerías): valor arriba, barra morada y fecha abajo; la
    etiqueta verde marca los pedidos del día. */
