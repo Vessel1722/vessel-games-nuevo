@@ -1794,8 +1794,12 @@ let horaPico=$derived(horas24.indexOf(horasMax));
    por mayúsculas (xbox / Xbox) o por nombre (buscar / busqueda).
    Aquí se fusionan y se muestran con su nombre real en español; al
    fusionar, los conteos se SUMAN en una sola barra. */
-const SEC_LABEL={inicio:'Inicio',xbox:'Xbox One/Series','xbox-one-series':'Xbox One/Series',cuentas:'Xbox Cuentas','xbox-cuentas':'Xbox Cuentas',streaming:'Streaming',software:'Software',actas:'Actas Gob',redes:'Redes',coins:'COINS',fortnite:'Fortnite',cuenta:'Mi cuenta',panel:'Panel admin',buscar:'Búsqueda',busqueda:'Búsqueda',gaming:'Juegos',retro:'Retro',producto:'Ficha de producto',carrito:'Carrito',all:'General',ofertas:'Ofertas','free-fire':'Free Fire','free-fire-oferta':'Oferta Free Fire','oferta-gamepass':'Oferta Game Pass',gamepass:'Game Pass','game-pass':'Game Pass'};
-const secLabel=s=>{const k=String(s||'').trim().toLowerCase();if(!k)return '';return SEC_LABEL[k]||k.split(/[-_]+/).map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ')};
+const SEC_LABEL={inicio:'Inicio',xbox:'Xbox One/Series','xbox-one-series':'Xbox One/Series',cuentas:'Xbox Cuentas','xbox-cuentas':'Xbox Cuentas',streaming:'Streaming',software:'Software',actas:'Actas Gob',redes:'Redes',coins:'COINS',fortnite:'Fortnite',cuenta:'Mi cuenta',panel:'Panel admin',buscar:'Búsqueda',busqueda:'Búsqueda',gaming:'Juegos',retro:'Retro',producto:'Ficha de producto',carrito:'Carrito',all:'General',ofertas:'Ofertas','free-fire':'Free Fire','free-fire-oferta':'Oferta Free Fire','oferta-gamepass':'Oferta Game Pass','oferta-game-pass':'Oferta Game Pass','gamepass-oferta':'Oferta Game Pass',gamepass:'Game Pass','game-pass':'Game Pass',playstation:'PlayStation','play-station':'PlayStation'};
+/* La clave se normaliza (minúsculas, espacios y guiones bajos a
+   guión) para que variantes del mismo id («oferta gamepass»,
+   «oferta_gamepass», «oferta-gamepass») caigan en la MISMA etiqueta
+   y no salgan dos filas que se leen igual. */
+const secLabel=s=>{const k=String(s||'').trim().toLowerCase().replace(/[\s_]+/g,'-');if(!k)return '';return SEC_LABEL[k]||k.split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ')};
 const grp=(rows,fn)=>{const m=new Map();for(const r of rows){const k=fn(r);if(!k)continue;m.set(k,(m.get(k)||0)+1)}const tot=[...m.values()].reduce((a,b)=>a+b,0);return[...m].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>[k,v,tot?Math.round(v/tot*1000)/10:0])};
 let seccionesVistas=$derived(grp(anaView,r=>secLabel(r.section)));
 let aperturasSec=$derived(grp(anaView.filter(r=>r.event_type==='checkout_open'),r=>secLabel(r.section)));
