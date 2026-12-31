@@ -219,6 +219,7 @@ async function load(){
   await refreshMessages();
   absorbKnown();
   loadMando();
+  loadSalud();
   loadTiendaEstado();
  }catch(e){err=e.message}
  busy=false;
@@ -606,6 +607,44 @@ let porEntrega=$derived(['manual','kinguin','smmturk'].map(m=>({m,label:methodLa
    los pedidos cargados, últimos 7 días. Solo presentación. */
 let mandoDias=$derived.by(()=>{const out=[];const now=new Date();for(let i=6;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);const key=d.toDateString();const v=orders.filter(o=>(o.status==='proceso'||o.status==='entregado')&&new Date(o.created_at).toDateString()===key).reduce((a,o)=>a+(+o.total||0),0);out.push({label:['dom','lun','mar','mié','jue','vie','sáb'][d.getDay()],v})}return out});
 let mandoDiasMax=$derived(Math.max(1,...mandoDias.map(x=>x.v)));
+/* ===== Mando completo (2026-12-30): día contra ayer, salud de la
+   tienda y alertas de acción. Fuentes reales de la base compartida:
+   · ESA: el panel no ve el script; su rastro es el lote de
+     updated_at en vg_xbox_games (la corrida escribe decenas de
+     filas en segundos) + el conteo de activos.
+   · Egress de Supabase: la facturación NO vive en la base ni la
+     expone su API al panel; se muestra el último dato conocido
+     con su fecha (constante a mano, NUNCA un número inventado).
+   · Canje pendiente: vg_token_redemptions en estado 'solicitada'.
+   · Stock bajo: products.stock SOLO cuando trae un número (hoy
+     casi ningún producto lo usa: vacío = disponible); la alerta
+     lee ese campo y saldrá el día que se llene en el panel. */
+const SALUD_EGRESS={pct:27,fecha:'29 dic'};
+let salud=$state(null);
+const edadTxt=ts=>{const s=Math.max(0,(Date.now()-new Date(ts).getTime())/1000);if(s<3600)return Math.max(1,Math.floor(s/60))+' min';if(s<86400){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h+' h'+(m?' '+m+' min':'')}const d=Math.floor(s/86400);return d+(d===1?' día':' días')};
+const horaTxt=ts=>new Date(ts).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+async function loadSalud(){
+ try{
+  const c=await sb();const out={canjes:[],stockBajo:[]};
+  const {data:ult}=await c.from('vg_xbox_games').select('updated_at').order('updated_at',{ascending:false}).limit(1);
+  if(ult?.[0]?.updated_at){out.esaHora=ult[0].updated_at;const desde=new Date(new Date(ult[0].updated_at).getTime()-15*60000).toISOString();
+   const {count:lote}=await c.from('vg_xbox_games').select('slug',{count:'exact',head:true}).gte('updated_at',desde);out.esaLote=lote;
+   const {count:act}=await c.from('vg_xbox_games').select('slug',{count:'exact',head:true}).eq('status','active');out.activos=act;}
+  const {data:cj}=await c.from('vg_token_redemptions').select('id,reward_nombre,costo,cliente_nombre,created_at').eq('estado','solicitada').order('created_at',{ascending:true}).limit(3);
+  out.canjes=cj||[];
+  const {data:vp}=await c.from('orders').select('id,created_at,status,total,items,customer_name,client_name,customer_phone,client_phone,customer_email,delivery_data,product_title').in('status',['pendiente','proceso']).order('created_at',{ascending:true}).limit(1);
+  out.viejoPedido=vp?.[0]||null;
+  const {data:vm}=await c.from('vg_live_chat_messages').select('id,created_at,thread_type,thread_ref,sender_name').eq('sender_role','client').eq('read_by_admin',false).order('created_at',{ascending:true}).limit(1);
+  out.viejoMsg=vm?.[0]||null;
+  const {data:pr}=await c.from('products').select('id,title,stock,category').eq('active',true).not('stock','is',null).limit(300);
+  out.stockBajo=(pr||[]).map(p=>({title:p.title,n:parseInt(String(p.stock).trim(),10)})).filter(p=>p.n===1||p.n===2);
+  salud=out;
+ }catch{salud={canjes:[],stockBajo:[]}}
+}
+/* Día contra ayer y lo más vendido hoy (de los pedidos cargados). */
+let ingresosAyer=$derived(orders.filter(o=>(o.status==='proceso'||o.status==='entregado')&&new Date(o.created_at).toDateString()===(()=>{const d=new Date();d.setDate(d.getDate()-1);return d.toDateString()})()).reduce((a,o)=>a+(+o.total||0),0));
+let deltaHoy=$derived.by(()=>{if(ingresosAyer<=0)return ingresosHoy>0?{t:'▲ ayer no hubo ventas',c:'up'}:null;const p=Math.round((ingresosHoy-ingresosAyer)/ingresosAyer*100);return p===0?{t:'＝ igual que ayer',c:''}:{t:(p>0?'▲ ':'▼ ')+Math.abs(p)+'% vs ayer',c:p>0?'up':'down'}});
+let topHoy=$derived.by(()=>{const mp=new Map(),ms=new Map();for(const o of orders){if(!((o.status==='proceso'||o.status==='entregado')&&today(o.created_at)))continue;for(const it of o.items||[]){const k=it.title||'—';mp.set(k,(mp.get(k)||0)+1);const s=secDeItem(it);ms.set(s,(ms.get(s)||0)+1)}}const t1=[...mp.entries()].sort((a,b)=>b[1]-a[1])[0],t2=[...ms.entries()].sort((a,b)=>b[1]-a[1])[0];return t1?{producto:t1[0],np:t1[1],seccion:t2?.[0]||'—'}:null});
 /* ===== Lote 2 (2026-12-24): ganancia visible y proveedores =====
    Pedido de Miguel: ver la ganancia, no solo lo que entra, y el
    saldo/seguimiento de SMMTurk sin salir del panel. Fuentes REALES,
@@ -1984,9 +2023,26 @@ async function setTiendaEstado(on){
  <div class="mando2">
  <div class="md-hero">
  <div class="md-stat"><small>Pedidos hoy</small><b>{pedidosHoy}</b><span>creados hoy</span></div>
- <div class="md-stat"><small>Ingresos hoy</small><b>{money(ingresosHoy)}</b><span>proceso + entregados de hoy</span></div>
+ <div class="md-stat"><small>Ingresos hoy</small><b>{money(ingresosHoy)}</b><span>proceso + entregados de hoy</span>{#if deltaHoy}<em class="md-delta {deltaHoy.c}">{deltaHoy.t}</em>{/if}</div>
  <button type="button" class="md-stat md-go" onclick={()=>tab='bandeja'}><small>Pendientes</small><b>{pendientes}</b><span>por verificar → ir a la Bandeja</span></button>
  <button type="button" class="md-stat md-go" class:md-alert={sinLeer>0} onclick={()=>tab='mensajes'}><small>Mensajes sin leer</small><b>{sinLeer}</b><span>{sinLeer>0?'de clientes · toca para leerlos →':'de clientes'}</span></button></div>
+ {#if salud&&(salud.viejoPedido||salud.viejoMsg||salud.stockBajo?.length)}
+ <div class="md-card md-wide md-alertas"><h4>⚠ Necesita atención</h4>
+ {#if salud.viejoPedido}<button type="button" class="md-al" onclick={()=>{tab='bandeja';openOrder(salud.viejoPedido)}}>🧾 Pedido <b>#{salud.viejoPedido.id}</b> ({salud.viejoPedido.status}) esperando desde hace <b>{edadTxt(salud.viejoPedido.created_at)}</b> →</button>{/if}
+ {#if salud.viejoMsg}<button type="button" class="md-al" onclick={()=>tab='mensajes'}>💬 Mensaje sin leer desde hace <b>{edadTxt(salud.viejoMsg.created_at)}</b>{#if salud.viejoMsg.thread_type==='order'} · pedido #{salud.viejoMsg.thread_ref}{/if} →</button>{/if}
+ {#each salud.stockBajo as p}<button type="button" class="md-al" onclick={()=>tab='secciones'}>📦 Stock bajo: <b>{p.title}</b> · quedan <b>{p.n}</b> →</button>{/each}
+ </div>
+ {/if}
+ {#if salud}
+ <div class="md-card md-wide"><h4>Salud de la tienda</h4>
+ <div class="md-salud-row">
+ {#if salud.esaHora}<span class="md-fact">🟢 <b>Catálogo Xbox</b> · actualizado {horaTxt(salud.esaHora)} · {salud.esaLote} en el lote · <b>{salud.activos} activos</b></span>{/if}
+ <span class="md-fact">☁️ <b>Supabase</b> · egress {SALUD_EGRESS.pct}% del ciclo · dato del {SALUD_EGRESS.fecha} (sin lectura en vivo)</span>
+ {#each salud.canjes as cj}<button type="button" class="md-fact md-canje" onclick={()=>tab='secciones'}>🎁 <b>Canje pendiente:</b> {cj.reward_nombre} · {cj.costo} tokens · {cj.cliente_nombre||'cliente'} →</button>{/each}
+ </div></div>
+ {/if}
+ {#if topHoy}<div class="md-hoy">🏆 <span>Lo más vendido hoy: <b>{topHoy.producto}</b> ({topHoy.np}) · Sección que más vendió: <b>{topHoy.seccion}</b></span></div>
+ {:else}<div class="md-hoy dim">Sin ventas pagadas todavía hoy.</div>{/if}
  <div class="md-card md-wide"><h4>Pendientes por tipo de entrega</h4>
  <div class="md-chips">{#each porEntrega as p}<span class="md-chip" class:on={p.n>0}>{p.label}<b>{p.n}</b></span>{/each}</div>
  <p class="md-foot">{orders.length} pedidos recientes cargados · sin método guardado cuenta como Manual.</p></div>
@@ -3117,6 +3173,20 @@ button.md-stat:hover{border-color:var(--cyan)}
 .md-saldo.err{color:#ff8291;font-size:16px}
 .md-smmbtn{width:100%;margin-top:13px;padding:12px;font-size:14.5px}
 .md-esa{opacity:.75}
+.md-delta{display:block;font-style:normal;font-weight:800;font-size:12.5px;margin-top:3px}
+.md-delta.up{color:#4ade80}
+.md-delta.down{color:#ff8291}
+.md-hoy{grid-column:1/-1;display:flex;gap:9px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 15px;font-size:13.5px}
+.md-hoy.dim{color:var(--mut)}
+.md-salud-row{display:flex;flex-wrap:wrap;gap:9px 24px;align-items:center}
+.md-fact{font-size:13.5px;color:var(--mut)}
+.md-fact b{color:var(--txt)}
+button.md-fact{cursor:pointer;background:none;border:0;font:inherit;text-align:left;padding:0}
+.md-canje,.md-canje b{color:#f5b84c}
+.md-alertas{border-color:rgba(245,184,76,.45)}
+.md-alertas h4{color:#f5b84c}
+.md-al{display:block;width:100%;text-align:left;background:rgba(245,184,76,.07);border:1px solid rgba(245,184,76,.25);border-radius:11px;padding:10px 13px;margin-top:8px;font:inherit;font-size:13.5px;color:var(--txt);cursor:pointer}
+.md-al:hover{border-color:#f5b84c}
 @media(max-width:900px){
  .mando2{grid-template-columns:1fr}
  .md-hero{grid-template-columns:1fr 1fr;padding:12px;gap:10px}
