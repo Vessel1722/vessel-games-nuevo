@@ -1778,9 +1778,14 @@ let tendencia=$derived.by(()=>{
  const byKey=new Map(out.map(x=>[x.key,x]));
  for(const r of anaView){if(r.event_type!=='page_view')continue;const x=byKey.get(diaLocal(r.created_at));if(x)x.v++}
  for(const o of anaOrders){if(o.status==='cancelado')continue;const x=byKey.get(diaLocal(o.created_at));if(x)x.p++}
+ /* Etiqueta «N ped.» solo donde no se encime con la anterior
+    (pedido de Miguel: los números se miraban mal, 2026-12-30). */
+ let ult=-9;out.forEach((x,i)=>{x.plab=!!x.p&&i-ult>=3;if(x.plab)ult=i});
  return out;
 });
 let tendenciaMax=$derived(Math.max(1,...tendencia.map(x=>x.v)));
+let tendenciaPed=$derived(tendencia.reduce((a,x)=>a+x.p,0));
+let tendenciaPico=$derived(tendencia.reduce((a,x)=>x.v>(a?.v||0)?x:a,null));
 /* Horas: las 24 horas del día con su conteo de vistas, para la
    gráfica de barras con la hora pico destacada. */
 let horas24=$derived.by(()=>{
@@ -2386,6 +2391,17 @@ async function setTiendaEstado(on){
    <button class="lNav" onclick={()=>setBjView('J')}>Kanban</button>
    <button class="lNav" onclick={()=>setBjView('K')}>Claro</button>
   </nav>
+  <!-- Consola: detalle en el lugar de la tabla (pedido de Miguel
+       2026-12-30): antes el inspector se pintaba ABAJO de la tabla
+       completa y había que bajar hasta el final para ver el pedido
+       elegido. Ahora el detalle ocupa el lugar de la tabla, ahí mismo,
+       con botón para volver a todos los pedidos. -->
+  {#if selected}
+  <div class="bj-det lInspMain">
+   <div class="lBackBar"><button class="viewbtn" onclick={()=>{selected=null;proofBig=false}}>← Volver a todos los pedidos</button></div>
+   {@render detalleE(false)}
+  </div>
+  {:else}
   <div class="lTable">
    <div class="lHead"><span>Folio</span><span>Cliente · Producto</span><span>Total</span><span>Estado</span><span></span></div>
    {#each visibleOrders as o}
@@ -2402,10 +2418,7 @@ async function setTiendaEstado(on){
    {:else}<p class="desc">Sin pedidos con ese filtro.</p>{/each}
    {#if ordTotal&&orders.length<ordTotal}<button class="viewbtn" disabled={ordBusy} onclick={loadMoreOrders}>{ordBusy?'Cargando más…':'Cargar más pedidos'}</button>{/if}
   </div>
-  <div class="bj-det lInsp">
-  {#if selected}{@render detalleE(false)}
-  {:else}<div class="order-detail bj-empty"><p class="desc">Inspector: elige un pedido de la tabla y aquí mismo autorizas, entregas y chateas, sin perder la tabla de vista.</p></div>{/if}
-  </div>
+  {/if}
  </div>
 {/if}
  </div>
@@ -2835,8 +2848,8 @@ async function setTiendaEstado(on){
  <article><small>Ingresos</small><b>{anaLoaded?money(ventas.ingresos):'…'}</b><span>en proceso + entregados</span></article>
  <article><small>Ticket promedio</small><b>{anaLoaded?money(ventas.ticket):'…'}</b><span>por pedido pagado</span></article></div>
  <h4>Tendencia diaria</h4>
- <div class="trend">{#each tendencia as d}<div class="trend-col" title="{d.label}: {d.v} visitas · {d.p} pedidos"><b>{d.v||''}</b>{#if d.p}<em>{d.p} ped.</em>{/if}<i style="height:{Math.max(3,d.v/tendenciaMax*100)}%"></i><small>{d.label}</small></div>{/each}</div>
- <p class="desc">Barras: visitas por día. La etiqueta verde es cuántos pedidos salieron ese día (de la Bandeja).</p>
+ <div class="trend">{#each tendencia as d, i}<div class="trend-col" title="{d.label}: {d.v} visitas · {d.p} pedidos"><b>{d.v===tendenciaMax&&d.v?d.v:''}</b>{#if d.plab}<em>{d.p} ped.</em>{/if}<i style="height:{Math.max(3,d.v/tendenciaMax*100)}%"></i><small>{i%5===0||i===tendencia.length-1?d.label:''}</small></div>{/each}</div>
+ <p class="desc">Barras: visitas por día; la etiqueta verde marca los pedidos de ese día (de la Bandeja).{#if tendenciaPico?.v} Día con más visitas: <b>{tendenciaPico.label}</b> con {tendenciaPico.v}.{/if} Pedidos en el rango: <b>{tendenciaPed}</b>.</p>
  <h4>Embudo de venta</h4>
  <div class="kpis">
  <article><small>Visitas</small><b>{anaLoaded?funnel.v:'…'}</b><span>entraron a la tienda</span></article>
@@ -2855,7 +2868,7 @@ async function setTiendaEstado(on){
   <section><h4>Búsquedas sin resultados</h4>{#each busquedas.sin as [k,v,p]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(busquedas.sin[0]?.[1]||1)*100)}%"></i><b>{v}<em>{p}%</em></b></div>{/each}{#if !busquedas.sin.length}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><p>{busquedas.total?'Ninguna búsqueda quedó sin resultados en este rango.':'Se empezaron a registrar hoy (2026-12-30).'} Sirve para saber qué catálogo te falta.</p></div>{/if}</section>
   <section><h4>Secciones más vistas</h4>{#each seccionesVistas as [k,v,p]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(seccionesVistas[0]?.[1]||1)*100)}%"></i><b>{v}<em>{p}%</em></b></div>{/each}{#if !seccionesVistas.length}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 20v-5M11 20V6M17 20v-8"/><path d="M3 20h18" opacity=".45"/></svg><p>Aún sin datos en este rango.</p></div>{/if}</section>
   <section><h4>Dispositivos</h4>{#if dispositivos.length}<div class="dstack">{#each dispositivos as [k,v,p]}<i style="width:{p}%;background:{DEV_COLOR[k]||'#64748b'}" title="{k}: {v} ({p}%)"></i>{/each}</div>{#each dispositivos as [k,v,p]}<div class="dleg"><span><i class="dot" style="background:{DEV_COLOR[k]||'#64748b'}"></i>{k}</span><b>{v}<em>{p}%</em></b></div>{/each}{#if dispositivos.length<2}<p class="desc">Por ahora solo hay eventos desde PC: el dispositivo se empezó a registrar hoy (2026-12-30), así que el reparto móvil/PC se va formando con las visitas nuevas.</p>{/if}{:else}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><p>El dispositivo se empezó a registrar hoy (2026-12-30) en cada evento nuevo.</p></div>{/if}</section>
-  <section><h4>Horas de más movimiento</h4>{#if horasMax>0}<div class="trend hrs">{#each horas24 as v,h}<div class="trend-col" class:pico={v===horasMax} title="{h}:00 — {v} visitas"><b>{v||''}</b><i style="height:{Math.max(3,v/Math.max(1,horasMax)*100)}%"></i><small>{h%3===0?h+'h':''}</small></div>{/each}</div><p class="desc">Hora pico: <b>{horaPico}:00</b> con {horasMax} visitas en el rango.</p>{:else}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><p>Aún sin datos en este rango.</p></div>{/if}</section>
+  <section><h4>Horas de más movimiento</h4>{#if horasMax>0}<div class="trend hrs">{#each horas24 as v,h}<div class="trend-col" class:pico={v===horasMax} title="{h}:00 — {v} visitas"><b>{v===horasMax&&v?v:''}</b><i style="height:{Math.max(3,v/Math.max(1,horasMax)*100)}%"></i><small>{h%3===0?h+'h':''}</small></div>{/each}</div><p class="desc">Hora pico: <b>{horaPico}:00</b> con {horasMax} visitas en el rango.</p>{:else}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><p>Aún sin datos en este rango.</p></div>{/if}</section>
   <section><h4>Clientes</h4>
    <div class="bar-row"><span>Compradores con cuenta</span><i style="width:100%"></i><b>{anaLoaded?clientesAna.compradores:'…'}</b></div>
    <div class="bar-row"><span>Recurrentes (2+ pedidos)</span><i style="width:{Math.max(4,(clientesAna.recurrentes/Math.max(1,clientesAna.compradores))*100)}%"></i><b>{anaLoaded?clientesAna.recurrentes:'…'}</b></div>
@@ -2901,7 +2914,7 @@ async function setTiendaEstado(on){
 .trend-col{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
 .trend-col i{display:block;width:72%;background:linear-gradient(180deg,var(--pur,#7c3aed),#4c1d95);border-radius:4px 4px 0 0}
 .trend-col b{font-size:10.5px;color:#c9cede;line-height:1.1}
-.trend-col em{font-style:normal;font-size:9px;color:var(--mint,#5eead4);line-height:1.1}
+.trend-col em{font-style:normal;font-size:9px;color:var(--mint,#5eead4);line-height:1.1;white-space:nowrap}
 .trend-col small{font-size:9.5px;color:var(--mut,#9aa3c0);margin-top:3px;white-space:nowrap}
 /* Analítica v2 · pase de diseño (2026-12-30): tarjetas que se
    ajustan a su contenido (sin huecos inflados), filas parejas con
@@ -3250,6 +3263,12 @@ async function setTiendaEstado(on){
 .bjL>*{min-width:0}
 .lInsp{overflow:hidden}
 .lInsp .odE-grid{grid-template-columns:1fr}
+/* Consola: el detalle abierto ocupa el lugar de la tabla (columna 2,
+   primera fila), con su barra de regreso fija arriba. */
+.lInspMain{grid-column:2;padding:14px;min-width:0;background:#0c0e14}
+.lInspMain .odE-grid{grid-template-columns:1fr}
+.lBackBar{position:sticky;top:0;z-index:6;background:#0c0e14;padding:2px 0 10px}
+@media(max-width:900px){.lInspMain{grid-column:1}}
 @media(max-width:1100px){.bjL{grid-template-columns:150px minmax(0,1fr)}}
 @media(max-width:900px){.bjL{grid-template-columns:1fr}.lRail{flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid #1d2030}.lHead{display:none}.lRow{grid-template-columns:46px minmax(0,1fr) 76px 88px}.lRow>span:nth-child(3),.lRow>span:nth-child(4){display:none}}
 /* M · Diseño único: una acción por pedido, todo a la vista, plano y limpio. */
