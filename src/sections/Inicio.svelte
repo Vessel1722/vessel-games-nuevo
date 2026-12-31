@@ -1,6 +1,7 @@
 <script>
 import {supa,supaCount,countOnly,products,minPrice,money,img,addCart,siteConfig} from '../data.js';import {serviceImage,productImage} from '../service-images.js';import KCard from '../KCard.svelte';
 import {HERO_DEF,TXT_DEF,OFERTAS_DEF} from '../inicio-contenido.js';
+import {SUPA,ANON} from '../config.js';
 let {onopen,onbuy,go}= $props();
 /* Filas de Xbox Cuentas en Inicio (regla final de botones): su botón
    «Agregar» agrega al carrito de verdad — en Cuentas no hay compra
@@ -75,6 +76,13 @@ siteConfig('inicio_textos').then(cfg=>{
  const p=limpia(cfg.pasos,['t','p']),t=limpia(cfg.testimonios,['b','p']),f=limpia(cfg.faq,['q','a']);
  txt={pasos:p||txt.pasos,testimonios:t||txt.testimonios,faq:f||txt.faq};
 }).catch(()=>{});
+/* Reseñas reales de clientes (reconstruido 2026-12-30: el sistema no se
+   migró a la tienda nueva y las reseñas dejaron de salir). Las aprobadas
+   por Miguel en el panel las devuelve la RPC vg_resenas_publicas; si no
+   hay ninguna, el bloque no se pinta. */
+let resenas=$state([]);
+fetch(SUPA+'/rest/v1/rpc/vg_resenas_publicas',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'application/json'},body:'{}'})
+ .then(r=>r.ok?r.json():[]).then(d=>{if(Array.isArray(d))resenas=d}).catch(()=>{});
 /* Carrusel estilo Kinguin (muestra aprobada 2026-12-20): las láminas
    salen de las fuentes reales — oferta hero vigente, conteo real de
    Xbox Cuentas con ejemplos de la fila, y precios Game Pass de la API.
@@ -428,6 +436,12 @@ let todoVessel=$derived([
  <div class="reviews-grid">
   {#each txt.testimonios as t}<article><span>★★★★★</span><b>{t.b}</b><p>{t.p}</p></article>{/each}
  </div>
+ {#if resenas.length}
+ <h3 class="testi-title">Reseñas de clientes</h3>
+ <div class="reviews-grid">
+  {#each resenas.slice(0,6) as r}<article><span>{'★'.repeat(Math.max(1,Math.min(5,Number(r.stars||5))))}{'☆'.repeat(5-Math.max(1,Math.min(5,Number(r.stars||5))))}</span><b>{r.name}</b><p>{r.text}</p><small>{r.service} · {new Date(r.date).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'})}</small></article>{/each}
+ </div>
+ {/if}
 </section>
 
 <section class="home-block faq">
