@@ -257,7 +257,7 @@ export let cartLegacy=localStorage.getItem('vg_nuevo_cart_gone')===null;
 if(cartLegacy)for(const x of cart)if(x&&x.id&&!x._a)x._a=cartTs;
 const persistCart=()=>{try{localStorage.setItem('vg_nuevo_cart',JSON.stringify(cart));localStorage.setItem('vg_nuevo_cart_ts',String(cartTs));localStorage.setItem('vg_nuevo_cart_gone',JSON.stringify(cartGone))}catch{}};
 export const saveCart=()=>{cartTs=Date.now();cartGone=pruneGone(cartGone);persistCart();dispatchEvent(new CustomEvent('cart'))};
-export function addCart(item){if(item.soldout)return;if(!cart.find(x=>x.id===item.id)){const it=slim(item);it._a=Date.now();cart.push(it)}delete cartGone[item.id];saveCart()}
+export function addCart(item){if(item.soldout)return;if(!cart.find(x=>x.id===item.id)){const it=slim(item);it._a=Date.now();cart.push(it);/* Analítica (2026-12-30): registrar el agregado al carrito para el embudo del panel; import dinámico para no crear ciclo con analytics.js y fallo silencioso si algo va mal. */import('./analytics.js').then(m=>m.track('add_to_cart',{product_id:item.id||null,product_name:item.title||'',section:item.cuenta?'cuentas':(item.tag||item.categoryLabel||null)})).catch(()=>{})}delete cartGone[item.id];saveCart()}
 export function removeCart(id){cartGone[id]=Date.now();cart=cart.filter(x=>x.id!==id);saveCart()}
 export function clearCart(){const t=Date.now();for(const x of cart)cartGone[x.id]=t;cart=[];saveCart()}
 /* setCart con ts = restaurar una copia SIN re-sellarla como nueva;

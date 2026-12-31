@@ -368,6 +368,7 @@ function withRd(it){
  if(rdIsComments){const ls=rdTexts.split('\n').map(s=>s.trim()).filter(Boolean);if(ls.length)it.region=ls.join('\n')}
  return it}
 function open(x){detail=x;customQty='';rdGroup='';rdLink='';rdTexts='';rdTerms=false;selOpt=(x.options||[]).find(o=>o.price===x.price)||x.options?.[0]||null;
+ /* Analítica (2026-12-30): vista de producto para el bloque «Productos vistos» y el embudo del panel (antes ningún evento traía producto). */track('product_view',{product_id:x.id||x.slug||null,product_name:x.title||'',section:x.cuenta?'cuentas':sec});
  /* Apertura desde la píldora «Personalizado» de la tarjeta: el cliente
     cae directo en la caja de cantidad personalizada (visible, con el
     campo enfocado y un pulso dorado breve que la resalta). */
@@ -407,6 +408,7 @@ function buscar(){clearTimeout(t);if(q.trim().length<2){res=null;return}
    const r=runSearch(idx,s),act=await actP;
    if(my!==bseq)return;
    res={cod:r.cod.slice(0,6),cta:r.cta.slice(0,6),prod:r.prod.slice(0,6),actas:act};
+   /* Analítica (2026-12-30): registrar la búsqueda ya resuelta (texto y cuántos resultados dio) para «Búsquedas» y «Búsquedas sin resultados» del panel. Solo en la rama con índice listo: la rama de respaldo re-ejecuta buscar() y terminaría contando dos veces o marcando un falso «sin resultados». */track('search',{section:'busqueda',metadata:{q:s,n:(r.cod?.length||0)+(r.cta?.length||0)+(r.prod?.length||0)+(act?.length||0)}});
    return;
   }
   const enc=encodeURIComponent(s);
@@ -692,7 +694,7 @@ function openConditions(){const d=document.getElementById('condiciones-servicio'
 {/if}
 {#if showAuth&&AuthModal}<AuthModal next={sec==='panel'?'panel':'cuenta'} onclose={()=>{showAuth=false;buyItems=null;if(!auth.user&&(sec==='cuenta'||sec==='panel'))load('inicio')}} ondone={async()=>{showAuth=false;try{await ensureAuth()}catch(e){console.error('Post-login',e)}if(auth.user){if(buyItems)openCheckout(buyItems);else load(sec==='panel'?'panel':'cuenta')}else{appError='La sesión no se confirmó. Intenta entrar de nuevo.'}}}/>{/if}
 {#if showAccount&&Account}<Account user={auth.user} profile={auth.profile} admin={auth.admin} onclose={()=>load('inicio')} onopen={x=>{showAccount=false;open(x)}} onadmin={()=>load('panel')} onlogin={openAuth} recovery={auth.recovery}/>{/if}
-{#if showCheckout&&Checkout}<Checkout items={buyItems||items} buynow={!!buyItems} user={auth.user} profile={auth.profile} onclose={()=>{const done=checkoutDone;showCheckout=false;buyItems=null;checkoutDone=false;if(done&&auth.user)load('cuenta')}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>{checkoutDone=true;track('order_created',{section:sec})}}/>{/if}
+{#if showCheckout&&Checkout}<Checkout items={buyItems||items} buynow={!!buyItems} user={auth.user} profile={auth.profile} onclose={()=>{const done=checkoutDone;showCheckout=false;buyItems=null;checkoutDone=false;if(done&&auth.user)load('cuenta')}} onlogin={async()=>{showCheckout=false;await openAuth()}} ondone={()=>{checkoutDone=true;const its=(buyItems||items||[]);track('order_created',{section:sec,product_name:its.map(i=>i.title).filter(Boolean).slice(0,3).join(' + ')||null,metadata:{n:its.length}})}}/>{/if}
 {#if showAdmin&&Admin}<Admin user={auth.user} profile={auth.profile} onclose={()=>load('inicio')} oncuenta={()=>{cuentaVista=true;load('cuenta')}}/>{/if}
 <!-- v4: sin botón flotante de admin (tapaba tarjetas/precios); el acceso
      al panel queda solo en Mi cuenta (Account: «Panel admin»). -->

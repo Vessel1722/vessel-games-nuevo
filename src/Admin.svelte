@@ -1693,23 +1693,100 @@ function anaDesde(){
  if(anaRango==='30d')return new Date(Date.now()-30*864e5);
  return null;
 }
+/* Analítica v2 (2026-12-30): la carga pagina la tabla COMPLETA del
+   rango (el tope viejo de 5,000 eventos dejaba fuera casi todo el
+   historial y los bloques salían recortados) y además trae los
+   pedidos y los usuarios del rango para las ventas reales. Los
+   eventos nuevos (product_view, add_to_cart, search y el dispositivo
+   en metadata) se registran en la tienda desde esta mejora: sus
+   bloques se llenan de hoy en adelante y lo dicen en su nota. */
+let anaOrders=$state([]),anaUsers=$state([]),anaProg=$state('');
+async function fetchAllAna(tabla,cols,desde){
+ const c=await sb();let out=[];
+ for(let from=0;from<60000;from+=1000){
+  let q=c.from(tabla).select(cols).order('created_at',{ascending:false}).range(from,from+999);
+  if(desde)q=q.gte('created_at',desde.toISOString());
+  const {data,error}=await q;if(error)throw error;
+  out=out.concat(data||[]);anaProg=out.length+' cargados…';
+  if(!data||data.length<1000)break;
+ }
+ return out;
+}
 async function loadAnalytics(){
- busy=true;err='';anaLoaded=false;
- try{const c=await sb();let query=c.from('vg_analytics_events').select('id,created_at,session_id,event_type,product_name,section,city,region,country').order('created_at',{ascending:false}).limit(5000);
-  const d=anaDesde();if(d)query=query.gte('created_at',d.toISOString());
-  const {data,error}=await query;if(error)throw error;analytics=data||[]}
- catch(e){err=e.message}
- busy=false;anaLoaded=true;
+ busy=true;err='';anaLoaded=false;anaProg='';
+ try{
+  const d=anaDesde();
+  analytics=await fetchAllAna('vg_analytics_events','id,created_at,session_id,event_type,product_name,section,city,region,country,metadata',d);
+  anaOrders=await fetchAllAna('orders','id,created_at,status,total,items,user_id',d);
+  anaUsers=await fetchAllAna('vg_users','id,created_at',d);
+ }catch(e){err=e.message}
+ anaProg='';busy=false;anaLoaded=true;
 }
 let anaView=$derived.by(()=>{const d=anaDesde();if(!d)return analytics;return analytics.filter(r=>new Date(r.created_at)>=d)});
-const top=(key,src=anaView)=>{const m=new Map();for(const r of src){const v=r[key]||'Sin dato';m.set(v,(m.get(v)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1]).slice(0,12)};
+/* top(): agrupa por una columna EXCLUYENDO vacíos (antes los nulos
+   salían como una barra «Sin dato» que se comía el bloque entero). */
+const top=(key,src=anaView,n=12)=>{const m=new Map();for(const r of src){const v=r[key];if(v==null||v==='')continue;m.set(v,(m.get(v)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1]).slice(0,n)};
 const topEvent=(tipo,key)=>top(key,anaView.filter(r=>r.event_type===tipo));
 let visits=$derived(anaView.filter(r=>r.event_type==='page_view').length);
 let sessions=$derived(new Set(anaView.map(r=>r.session_id)).size);
+const pctN=(a,b)=>b?Math.round(a/b*1000)/10:0;
 let funnel=$derived.by(()=>{
- const v=visits,co=anaView.filter(r=>r.event_type==='checkout_open').length,oc=anaView.filter(r=>r.event_type==='order_created').length;
- const pct=(a,b)=>b?Math.round(a/b*1000)/10:0;
- return {v,co,oc,coPct:pct(co,v),ocPct:pct(oc,co),totPct:pct(oc,v)};
+ const pv=anaView.filter(r=>r.event_type==='product_view').length,
+  ac=anaView.filter(r=>r.event_type==='add_to_cart').length,
+  co=anaView.filter(r=>r.event_type==='checkout_open').length,
+  oc=anaView.filter(r=>r.event_type==='order_created').length;
+ return {v:visits,pv,ac,co,oc,pvPct:pctN(pv,visits),acPct:pctN(ac,pv),coPct:pctN(co,visits),ocPct:pctN(oc,co),totPct:pctN(oc,visits),nuevo:pv===0&&ac===0};
+});
+/* Ventas reales: salen de los pedidos del rango, no de los eventos. */
+const pagadoA=o=>o.status==='proceso'||o.status==='entregado';
+let ventas=$derived.by(()=>{
+ const validas=anaOrders.filter(o=>o.status!=='cancelado');
+ const pagadas=anaOrders.filter(pagadoA);
+ const ingresos=pagadas.reduce((s,o)=>s+(+o.total||0),0);
+ return {pedidos:validas.length,entregados:anaOrders.filter(o=>o.status==='entregado').length,ingresos,ticket:pagadas.length?Math.round(ingresos/pagadas.length):0};
+});
+const secDeItem=it=>it.cuenta?'Xbox Cuentas':(String(it.id||'').startsWith('cod-')?'Xbox código':(it.tag||it.categoryLabel||'Servicios'));
+let ventasProducto=$derived.by(()=>{
+ const m=new Map();
+ for(const o of anaOrders){if(o.status==='cancelado')continue;for(const it of o.items||[]){const k=it.title||'Sin nombre';const e=m.get(k)||{n:0,ing:0};e.n++;e.ing+=(+it.price||0);m.set(k,e)}}
+ return[...m].sort((a,b)=>b[1].n-a[1].n).slice(0,12);
+});
+let ventasSeccion=$derived.by(()=>{
+ const m=new Map();
+ for(const o of anaOrders){if(o.status==='cancelado')continue;for(const it of o.items||[]){const k=secDeItem(it);const e=m.get(k)||{n:0,ing:0};e.n++;e.ing+=(+it.price||0);m.set(k,e)}}
+ return[...m].sort((a,b)=>b[1].ing-a[1].ing);
+});
+const diaLocal=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+/* Tendencia diaria: visitas y pedidos por día (últimos 30 días del rango). */
+let tendencia=$derived.by(()=>{
+ const dias=anaRango==='hoy'?1:(anaRango==='7d'?7:30);
+ const out=[];const hoy=new Date();
+ for(let i=dias-1;i>=0;i--){const d=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()-i);out.push({key:diaLocal(d),label:d.getDate()+'/'+(d.getMonth()+1),v:0,p:0})}
+ const byKey=new Map(out.map(x=>[x.key,x]));
+ for(const r of anaView){if(r.event_type!=='page_view')continue;const x=byKey.get(diaLocal(r.created_at));if(x)x.v++}
+ for(const o of anaOrders){if(o.status==='cancelado')continue;const x=byKey.get(diaLocal(o.created_at));if(x)x.p++}
+ return out;
+});
+let tendenciaMax=$derived(Math.max(1,...tendencia.map(x=>x.v)));
+/* Horas con más movimiento (vistas por hora local). */
+let horas=$derived.by(()=>{
+ const h=Array(24).fill(0);
+ for(const r of anaView){if(r.event_type!=='page_view')continue;h[new Date(r.created_at).getHours()]++}
+ return h.map((v,i)=>[String(i).padStart(2,'0')+':00',v]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8);
+});
+/* Búsquedas (evento search: metadata.q = texto, metadata.n = cuántos
+   resultados dio). Se registran desde la mejora de 2026-12-30. */
+let busquedas=$derived.by(()=>{
+ const m=new Map(),sinM=new Map();
+ for(const r of anaView){if(r.event_type!=='search')continue;const q=String(r.metadata?.q||'').trim();if(!q)continue;m.set(q,(m.get(q)||0)+1);if((r.metadata?.n??1)===0)sinM.set(q,(sinM.get(q)||0)+1)}
+ return {top:[...m].sort((a,b)=>b[1]-a[1]).slice(0,12),sin:[...sinM].sort((a,b)=>b[1]-a[1]).slice(0,12),total:[...m.values()].reduce((a,b)=>a+b,0)};
+});
+let dispositivos=$derived(top('device',anaView.map(r=>({device:r.metadata?.device||''})),6));
+let clientesAna=$derived.by(()=>{
+ const porUser=new Map();
+ for(const o of anaOrders){if(o.status==='cancelado'||!o.user_id)continue;porUser.set(o.user_id,(porUser.get(o.user_id)||0)+1)}
+ let rec=0;for(const n of porUser.values())if(n>=2)rec++;
+ return {nuevos:anaUsers.length,recurrentes:rec,compradores:porUser.size};
 });
 function exportAnalyticsCSV(){
  const rows=[['fecha','tipo','seccion','producto','ciudad','region','pais','sesion']];
@@ -2625,25 +2702,43 @@ async function setTiendaEstado(on){
  <h3>Analítica y mapa de visitas</h3>
  <div class="tools">{#each ANA_RANGOS as [id,label]}<button class="viewbtn" class:on={anaRango===id} onclick={()=>{anaRango=id;loadAnalytics()}}>{label}</button>{/each}
  <button class="viewbtn" disabled={!anaLoaded} onclick={exportAnalyticsCSV}>Exportar CSV</button>
- <span class="count">{anaLoaded?anaView.length+' eventos en el rango':'Cargando…'}</span></div>
+ <span class="count">{anaLoaded?anaView.length+' eventos en el rango':('Cargando… '+anaProg)}</span></div>
  <div class="kpis">
- <article><small>Visitas</small><b>{anaLoaded?visits:'Cargando…'}</b><span>page_view</span></article>
- <article><small>Sesiones</small><b>{anaLoaded?sessions:'Cargando…'}</b><span>únicas</span></article>
- <article><small>Eventos</small><b>{anaLoaded?anaView.length:'Cargando…'}</b><span>en el rango</span></article></div>
+ <article><small>Visitas</small><b>{anaLoaded?visits:'…'}</b><span>páginas vistas</span></article>
+ <article><small>Sesiones</small><b>{anaLoaded?sessions:'…'}</b><span>navegadores únicos</span></article>
+ <article><small>Pedidos</small><b>{anaLoaded?ventas.pedidos:'…'}</b><span>{anaLoaded?ventas.entregados+' entregados':'de la Bandeja'}</span></article>
+ <article><small>Ingresos</small><b>{anaLoaded?money(ventas.ingresos):'…'}</b><span>en proceso + entregados</span></article>
+ <article><small>Ticket promedio</small><b>{anaLoaded?money(ventas.ticket):'…'}</b><span>por pedido pagado</span></article></div>
+ <h4>Tendencia diaria</h4>
+ <div class="trend">{#each tendencia as d}<div class="trend-col" title="{d.label}: {d.v} visitas · {d.p} pedidos"><b>{d.v||''}</b>{#if d.p}<em>{d.p} ped.</em>{/if}<i style="height:{Math.max(3,d.v/tendenciaMax*100)}%"></i><small>{d.label}</small></div>{/each}</div>
+ <p class="desc">Barras: visitas por día. La etiqueta verde es cuántos pedidos salieron ese día (de la Bandeja).</p>
  <h4>Embudo de venta</h4>
  <div class="kpis">
  <article><small>Visitas</small><b>{anaLoaded?funnel.v:'…'}</b><span>entraron a la tienda</span></article>
- <article><small>Abrieron el pago</small><b>{anaLoaded?funnel.co:'…'}</b><span>{anaLoaded?funnel.coPct+'% de las visitas':'checkout_open'}</span></article>
- <article><small>Pedidos creados</small><b>{anaLoaded?funnel.oc:'…'}</b><span>{anaLoaded?funnel.ocPct+'% de los que abrieron el pago · '+funnel.totPct+'% de las visitas':'order_created'}</span></article></div>
- <p class="desc">El embudo usa los eventos que la tienda ya registra (page_view, checkout_open, order_created). Ojo: el evento de pedido <b>no guarda el producto</b>, solo la sección; las ventas por producto reales salen de los pedidos de la Bandeja, no de la analítica.</p>
+ <article><small>Vieron un producto</small><b>{anaLoaded?funnel.pv:'…'}</b><span>{anaLoaded?funnel.pvPct+'% de las visitas':''}</span></article>
+ <article><small>Al carrito</small><b>{anaLoaded?funnel.ac:'…'}</b><span>{anaLoaded?funnel.acPct+'% de los que vieron':''}</span></article>
+ <article><small>Abrieron el pago</small><b>{anaLoaded?funnel.co:'…'}</b><span>{anaLoaded?funnel.coPct+'% de las visitas':''}</span></article>
+ <article><small>Pedidos creados</small><b>{anaLoaded?funnel.oc:'…'}</b><span>{anaLoaded?funnel.ocPct+'% de los que abrieron el pago · '+funnel.totPct+'% de las visitas':''}</span></article></div>
+ {#if anaLoaded&&funnel.nuevo}<p class="desc">«Vieron un producto» y «Al carrito» se volvieron a registrar hoy (2026-12-30): la tienda anterior los guardaba y la nueva dejó de hacerlo el 20 de diciembre. En rangos recientes se llenan conforme entre gente.</p>{/if}
+ <p class="desc">El embudo usa los eventos de la tienda. Las ventas por producto y por sección de abajo salen de los <b>pedidos reales</b> de la Bandeja, no de los eventos.</p>
  <AnalyticsMap rows={anaView}/>
  <div class="analytics-grid">
-  <section><h4>Países</h4>{#each top('country') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('country')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
-  <section><h4>Ciudades</h4>{#each top('city') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('city')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
-  <section><h4>Secciones</h4>{#each top('section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
-  <section><h4>Productos vistos</h4>{#each top('product_name') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('product_name')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
-  <section><h4>Aperturas de pago por sección</h4>{#each topEvent('checkout_open','section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(topEvent('checkout_open','section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
-  <section><h4>Pedidos por sección</h4>{#each topEvent('order_created','section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(topEvent('order_created','section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}</section>
+  <section><h4>Ventas por sección (pedidos)</h4>{#each ventasSeccion as [k,e]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,e.ing/(ventasSeccion[0]?.[1].ing||1)*100)}%"></i><b>{money(e.ing)}</b></div>{/each}{#if !ventasSeccion.length}<p class="desc">Sin pedidos en este rango.</p>{/if}</section>
+  <section><h4>Productos más pedidos</h4>{#each ventasProducto as [k,e]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,e.n/(ventasProducto[0]?.[1].n||1)*100)}%"></i><b>{e.n} · {money(e.ing)}</b></div>{/each}{#if !ventasProducto.length}<p class="desc">Sin pedidos en este rango.</p>{/if}</section>
+  <section><h4>Productos vistos</h4>{#each topEvent('product_view','product_name') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(topEvent('product_view','product_name')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !topEvent('product_view','product_name').length}<p class="desc">Sin vistas de producto en este rango: la tienda nueva dejó de registrarlas el 20 de diciembre y se volvieron a registrar hoy (2026-12-30). En «Todo» sí hay historial de la tienda anterior.</p>{/if}</section>
+  <section><h4>Búsquedas más hechas</h4>{#each busquedas.top as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(busquedas.top[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !busquedas.total}<p class="desc">Se empezaron a registrar hoy (2026-12-30): antes la tienda no guardaba las búsquedas.</p>{/if}</section>
+  <section><h4>Búsquedas sin resultados</h4>{#each busquedas.sin as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(busquedas.sin[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !busquedas.sin.length}<p class="desc">{busquedas.total?'Ninguna búsqueda quedó sin resultados en este rango.':'Se empezaron a registrar hoy (2026-12-30).'} Sirve para saber qué catálogo te falta.</p>{/if}</section>
+  <section><h4>Secciones más vistas</h4>{#each top('section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !top('section').length}<p class="desc">Aún sin datos en este rango.</p>{/if}</section>
+  <section><h4>Dispositivos</h4>{#each dispositivos as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(dispositivos[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !dispositivos.length}<p class="desc">El dispositivo se empezó a registrar hoy (2026-12-30) en cada evento nuevo.</p>{/if}</section>
+  <section><h4>Horas de más movimiento</h4>{#each horas as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(horas[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !horas.length}<p class="desc">Aún sin datos en este rango.</p>{/if}</section>
+  <section><h4>Clientes</h4>
+   <div class="bar-row"><span>Compradores con cuenta</span><i style="width:100%"></i><b>{anaLoaded?clientesAna.compradores:'…'}</b></div>
+   <div class="bar-row"><span>Recurrentes (2+ pedidos)</span><i style="width:{Math.max(4,(clientesAna.recurrentes/Math.max(1,clientesAna.compradores))*100)}%"></i><b>{anaLoaded?clientesAna.recurrentes:'…'}</b></div>
+   <div class="bar-row"><span>Cuentas nuevas en el rango</span><i style="width:100%"></i><b>{anaLoaded?clientesAna.nuevos:'…'}</b></div></section>
+  <section><h4>Países</h4>{#each top('country') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('country')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !top('country').length}<p class="desc">Aún sin datos en este rango.</p>{/if}</section>
+  <section><h4>Ciudades</h4>{#each top('city') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('city')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !top('city').length}<p class="desc">Aún sin datos en este rango.</p>{/if}</section>
+  <section><h4>Aperturas de pago por sección</h4>{#each topEvent('checkout_open','section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(topEvent('checkout_open','section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !topEvent('checkout_open','section').length}<p class="desc">Aún sin datos en este rango.</p>{/if}</section>
+  <section><h4>Pedidos creados por sección</h4>{#each topEvent('order_created','section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(topEvent('order_created','section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !topEvent('order_created','section').length}<p class="desc">Aún sin datos en este rango.</p>{/if}</section>
  </div>
 {:else if tab==='historial'}
  <h3>Historial de cambios</h3><p class="tab-sub">Guardados, altas, eliminaciones y entregas hechos desde este panel, con usuario y fecha. Nota honesta: aquí solo queda lo que se hace DESDE el panel; los cambios del repaso ESA, por SQL o por otros medios no pasan por aquí y no quedan registrados.</p>
@@ -2673,6 +2768,15 @@ async function setTiendaEstado(on){
 {/if}
 </section></div></div>
 <style>
+/* Analítica v2 (2026-12-30): gráfica de tendencia diaria en barras
+   CSS (sin librerías): valor arriba, barra morada y fecha abajo; la
+   etiqueta verde marca los pedidos del día. */
+.trend{display:flex;gap:3px;align-items:flex-end;height:132px;background:#0d0f18;border:1px solid var(--line,#2a2a38);border-radius:12px;padding:10px 10px 6px}
+.trend-col{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.trend-col i{display:block;width:72%;background:linear-gradient(180deg,var(--pur,#7c3aed),#4c1d95);border-radius:4px 4px 0 0}
+.trend-col b{font-size:10.5px;color:#c9cede;line-height:1.1}
+.trend-col em{font-style:normal;font-size:9px;color:var(--mint,#5eead4);line-height:1.1}
+.trend-col small{font-size:9.5px;color:var(--mut,#9aa3c0);margin-top:3px;white-space:nowrap}
 /* Detalle de pedido rediseñado (2026-12-25): encabezado fijo con
    resumen y acciones para autorizar sin bajar, comprobante en
    miniatura ampliable y cuerpo en dos columnas (una en móvil). */
