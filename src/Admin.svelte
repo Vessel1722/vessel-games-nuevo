@@ -1701,18 +1701,23 @@ function anaDesde(){
    en metadata) se registran en la tienda desde esta mejora: sus
    bloques se llenan de hoy en adelante y lo dicen en su nota. */
 let anaOrders=$state([]),anaUsers=$state([]),anaProg=$state('');
+/* Paginación por cursor sobre el id (keyset): el salto por OFFSET
+   con orden por fecha se hacía más lento en cada página y a las
+   ~25,000 filas la base cancelaba la consulta por timeout; con el
+   cursor cada página es un rango del índice y cuesta lo mismo.
+   El orden de llegada no importa: todo se agrega en el cliente. */
 async function fetchAllAna(tabla,cols,desde){
- const c=await sb();
- const mk=from=>{let q=c.from(tabla).select(cols,{count:'exact'}).order('created_at',{ascending:false}).range(from,from+999);if(desde)q=q.gte('created_at',desde.toISOString());return q};
- const first=await mk(0);if(first.error)throw first.error;
- let out=first.data||[];const total=first.count||out.length;anaProg=out.length+' de '+total+'…';
- const pages=[];for(let f=1000;f<total&&f<60000;f+=1000)pages.push(f);
- /* Páginas en paralelo de 6 en 6: en serie la carga de «Todo»
-    tardaba ~2 minutos; así baja a segundos. */
- for(let i=0;i<pages.length;i+=6){
-  const rs=await Promise.all(pages.slice(i,i+6).map(f=>mk(f)));
-  for(const r of rs){if(r.error)throw r.error;out=out.concat(r.data||[])}
-  anaProg=out.length+' de '+total+'…';
+ const c=await sb();let out=[],cursor=null,total=0;
+ try{let cq=c.from(tabla).select('id',{count:'exact',head:true});if(desde)cq=cq.gte('created_at',desde.toISOString());const cr=await cq;total=cr.count||0}catch{}
+ for(let page=0;page<80;page++){
+  let q=c.from(tabla).select(cols).order('id',{ascending:true}).limit(1000);
+  if(desde)q=q.gte('created_at',desde.toISOString());
+  if(cursor!=null)q=q.gt('id',cursor);
+  const {data,error}=await q;if(error)throw error;
+  if(!data||!data.length)break;
+  out=out.concat(data);cursor=data[data.length-1].id;
+  anaProg=out.length+(total?' de '+total:'')+' cargados…';
+  if(data.length<1000)break;
  }
  return out;
 }
