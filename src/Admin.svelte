@@ -743,7 +743,7 @@ let bjView=$state('M'),aPinOpen=$state(false),aStepManual=$state(null);
 /* Diseño del detalle del pedido: variantes para que Miguel elija
    (2026-12-30). '0' = actual, '1' = Columnas, '2' = Pasos, '3' = Chat. */
 let detDesign=$state('0'),detStep=$state(1),detMore=$state(false);
-try{const d0=localStorage.getItem('vg_det_design');if(d0==='0'||d0==='1'||d0==='2'||d0==='3'||d0==='4')detDesign=d0}catch{}
+try{const d0=localStorage.getItem('vg_det_design');if(d0==='0'||d0==='1'||d0==='2'||d0==='3'||d0==='4'||d0==='5')detDesign=d0}catch{}
 function setDetDesign(v){detDesign=v;detStep=1;detMore=false;try{localStorage.setItem('vg_det_design',v)}catch{}}
 let aPaso=$derived(aStepManual ?? (selected?.status==='pendiente'?'1':selected?.status==='proceso'?'2':'3'));
 try{const v0=localStorage.getItem('vg_bj_view');if(v0==='M'||v0==='E'||v0==='J'||v0==='K'||v0==='L'||v0==='A'||v0==='I')bjView=v0}catch{}
@@ -2140,6 +2140,38 @@ async function setTiendaEstado(on){
     <div class="odE-card"><h4>Chat con el cliente</h4>{@render bloquePlantillas()}<Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/></div>
    </div>
   </div>
+{:else if detDesign==='5'}
+  <!-- Variante NUEVA · Espacio de trabajo (Miguel 2026-12-30: «quiero
+       que en verdad se note el cambio»): NO son las tarjetas de siempre
+       reordenadas — es un espacio de 3 zonas con identidad propia:
+       resumen del cliente a la izquierda, chat protagonista al centro
+       con fondo propio, y acciones a la derecha con el avance del
+       pedido (Pendiente → Proceso → Entregado) en pastilla. -->
+  <div class="detN">
+   <aside class="detN-side">
+    <div class="detN-cli"><span class="detN-ava">{(selected.customer_name||selected.client_name||'C').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase()}</span><div><b>{selected.customer_name||selected.client_name||'Cliente'}</b><small>{selected.customer_phone||selected.client_phone||'sin teléfono'}{#if selected.customer_email}<br>{selected.customer_email}{/if}</small></div></div>
+    <div class="detN-prod">{selected.items?.[0]?.title||selected.product_title||'Pedido'}{#if selected.items?.[0]?.option} · {selected.items[0].option}{/if}</div>
+    <div class="detN-total">{money(selected.total)}</div>
+    <div class="detN-meta">{when(selected.created_at)} · Pago: <b>{payMethodOf(selected)}</b> · Entrega: <b>{methodLabel[methodOf(selected)]}</b></div>
+    {#if proof}<div class="detN-proof"><button class="od-thumb" onclick={()=>proofBig=true}><img src={proof} alt="Comprobante de pago"><span>Toca para ampliar</span></button></div>{/if}
+    <div class="detN-block"><h4>Datos de entrega</h4>{@render bloqueDatos()}</div>
+    <div class="detN-block"><h4>Costo y ganancia</h4>{@render bloqueCosto()}</div>
+   </aside>
+   <section class="detN-chat">
+    <h4>💬 Chat con el cliente</h4>
+    {@render bloquePlantillas()}
+    <Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/>
+   </section>
+   <aside class="detN-act">
+    <div class="detN-steps">
+     <span class:on={selected.status==='pendiente'||selected.status==='proceso'||selected.status==='entregado'}>Pendiente</span><i></i><span class:on={selected.status==='proceso'||selected.status==='entregado'}>En proceso</span><i></i><span class:on={selected.status==='entregado'}>Entregado</span>
+    </div>
+    {#if selected.status==='cancelado'}<p class="detN-cancel">Pedido cancelado</p>{/if}
+    <div class="detN-block"><h4>Entregar al cliente</h4>{@render bloqueEntregar()}</div>
+    {#if smmBlocks.length}<div class="detN-block"><h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}</div>{/if}
+    <div class="detN-block"><h4>Nota interna</h4>{@render bloqueNota()}<h4>Corregir pedido</h4>{@render bloqueCorregir()}</div>
+   </aside>
+  </div>
 {:else}
   <div class="odE-grid">
    <div class="odE-card"><h4>Datos de entrega</h4>{@render bloqueDatos()}</div>
@@ -2176,6 +2208,7 @@ async function setTiendaEstado(on){
  <button class:on={detDesign==='0'} onclick={()=>setDetDesign('0')}>Actual</button>
  <button class:on={detDesign==='1'} onclick={()=>setDetDesign('1')}>1 · Columnas</button>
  <button class:on={detDesign==='4'} onclick={()=>setDetDesign('4')}>1+ · Mejorada</button>
+ <button class:on={detDesign==='5'} onclick={()=>setDetDesign('5')}>Nuevo</button>
  <button class:on={detDesign==='2'} onclick={()=>setDetDesign('2')}>2 · Pasos</button>
  <button class:on={detDesign==='3'} onclick={()=>setDetDesign('3')}>3 · Chat</button>
 </div>
@@ -3383,11 +3416,52 @@ async function setTiendaEstado(on){
 .detV2 .plantillas-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .detV2 .plantillas-chips .pchip{min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center}
 .detV2 .plantillas-chips .pchip.edit{grid-column:1/-1}
-.detV2 .plantillas-chips .pchip:last-child:nth-child(odd){grid-column:1/-1}
+.detV2 .plantillas-chips .pchip:nth-child(odd):nth-last-child(2){grid-column:1/-1}
 @media(max-width:1099px){
  .odE-grid.detV2grid,.lInspMain .odE-grid.detV2grid{grid-template-columns:1fr}
  .detColInfo{position:static}
  .detColWork{order:-1}
+}
+/* NUEVO · Espacio de trabajo del pedido (detDesign 5) */
+.detN{display:grid;grid-template-columns:300px minmax(0,1fr) 330px;gap:16px;align-items:start;margin-top:6px}
+.lInspMain .detN{grid-template-columns:300px minmax(0,1fr) 330px}
+.detN-side{display:flex;flex-direction:column;gap:14px;min-width:0;position:sticky;top:12px;background:#10121d;border:1px solid #23263a;border-radius:16px;padding:16px}
+.detN-act{display:flex;flex-direction:column;gap:14px;min-width:0}
+.detN-cli{display:flex;gap:12px;align-items:center}
+.detN-ava{width:46px;height:46px;flex:none;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;color:#fff}
+.detN-cli b{display:block;font-size:15.5px}
+.detN-cli small{color:var(--mut,#9aa3c0);font-size:12.5px;line-height:1.35}
+.detN-prod{font-weight:700;font-size:15px;line-height:1.35}
+.detN-total{font-size:27px;font-weight:800;color:var(--mint,#5eead4)}
+.detN-meta{color:var(--mut,#9aa3c0);font-size:12.5px;line-height:1.5}
+.detN-proof .od-thumb{width:100%;max-width:none}
+.detN-proof .od-thumb img{height:300px}
+.detN-block{background:#10121d;border:1px solid #23263a;border-radius:16px;padding:14px 16px}
+.detN-block h4{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#8f96ad}
+.detN-side .detN-block{background:transparent;border:none;padding:0}
+.detN-chat{background:#0d1512;border:1px solid #1e2b23;border-radius:18px;padding:16px;min-width:0}
+.detN-chat h4{margin:0 0 10px;font-size:15px}
+.detN-chat .plantillas-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.detN-chat .plantillas-chips .pchip{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center}
+.detN-chat .plantillas-chips .pchip.edit{grid-column:1/-1}
+.detN-chat .plantillas-chips .pchip:nth-child(odd):nth-last-child(2){grid-column:1/-1}
+.detN-steps{display:flex;align-items:center;gap:8px;background:#10121d;border:1px solid #23263a;border-radius:999px;padding:10px 14px}
+.detN-steps span{font-size:12.5px;font-weight:700;color:#7c8499;white-space:nowrap}
+.detN-steps span.on{color:#5eead4}
+.detN-steps i{flex:1;height:2px;background:#23263a;border-radius:2px}
+.detN-cancel{color:#ff9c9c;font-weight:700;margin:0}
+@media(max-width:1279px){
+ .detN,.lInspMain .detN{grid-template-columns:280px minmax(0,1fr)}
+ .detN-act{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
+ .detN-act>.detN-block{flex:1 1 300px}
+ .detN-steps{flex:1 1 100%}
+}
+@media(max-width:760px){
+ .detN,.lInspMain .detN{grid-template-columns:1fr}
+ .detN-side{position:static;order:1}
+ .detN-chat{order:-2}
+ .detN-act{order:-1;flex-direction:column}
+ .detN-act>.detN-block{flex:none}
 }
 @media(max-width:1100px){.bjL{grid-template-columns:150px minmax(0,1fr)}}
 @media(max-width:900px){.bjL{grid-template-columns:1fr}.lRail{flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid #1d2030}.lHead{display:none}.lRow{grid-template-columns:46px minmax(0,1fr) 76px 88px}.lRow>span:nth-child(3),.lRow>span:nth-child(4){display:none}}
