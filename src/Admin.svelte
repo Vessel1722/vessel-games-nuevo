@@ -3515,7 +3515,7 @@ async function setTiendaEstado(on){
 .detChatCard .plantillas-chips .pchip:nth-child(odd):nth-last-child(2){grid-column:1/-1}
 .detV3more .od-proof-flex{flex-direction:column;align-items:stretch}
 .detV3more .od-thumb{width:100%;max-width:340px}
-.detV3more .od-thumb img{height:230px}
+.detV3more .od-thumb img{height:400px}
 .lBackBar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .lBackInfo{font-weight:700;color:var(--mut,#9aa3c0);font-size:13.5px}
 @media(max-width:1100px){.bjL{grid-template-columns:150px minmax(0,1fr)}}
