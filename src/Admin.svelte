@@ -379,6 +379,36 @@ async function cargarSaldos(rows){
  try{const c=await sb();const {data:w,error}=await c.from('vg_token_wallet').select('user_id,balance').in('user_id',rows.map(x=>x.id));
   if(!error&&w){const m={...uSaldos};for(const r of w)m[r.user_id]=Number(r.balance||0);uSaldos=m}}catch{/* si falla, la lista muestra 0 y la ficha sigue mandando */}
 }
+/* Reseñas de clientes (reconstruido 2026-12-30: el sistema no se migró
+   a la tienda nueva). Viven en orders con source='recommendation'; el
+   cliente las deja con la RPC vg_dejar_resena y aquí se publican
+   (status 'validado', como en el panel viejo) o se dejan pendientes /
+   no publicadas. La portada lee las validadas con vg_resenas_publicas. */
+let rvRows=$state([]),rvBusy=$state(false),rvErr=$state(''),rvLoaded=$state(false),rvBusyId=$state(null);
+const rvPend=$derived(rvRows.filter(r=>r.status==='pendiente').length);
+const rvItem=r=>(Array.isArray(r.items)&&r.items[0])||{};
+async function loadResenas(){
+ if(rvBusy)return;rvBusy=true;rvErr='';
+ try{const c=await sb();const {data,error}=await c.from('orders').select('id,created_at,status,items,total').eq('source','recommendation').order('created_at',{ascending:false}).limit(100);
+  if(error)throw error;rvRows=data||[];rvLoaded=true;
+ }catch(e){rvErr='No se pudieron cargar las reseñas ('+(e.message||'error')+').'}
+ rvBusy=false;
+}
+async function resenaStatus(r,st){
+ if(rvBusyId)return;
+ const nombre=rvItem(r).customer||'el cliente';
+ if(st==='cancelado'&&!(await panelConfirm('¿No publicar la reseña de '+nombre+'? Queda guardada como cancelada y no sale en la portada.','Sí, no publicar')))return;
+ rvBusyId=r.id;rvErr='';
+ try{const c=await sb();const {data,error}=await c.from('orders').update({status:st}).eq('id',r.id).select('id,status');
+  if(error)throw error;
+  if(!data?.length)throw new Error('Supabase no actualizó la reseña (permiso RLS). No se movió nada.');
+  rvRows=rvRows.map(x=>x.id===r.id?{...x,status:st}:x);
+  logAdmin(st==='validado'?'publicar reseña':st==='cancelado'?'no publicar reseña':'reseña a pendiente','orders',r.id,(rvItem(r).service||'reseña')+' · '+nombre,'resenas');
+  ok=st==='validado'?'Reseña publicada: ya sale en la portada.':st==='cancelado'?'Reseña marcada como no publicada.':'Reseña de vuelta en pendientes.';
+ }catch(e){rvErr=e.message||'No se pudo cambiar la reseña.'}
+ rvBusyId=null;
+}
+loadResenas();
 let tokAmt=$state(''),tokMotivo=$state(''),tokBusy=$state(false);
 let blkBusy=$state(false),delBusy=$state(false);
 const esAdminU=u=>!!u&&(u.rol==='admin'||u.is_admin===true);
@@ -747,6 +777,11 @@ try{const d0=localStorage.getItem('vg_det_design');if(d0==='0'||d0==='1'||d0==='
 function setDetDesign(v){detDesign=v;detStep=1;detMore=false;try{localStorage.setItem('vg_det_design',v)}catch{}}
 let aPaso=$derived(aStepManual ?? (selected?.status==='pendiente'?'1':selected?.status==='proceso'?'2':'3'));
 try{const v0=localStorage.getItem('vg_bj_view');if(v0==='M'||v0==='E'||v0==='J'||v0==='K'||v0==='L'||v0==='A'||v0==='I')bjView=v0}catch{}
+/* En móvil la Bandeja abre SIEMPRE en la vista A · WhatsApp
+   (la que eligió Miguel): las demás vistas y sus filas de
+   botones son de PC; en el teléfono solo enredaban y no se
+   entendía nada (su queja del 2026-12-30). */
+try{if(typeof window!=='undefined'&&window.innerWidth<=900)bjView='A'}catch{}
 function setBjView(v){bjView=v;try{localStorage.setItem('vg_bj_view',v)}catch{};if(v==='M'||v==='A')cargarPlantillas();if(v==='A'&&!selected&&visibleOrders.length&&typeof window!=='undefined'&&window.innerWidth>900)openOrder(visibleOrders[0]);if(v==='I'){colaIdx=0;if(colaActual)openOrder(colaActual)}}
 function quickStatus(o,st){openOrder(o);setStatus(st)}
 /* Cola de trabajo (vista I): pendientes del más viejo al más nuevo. */
@@ -1920,6 +1955,7 @@ async function setTiendaEstado(on){
  <button class:on={tab==='precios'} onclick={()=>{tab='precios';loadPrecios()}}>Precios</button>
  <button class:on={tab==='mensajes'} onclick={()=>tab='mensajes'}>Mensajes {#if sinLeer}<em>{sinLeer}</em>{/if}</button>
  <button class:on={tab==='usuarios'} onclick={()=>{tab='usuarios';if(!uLoaded)loadUsers(true)}}>Usuarios</button>
+ <button class:on={tab==='resenas'} onclick={()=>{tab='resenas';if(!rvLoaded)loadResenas()}}>Reseñas {#if rvPend}<em>{rvPend}</em>{/if}</button>
  <button class:on={tab==='analitica'} onclick={()=>{tab='analitica';loadAnalytics()}}>Analítica / mapa</button>
  <button class:on={tab==='historial'} onclick={()=>{tab='historial';loadLog()}}>Historial</button>
  <button onclick={actualizar} disabled={updBusy}>{updBusy?'Actualizando…':'Actualizar'}</button>
@@ -2957,6 +2993,22 @@ async function setTiendaEstado(on){
   {:else}<p class="desc">{uBusy?'Cargando usuarios...':uLoaded?'Sin usuarios con ese criterio.':'Sin usuarios cargados.'}</p>{/each}
   {#if uMore}<button class="viewbtn" disabled={uBusy} onclick={()=>loadUsers(false)}>Cargar más usuarios ({uRows.length} de {uTotal})</button>{/if}
  {/if}
+{:else if tab==='resenas'}
+ <h3>Reseñas</h3><p class="tab-sub">Las reseñas que los clientes dejan en sus pedidos entregados. Llegan en «pendiente» y solo salen en la portada cuando las publicas; la portada muestra las publicadas.</p>
+ {#if rvErr}<p class="note">{rvErr}</p>{/if}
+ <div class="tools"><span class="count">{rvBusy?'Cargando…':rvRows.length+' reseñas · '+rvPend+' en pendientes'}</span><button class="viewbtn" disabled={rvBusy} onclick={loadResenas}>Recargar</button></div>
+ {#each rvRows as r}
+  <div class="order-card" style="display:block">
+   <span><b>{rvItem(r).customer||'Cliente'}</b> <small>· {rvItem(r).service||'Servicio'} · {when(r.created_at)}</small></span>
+   <p style="margin:6px 0"><span style="color:#f5c542">{'★'.repeat(Math.max(1,Math.min(5,Number(rvItem(r).stars||5))))}</span> — {rvItem(r).review||''}</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <span class="st st-{r.status}">{r.status==='validado'?'Publicada':r.status==='cancelado'?'No publicada':'Pendiente'}</span>
+    <button class="add" disabled={rvBusyId===r.id||r.status==='validado'} onclick={()=>resenaStatus(r,'validado')}>Publicar</button>
+    <button class="viewbtn" disabled={rvBusyId===r.id||r.status==='pendiente'} onclick={()=>resenaStatus(r,'pendiente')}>Pendiente</button>
+    <button class="viewbtn danger" disabled={rvBusyId===r.id||r.status==='cancelado'} onclick={()=>resenaStatus(r,'cancelado')}>No publicar</button>
+   </div>
+  </div>
+ {:else}<p class="desc">{rvBusy?'Cargando reseñas...':rvLoaded?'Todavía no hay reseñas.':'Sin reseñas cargadas.'}</p>{/each}
 {:else if tab==='analitica'}
  <div class="ana2">
  <h3>Analítica y mapa de visitas</h3>
@@ -3099,6 +3151,10 @@ async function setTiendaEstado(on){
    En PC la conversación de la A se queda como él la aprobó. */
 .aAlt{display:none}
 @media(max-width:900px){
+ /* Fuera filas de experimentos en el teléfono (Vista / Ideas
+    nuevas / Detalle): son controles de PC para comparar
+    diseños; en móvil solo estorbaban. */
+ .bjRoot .bj-switch{display:none}
  .bjA.altOn{display:none}
  .aAlt{display:flex;flex-direction:column;border:1px solid var(--line,#2a2a38);border-radius:16px;overflow:hidden;background:var(--panel,#10121c)}
  .aAlt .aBack{display:block}
