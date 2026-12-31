@@ -3377,12 +3377,13 @@ async function setTiendaEstado(on){
 .lInspMain .odE-grid.detV2grid{grid-template-columns:minmax(290px,370px) minmax(0,1fr)}
 .detColInfo{display:flex;flex-direction:column;gap:16px;min-width:0;position:sticky;top:12px}
 .detColWork{display:flex;flex-direction:column;gap:16px;min-width:0}
-.detV2 .od-proof-flex{flex-direction:column}
+.detV2 .od-proof-flex{flex-direction:column;align-items:stretch}
 .detV2 .od-proof-flex .od-thumb{width:100%;max-width:300px}
 .detV2 .od-thumb img{height:190px}
 .detV2 .plantillas-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .detV2 .plantillas-chips .pchip{min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center}
 .detV2 .plantillas-chips .pchip.edit{grid-column:1/-1}
+.detV2 .plantillas-chips .pchip:last-child:nth-child(odd){grid-column:1/-1}
 @media(max-width:1099px){
  .odE-grid.detV2grid,.lInspMain .odE-grid.detV2grid{grid-template-columns:1fr}
  .detColInfo{position:static}
