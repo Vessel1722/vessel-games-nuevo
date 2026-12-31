@@ -728,7 +728,7 @@ let ddRows=$derived(selected?ddRowsOf(selected):[]);
    Miguel) + G tipo correo, H tarjetas completas e I cola de
    trabajo, pensadas para revisar y entregar más rápido. La vista
    se recuerda en este equipo. */
-let bjView=$state('M'),aPinOpen=$state(false),aScreen=$state('0'),aSheet=$state(null),aStepManual=$state(null);
+let bjView=$state('M'),aPinOpen=$state(false),aStepManual=$state(null);
 let aPaso=$derived(aStepManual ?? (selected?.status==='pendiente'?'1':selected?.status==='proceso'?'2':'3'));
 try{const v0=localStorage.getItem('vg_bj_view');if(v0==='M'||v0==='E'||v0==='J'||v0==='K'||v0==='L'||v0==='A'||v0==='I')bjView=v0}catch{}
 function setBjView(v){bjView=v;try{localStorage.setItem('vg_bj_view',v)}catch{};if(v==='M'||v==='A')cargarPlantillas();if(v==='A'&&!selected&&visibleOrders.length&&typeof window!=='undefined'&&window.innerWidth>900)openOrder(visibleOrders[0]);if(v==='I'){colaIdx=0;if(colaActual)openOrder(colaActual)}}
@@ -2086,18 +2086,11 @@ async function setTiendaEstado(on){
  <button class:on={bjView==='J'} onclick={()=>setBjView('J')}>C · Tablero</button>
 </div>
 {#if bjView==='A'}
- <div class="aVarSwitch" role="group" aria-label="Ejemplos de pantalla del pedido">
-  <span>Pedido:</span>
-  <button class:on={aScreen==='0'} onclick={()=>aScreen='0'}>Actual</button>
-  <button class:on={aScreen==='1'} onclick={()=>aScreen='1'}>Ej. 1 · Chat manda</button>
-  <button class:on={aScreen==='2'} onclick={()=>aScreen='2'}>Ej. 2 · Tarjeta + chat</button>
-  <button class:on={aScreen==='3'} onclick={()=>aScreen='3'}>Ej. 3 · Por pasos</button>
- </div>
- <div class="bjA" class:open={!!selected} class:altOn={aScreen!=='0'&&!!selected}>
+ <div class="bjA" class:open={!!selected} class:altOn={!!selected}>
   <div class="aList">
    <input class="aSearch" bind:value={q} placeholder="Buscar pedido, cliente o producto…">
    {#each visibleOrders as o}
-   <button class="aRow" class:on={selected?.id===o.id} onclick={()=>{aPinOpen=false;aSheet=null;aStepManual=null;openOrder(o)}}>
+   <button class="aRow" class:on={selected?.id===o.id} onclick={()=>{aPinOpen=false;aStepManual=null;openOrder(o)}}>
     <span class="aAva">{(o.customer_name||o.client_name||'C').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase()}</span>
     <span class="aRow-main">
      <span class="aL1"><b>{o.customer_name||o.client_name||'Cliente'}</b><small>{when(o.created_at)}</small></span>
@@ -2139,57 +2132,14 @@ async function setTiendaEstado(on){
    {/if}
   </div>
  </div>
- {#if selected&&aScreen!=='0'}
- <div class="aAlt s{aScreen}">
+ {#if selected}
+ <div class="aAlt">
   <div class="aHead">
    <button class="aBack" onclick={()=>selected=null} aria-label="Volver a la lista">←</button>
    <span class="aAva">{(selected.customer_name||selected.client_name||'C').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase()}</span>
    <div class="aHead-main"><b>{selected.customer_name||selected.client_name||'Cliente'}</b><small>Pedido #{selected.id} · {money(selected.total)}{#if selected.customer_phone||selected.client_phone} · {selected.customer_phone||selected.client_phone}{/if}</small></div>
    <span class="od-pill od-{selected.status}">{selected.status}</span>
   </div>
-  {#if aScreen==='1'}
-   <div class="vActions">
-    {#if selected.status==='pendiente'}<button class="add buy" onclick={()=>quickStatus(selected,'proceso')}>Autorizar y enviar</button>
-    {:else if selected.status==='proceso'}<button class="add buy" onclick={()=>aSheet='entrega'}>Entregar código / datos</button>{/if}
-    <button class="viewbtn" onclick={()=>aSheet='detalle'}>Ver pedido</button>
-    {#if selected.status==='entregado'}<span class="mDone">✓ Entregado</span>{/if}
-   </div>
-   <div class="plantillas aChatChips"><div class="pchips">{#each plantillas as p}<button class="pchip" onclick={()=>usarPlantilla(p)}>{p}</button>{/each}</div></div>
-   <div class="aChat"><Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/></div>
-   {#if aSheet}
-   <div class="vSheet" role="button" tabindex="-1" aria-label="Cerrar" onclick={()=>aSheet=null}>
-    <div class="vSheet-card" role="presentation" onclick={(e)=>e.stopPropagation()}>
-     {#if aSheet==='entrega'}
-      <h4>Entregar pedido #{selected.id}</h4>
-      <label class="field">Código / datos de la cuenta<textarea rows="3" bind:value={hText[selected.id]} placeholder="Pega aquí el código o los datos…"></textarea></label>
-      <button class="add buy aPrimary" disabled={!hText[selected.id]?.trim()} onclick={()=>{entregarH(selected);aSheet=null}}>Enviar entrega</button>
-     {:else}
-      <h4>Pedido #{selected.id}</h4>
-      {#each selected.items||[] as x}<div class="aPin-row"><span>{x.title}{#if x.option} · <small>{x.option}</small>{/if}</span><b>{money(x.price)}</b></div>{/each}
-      <div class="aPin-row"><span>Pago: <b>{payMethodOf(selected)}</b> · Entrega: <b>{methodLabel[methodOf(selected)]}</b></span><b>{money(selected.total)}</b></div>
-      {#each ddRows as r}<div class="aPin-row"><span>{r.label}: <b>{r.value}</b></span></div>{/each}
-      {#if hProof[selected.id]}<img class="aProof big" src={hProof[selected.id]} alt="Comprobante de pago">{:else}<button class="viewbtn" onclick={()=>verComprobanteH(selected)}>🧾 Ver comprobante</button>{/if}
-     {/if}
-     <button class="viewbtn aPrimary" onclick={()=>aSheet=null}>Cerrar</button>
-    </div>
-   </div>
-   {/if}
-  {:else if aScreen==='2'}
-   <div class="v2card">
-    {#each selected.items||[] as x}<div class="aPin-row"><span><b>{x.title}</b>{#if x.option} · <small>{x.option}</small>{/if}</span><b>{money(x.price)}</b></div>{/each}
-    <div class="aPin-row"><span>Pago: <b>{payMethodOf(selected)}</b> · Entrega: <b>{methodLabel[methodOf(selected)]}</b></span><span>{#if hProof[selected.id]}<img class="aProof sm" src={hProof[selected.id]} alt="Comprobante">{:else}<button class="viewbtn" onclick={()=>verComprobanteH(selected)}>🧾 Comprobante</button>{/if}</span></div>
-    {#if selected.status==='pendiente'}
-     <button class="add buy aPrimary" onclick={()=>quickStatus(selected,'proceso')}>Autorizar y enviar</button>
-    {:else if selected.status==='proceso'}
-     <label class="field">Código / datos<textarea rows="1" bind:value={hText[selected.id]} placeholder="Pega el código o los datos de la cuenta…"></textarea></label>
-     <button class="add buy aPrimary" disabled={!hText[selected.id]?.trim()} onclick={()=>entregarH(selected)}>Enviar y entregar</button>
-    {:else if selected.status==='entregado'}
-     <p class="mDone">✓ Entregado</p>
-    {/if}
-   </div>
-   <div class="plantillas aChatChips"><p class="plantillas-label">Mensajes rápidos:</p><div class="pchips">{#each plantillas as p}<button class="pchip" onclick={()=>usarPlantilla(p)}>{p}</button>{/each}</div></div>
-   <div class="aChat"><Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/></div>
-  {:else if aScreen==='3'}
    <div class="v3steps">
     <button class:on={aPaso==='1'} onclick={()=>aStepManual='1'}>1 · Verificar</button>
     <button class:on={aPaso==='2'} onclick={()=>aStepManual='2'}>2 · Entregar</button>
@@ -2206,16 +2156,15 @@ async function setTiendaEstado(on){
     {:else if aPaso==='2'}
      {#if selected.status==='entregado'}<p class="mDone">✓ Este pedido ya fue entregado.</p>
      {:else}
-      <div class="plantillas"><p class="plantillas-label">Mensajes rápidos para la entrega:</p><div class="pchips">{#each plantillas as p}<button class="pchip" onclick={()=>hText[selected.id]=p}>{p}</button>{/each}</div></div>
+      <div class="plantillas"><p class="plantillas-label">Mensajes rápidos para la entrega:</p><div class="pchips tidy">{#each plantillas as p}<button class="pchip" onclick={()=>hText[selected.id]=p}>{p}</button>{/each}</div></div>
       <label class="field">Código / datos de la cuenta<textarea rows="3" bind:value={hText[selected.id]} placeholder="Pega aquí el código o los datos…"></textarea></label>
       <button class="add buy aPrimary" disabled={!hText[selected.id]?.trim()} onclick={()=>{entregarH(selected);aStepManual='3'}}>Enviar entrega →</button>
      {/if}
     {:else}
-     <div class="plantillas"><p class="plantillas-label">Mensajes rápidos:</p><div class="pchips">{#each plantillas as p}<button class="pchip" onclick={()=>usarPlantilla(p)}>{p}</button>{/each}</div></div>
+     <div class="plantillas"><p class="plantillas-label">Mensajes rápidos:</p><div class="pchips tidy">{#each plantillas as p}<button class="pchip" onclick={()=>usarPlantilla(p)}>{p}</button>{/each}</div></div>
      <div class="aChat inV3"><Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/></div>
     {/if}
    </div>
-  {/if}
  </div>
  {/if}
 {:else if bjView==='M'}
@@ -3009,29 +2958,22 @@ async function setTiendaEstado(on){
 .aEmpty{padding:40px 30px;color:var(--mut,#9aa3c0);text-align:center;font-size:14.5px;line-height:1.55}
 .aSearch{display:none}
 .aPin-toggle{display:none}
-/* Ejemplos de pantalla del pedido (2026-12-30, solo móvil): la
-   lista A queda; lo que cambia es la pantalla al abrir un pedido.
-   1 · Chat manda: la conversación es la pantalla y las acciones
-   viven en una barra y en hojas que suben. 2 · Tarjeta + chat:
-   todo el pedido comprimido en una tarjeta y el chat abajo.
-   3 · Por pasos: Verificar → Entregar → Chat, una cosa por pantalla. */
-.aVarSwitch{display:none}
+/* Pantalla del pedido en móvil (2026-12-30): la lista A queda y
+   al abrir un pedido manda el flujo Por pasos que eligió Miguel:
+   1 · Verificar → 2 · Entregar → 3 · Chat, una cosa por pantalla.
+   En PC la conversación de la A se queda como él la aprobó. */
 .aAlt{display:none}
 @media(max-width:900px){
- .aVarSwitch{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px;font-size:12.5px;color:var(--mut,#9aa3c0)}
- .aVarSwitch button{background:#171a29;border:1px solid var(--line,#2a2a38);color:inherit;border-radius:99px;padding:6px 11px;font-size:12.5px;font-weight:700;cursor:pointer}
- .aVarSwitch button.on{background:#7c3aed;border-color:#7c3aed;color:#fff}
  .bjA.altOn{display:none}
  .aAlt{display:flex;flex-direction:column;border:1px solid var(--line,#2a2a38);border-radius:16px;overflow:hidden;background:var(--panel,#10121c)}
  .aAlt .aBack{display:block}
- .vActions{display:flex;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line,#2a2a38);align-items:center}
- .vActions .add.buy{flex:1}
- .vSheet{position:fixed;inset:0;background:rgba(4,6,12,.62);z-index:200;display:flex;align-items:flex-end}
- .vSheet-card{background:#141726;border-radius:18px 18px 0 0;padding:16px;width:100%;display:flex;flex-direction:column;gap:9px;max-height:82dvh;overflow-y:auto}
- .vSheet-card h4{margin:0;font-size:16px}
  .aProof.big{width:100%;height:auto;max-height:300px;object-fit:contain;background:#0b0d16}
- .aProof.sm{width:40px;height:40px}
- .v2card{margin:10px 12px 0;padding:12px;border:1px solid var(--line,#2a2a38);border-radius:14px;background:#12141f;display:flex;flex-direction:column;gap:8px}
+ /* Mensajes rápidos ordenados (pedido de Miguel): rejilla pareja
+    de 2 columnas, chips del mismo tamaño y texto centrado; si el
+    último queda solo, ocupa la fila completa. */
+ .pchips.tidy{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .pchips.tidy .pchip{height:54px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12.5px;line-height:1.3;padding:6px 9px;border-radius:14px;overflow:hidden}
+ .pchips.tidy .pchip:last-child:nth-child(odd){grid-column:1/-1}
  .v3steps{display:flex;gap:6px;padding:10px 12px 0}
  .v3steps button{flex:1;background:#171a29;border:1px solid var(--line,#2a2a38);color:inherit;border-radius:99px;padding:8px 4px;font-weight:700;font-size:13px;cursor:pointer}
  .v3steps button.on{background:#7c3aed;border-color:#7c3aed;color:#fff}
