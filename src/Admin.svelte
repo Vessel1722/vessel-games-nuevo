@@ -370,6 +370,15 @@ const U_PAGE=100;
 let uRows=$state([]),uTotal=$state(0),uQ=$state(''),uBusy=$state(false),uErr=$state(''),uLoaded=$state(false),uMore=$state(false);
 let uSel=$state(null),uDetailBusy=$state(false),uDetailErr=$state(''),uOrders=$state([]),uWallet=$state(null),uTx=$state([]),uReferrer=$state(null),uReferred=$state([]),uRefRows=$state([]);
 let adminCount=$state(0),admBusy=$state(false);
+let uSaldos=$state({});
+/* Saldos reales de tokens (vg_token_wallet) de los usuarios listados,
+   para verlos en la lista sin abrir cada ficha (pedido de Miguel
+   2026-12-30: «no se cuantos tienen mis clientes»). */
+async function cargarSaldos(rows){
+ if(!rows||!rows.length)return;
+ try{const c=await sb();const {data:w,error}=await c.from('vg_token_wallet').select('user_id,balance').in('user_id',rows.map(x=>x.id));
+  if(!error&&w){const m={...uSaldos};for(const r of w)m[r.user_id]=Number(r.balance||0);uSaldos=m}}catch{/* si falla, la lista muestra 0 y la ficha sigue mandando */}
+}
 let tokAmt=$state(''),tokMotivo=$state(''),tokBusy=$state(false);
 let blkBusy=$state(false),delBusy=$state(false);
 const esAdminU=u=>!!u&&(u.rol==='admin'||u.is_admin===true);
@@ -390,6 +399,7 @@ async function loadUsers(reset=false){
   const {data,error,count}=await query;
   if(error)throw error;
   uRows=reset?(data||[]):[...uRows,...(data||[])];
+  cargarSaldos(data||[]);
   if(count!=null)uTotal=count;
   uMore=uRows.length<uTotal;
   uLoaded=true;
@@ -531,6 +541,7 @@ async function adjustTokens(dir){
    if(!data?.length)throw new Error('sin filas devueltas');
   }catch(e){txOk=false;txErr=e.message||'error'}
   ok='Saldo de '+uName(u)+' actualizado: '+actual+' → '+nuevo+' tokens ('+(delta>0?'+':'')+delta+').'+(txOk?' Movimiento registrado en su historial.':' OJO: el movimiento NO quedó en su historial de tokens ('+txErr+').');
+  uSaldos={...uSaldos,[u.id]:nuevo};
   logAdmin(delta>0?'sumar tokens':'restar tokens','vg_token_wallet',u.id,(delta>0?'+':'')+delta+' tokens · '+motivo+' · saldo '+actual+' → '+nuevo,'usuarios');
   tokAmt='';tokMotivo='';
   try{const {data}=await c.from('vg_token_tx').select('id,cantidad,amount,type,description,motivo,created_at').eq('user_id',u.id).order('created_at',{ascending:false}).limit(25);if(data)uTx=data}catch{}
@@ -2829,7 +2840,7 @@ async function setTiendaEstado(on){
 {:else if tab==='usuarios'}
  <h3>Usuarios</h3><p class="tab-sub">Todos los clientes registrados, con su ficha: datos, pedidos, saldo de tokens y referidos. También aquí das o quitas el acceso de administrador (caso del segundo admin) y ajustas tokens con motivo registrado.</p>
  {#if uSel}
-  <button class="link-btn" onclick={()=>uSel=null}>← Todos los usuarios</button>
+  <button class="link-btn" onclick={()=>{uSel=null;cargarSaldos(uRows)}}>← Todos los usuarios</button>
   <div class="order-detail">
    <h4>{uName(uSel)} {#if esAdminU(uSel)}<em class="unread" style="color:var(--mint)">· Administrador</em>{/if}</h4>
    <p class="desc">{uSel.email||'sin correo'} · {uSel.phone?('+52 '+uSel.phone):'sin WhatsApp'}<br>
@@ -2891,7 +2902,7 @@ async function setTiendaEstado(on){
   <span class="count">{uBusy?'Cargando…':uTotal+' usuarios'}</span></div>
   {#if uErr}<p class="note">{uErr}</p>{/if}
   {#each uRows as u}
-   <button class="order-card" onclick={()=>openUser(u)}><span><b>{uName(u)}{#if esAdminU(u)} · Admin{/if}{#if u.bloqueado} · <span style="color:#ff8a8a">Bloqueado</span>{/if}</b><small>{u.email||''}{#if u.phone} · {u.phone}{/if} · desde {when(u.created_at)}</small></span><b>{Number(u.total_purchases||0)} compras</b></button>
+   <button class="order-card" onclick={()=>openUser(u)}><span><b>{uName(u)}{#if esAdminU(u)} · Admin{/if}{#if u.bloqueado} · <span style="color:#ff8a8a">Bloqueado</span>{/if}</b><small>{u.email||''}{#if u.phone} · {u.phone}{/if} · desde {when(u.created_at)}</small></span><span style="text-align:right"><b>{Number(u.total_purchases||0)} compras</b><small style="color:#f5c542;font-weight:600">🪙 {Number(uSaldos[u.id]||0).toLocaleString('es-MX')} tokens</small></span></button>
   {:else}<p class="desc">{uBusy?'Cargando usuarios...':uLoaded?'Sin usuarios con ese criterio.':'Sin usuarios cargados.'}</p>{/each}
   {#if uMore}<button class="viewbtn" disabled={uBusy} onclick={()=>loadUsers(false)}>Cargar más usuarios ({uRows.length} de {uTotal})</button>{/if}
  {/if}
