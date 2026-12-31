@@ -1645,3 +1645,10 @@ aside.side .side-done{display:none}
 @media(max-width:480px){.chat-nav,.chat-snd{width:32px;height:32px;font-size:15px}.chat-head h3{font-size:16px}}
 .order-detail{padding-bottom:24px}
 .acc-chatwrap.tall .chat-msgs{max-height:62dvh}
+/* Reseñas en el detalle del pedido (reconstruido 2026-12-30) */
+.res-ok{color:#4ade80;font-weight:600;margin:10px 0}
+.res-form{margin:12px 0;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
+.res-stars{display:flex;gap:4px;margin-bottom:10px}
+.res-stars button{background:none;border:0;font-size:26px;line-height:1;color:#55556a;cursor:pointer;padding:2px}
+.res-stars button.on{color:#f5c542}
+.res-btns{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}

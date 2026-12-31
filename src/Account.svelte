@@ -13,6 +13,26 @@ let tab=$state(recovery?'datos':'cuenta'),orders=$state([]),wallet=$state(null),
 let name=$state(profile?.name||''),phone=$state(profile?.phone||''),newPass=$state(''),newPass2=$state('');
 let supportTitle=$state(''),supportDetail=$state('');
 let cntCod=$state(0),cntCta=$state(0);
+/* Reseñas (reconstruido 2026-12-30): el cliente reseña un pedido
+   entregado desde su detalle; la RPC vg_dejar_resena la deja en
+   revisión, suma los tokens y Miguel la publica desde el panel. */
+let resHechas=$state({}),resForm=$state(false),resStars=$state(5),resTexto=$state(''),resNombre=$state(''),resBusy=$state(false),resErr=$state(''),resOk=$state('');
+$effect(()=>{selected;resForm=false;resTexto='';resErr='';resOk='';resStars=5});
+async function dejarResena(){
+ if(!selected||resBusy)return;
+ const texto=resTexto.trim();
+ if(texto.length<10){resErr='Escribe un poco más: con menos de 10 letras no se entiende.';return}
+ resBusy=true;resErr='';
+ try{
+  const data=await rpc('vg_dejar_resena',{p_order:selected.id,p_estrellas:resStars,p_texto:texto,p_nombre:resNombre.trim()||null});
+  const tok=Number(data?.tokens||0);
+  resHechas={...resHechas,[String(selected.id)]:true};
+  resForm=false;resTexto='';
+  resOk=tok>0?('¡Gracias! Tu reseña quedó en revisión y ganaste '+tok+' tokens. Al publicarse saldrá en la portada.'):('¡Gracias! Tu reseña quedó en revisión. Al publicarse saldrá en la portada.');
+  try{const w=await rpc('vg_mi_wallet');if(w)wallet=first(w)}catch{}
+ }catch(e){resErr=e.message||'No se pudo enviar tu reseña.'}
+ resBusy=false;
+}
 let masOpen=$state(false);
 const irA=t=>{tab=t;masOpen=false;selected=null;chatFull=false};
 /* Pedido de Miguel (2026-12-29): en móvil el chat del pedido entra directo
@@ -24,10 +44,11 @@ async function load(){
  busy=true;err='';
  try{
   const c=await sb();
-  const [o,w,r]=await Promise.allSettled([
-   c.from('orders').select('id,created_at,status,total,currency,items,product_title,product_option,delivery_data,unread_client').order('created_at',{ascending:false}).limit(60),
-   rpc('vg_mi_wallet'),rpc('vg_mis_recompensas')]);
-  if(o.status==='fulfilled'&&!o.value.error)orders=o.value.data||[];
+  const [o,w,r,rv]=await Promise.allSettled([
+   c.from('orders').select('id,created_at,status,total,currency,items,product_title,product_option,delivery_data,unread_client,source').order('created_at',{ascending:false}).limit(60),
+   rpc('vg_mi_wallet'),rpc('vg_mis_recompensas'),rpc('vg_mis_resenas')]);
+  if(o.status==='fulfilled'&&!o.value.error)orders=(o.value.data||[]).filter(x=>x.source!=='recommendation');
+  if(rv.status==='fulfilled'&&Array.isArray(rv.value)){const m={};for(const id of rv.value)m[String(id)]=true;resHechas=m}
   if(w.status==='fulfilled')wallet=first(w.value);
   if(r.status==='fulfilled')rewards=first(r.value);
   try{const [cc,ct]=await Promise.allSettled([countOnly('vg_xbox_games','status=eq.active'),supaCount('vg_xbox_tr','select=slug&status=eq.active&limit=1')]);
@@ -140,6 +161,19 @@ function copyRef(){const url=refLink();if(!url)return;
   </div>
   {#each selected.items||[] as x}<div class="row"><span>{x.title}<br><small>{x.option||''}</small></span><b>{money(x.price)}</b></div>{/each}
   {#if selected.status==='entregado'}<p class="canjear-link">¿Ya tienes tu código y no sabes canjearlo? <button class="link-btn" onclick={()=>tab='canjear'}>Ver el tutorial paso a paso →</button></p>{/if}
+  {#if selected.status==='entregado'}
+   {#if resOk}<p class="res-ok">{resOk}</p>
+   {:else if resHechas[String(selected.id)]}<p class="canjear-link">Ya dejaste la reseña de este pedido. ¡Gracias!</p>
+   {:else if !resForm}<p class="canjear-link">¿Cómo te fue con tu compra? <button class="link-btn" onclick={()=>{resForm=true;resErr=''}}>Dejar reseña y ganar tokens →</button></p>
+   {:else}<div class="res-form">
+    <div class="res-stars">{#each [1,2,3,4,5] as n}<button type="button" class:on={resStars>=n} onclick={()=>resStars=n} aria-label={n+' estrellas'}>★</button>{/each}</div>
+    <label class="field">Tu nombre (opcional)<input bind:value={resNombre} placeholder="Como quieres que salga en la reseña"></label>
+    <label class="field">Tu reseña<textarea rows="3" bind:value={resTexto} placeholder="Cuéntanos cómo te fue con tu compra"></textarea></label>
+    {#if resErr}<p class="note">{resErr}</p>{/if}
+    <div class="res-btns"><button class="add" disabled={resBusy} onclick={dejarResena}>{resBusy?'Enviando…':'Enviar reseña'}</button><button class="viewbtn" disabled={resBusy} onclick={()=>resForm=false}>Cancelar</button></div>
+    <p class="desc">Tu reseña queda en revisión y se publica en la portada cuando la aprobemos. Dejarla suma tokens a tu saldo.</p>
+   </div>{/if}
+  {/if}
   <div class="acc-chatwrap" class:full={chatFull}>{#if chatFull}<div class="acc-chatsum">
    <div class="acs-r"><b>Pedido #{selected.id}</b><span class="st st-{selected.status}">{statusLabel(selected.status)}</span><b>{money(selected.total)}</b></div>
    <button class="acs-toggle" onclick={()=>verDetalle=!verDetalle}>{verDetalle?'Ocultar el detalle ▴':'Ver el detalle del pedido ▾'}</button>
