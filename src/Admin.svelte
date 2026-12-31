@@ -1734,7 +1734,7 @@ async function loadAnalytics(){
 let anaView=$derived.by(()=>{const d=anaDesde();if(!d)return analytics;return analytics.filter(r=>new Date(r.created_at)>=d)});
 /* top(): agrupa por una columna EXCLUYENDO vacíos (antes los nulos
    salían como una barra «Sin dato» que se comía el bloque entero). */
-const top=(key,src=anaView,n=12)=>{const m=new Map();for(const r of src){const v=r[key];if(v==null||v==='')continue;m.set(v,(m.get(v)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1]).slice(0,n)};
+const top=(key,src=anaView,n=12)=>{const m=new Map();for(const r of src){const v=r[key];if(v==null||v==='')continue;m.set(v,(m.get(v)||0)+1)}const tot=[...m.values()].reduce((a,b)=>a+b,0);return[...m].sort((a,b)=>b[1]-a[1]).slice(0,n).map(([k,v])=>[k,v,tot?Math.round(v/tot*1000)/10:0])};
 const topEvent=(tipo,key)=>top(key,anaView.filter(r=>r.event_type===tipo));
 let visits=$derived(anaView.filter(r=>r.event_type==='page_view').length);
 let sessions=$derived(new Set(anaView.map(r=>r.session_id)).size);
@@ -1780,18 +1780,37 @@ let tendencia=$derived.by(()=>{
  return out;
 });
 let tendenciaMax=$derived(Math.max(1,...tendencia.map(x=>x.v)));
-/* Horas con más movimiento (vistas por hora local). */
-let horas=$derived.by(()=>{
+/* Horas: las 24 horas del día con su conteo de vistas, para la
+   gráfica de barras con la hora pico destacada. */
+let horas24=$derived.by(()=>{
  const h=Array(24).fill(0);
  for(const r of anaView){if(r.event_type!=='page_view')continue;h[new Date(r.created_at).getHours()]++}
- return h.map((v,i)=>[String(i).padStart(2,'0')+':00',v]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8);
+ return h;
 });
+let horasMax=$derived(Math.max(0,...horas24));
+let horaPico=$derived(horas24.indexOf(horasMax));
+/* Etiquetas presentables de sección (2026-12-30): los eventos
+   guardan el id interno (inicio, xbox, buscar…) y a veces duplicado
+   por mayúsculas (xbox / Xbox) o por nombre (buscar / busqueda).
+   Aquí se fusionan y se muestran con su nombre real en español; al
+   fusionar, los conteos se SUMAN en una sola barra. */
+const SEC_LABEL={inicio:'Inicio',xbox:'Xbox One/Series',cuentas:'Xbox Cuentas',streaming:'Streaming',software:'Software',actas:'Actas Gob',redes:'Redes',coins:'COINS',fortnite:'Fortnite',cuenta:'Mi cuenta',panel:'Panel admin',buscar:'Búsqueda',busqueda:'Búsqueda',gaming:'Juegos',retro:'Retro'};
+const secLabel=s=>{const k=String(s||'').trim().toLowerCase();if(!k)return '';return SEC_LABEL[k]||(k.charAt(0).toUpperCase()+k.slice(1))};
+const grp=(rows,fn)=>{const m=new Map();for(const r of rows){const k=fn(r);if(!k)continue;m.set(k,(m.get(k)||0)+1)}const tot=[...m.values()].reduce((a,b)=>a+b,0);return[...m].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>[k,v,tot?Math.round(v/tot*1000)/10:0])};
+let seccionesVistas=$derived(grp(anaView,r=>secLabel(r.section)));
+let aperturasSec=$derived(grp(anaView.filter(r=>r.event_type==='checkout_open'),r=>secLabel(r.section)));
+let pedidosSec=$derived(grp(anaView.filter(r=>r.event_type==='order_created'),r=>secLabel(r.section)));
+let ventasSecTot=$derived(ventasSeccion.reduce((s,x)=>s+x[1].ing,0));
+let ventasProdTot=$derived(ventasProducto.reduce((s,x)=>s+x[1].n,0));
+const DEV_COLOR={'Móvil':'#22f1d1','PC':'#8b5cf6','Tablet':'#f5b84c'};
 /* Búsquedas (evento search: metadata.q = texto, metadata.n = cuántos
    resultados dio). Se registran desde la mejora de 2026-12-30. */
 let busquedas=$derived.by(()=>{
  const m=new Map(),sinM=new Map();
  for(const r of anaView){if(r.event_type!=='search')continue;const q=String(r.metadata?.q||'').trim();if(!q)continue;m.set(q,(m.get(q)||0)+1);if((r.metadata?.n??1)===0)sinM.set(q,(sinM.get(q)||0)+1)}
- return {top:[...m].sort((a,b)=>b[1]-a[1]).slice(0,12),sin:[...sinM].sort((a,b)=>b[1]-a[1]).slice(0,12),total:[...m.values()].reduce((a,b)=>a+b,0)};
+ const tot=[...m.values()].reduce((a,b)=>a+b,0);
+ const conPct=(mm,base)=>[...mm].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>[k,v,base?Math.round(v/base*1000)/10:0]);
+ return {top:conPct(m,tot),sin:conPct(sinM,tot),total:tot};
 });
 let dispositivos=$derived(top('device',anaView.map(r=>({device:r.metadata?.device||''})),6));
 let clientesAna=$derived.by(()=>{
@@ -2711,6 +2730,7 @@ async function setTiendaEstado(on){
   {#if uMore}<button class="viewbtn" disabled={uBusy} onclick={()=>loadUsers(false)}>Cargar más usuarios ({uRows.length} de {uTotal})</button>{/if}
  {/if}
 {:else if tab==='analitica'}
+ <div class="ana2">
  <h3>Analítica y mapa de visitas</h3>
  <div class="tools">{#each ANA_RANGOS as [id,label]}<button class="viewbtn" class:on={anaRango===id} onclick={()=>{anaRango=id;loadAnalytics()}}>{label}</button>{/each}
  <button class="viewbtn" disabled={!anaLoaded} onclick={exportAnalyticsCSV}>Exportar CSV</button>
@@ -2735,22 +2755,23 @@ async function setTiendaEstado(on){
  <p class="desc">El embudo usa los eventos de la tienda. Las ventas por producto y por sección de abajo salen de los <b>pedidos reales</b> de la Bandeja, no de los eventos.</p>
  <AnalyticsMap rows={anaView}/>
  <div class="analytics-grid">
-  <section><h4>Ventas por sección (pedidos pagados)</h4>{#each ventasSeccion as [k,e]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,e.ing/(ventasSeccion[0]?.[1].ing||1)*100)}%"></i><b>{money(e.ing)}</b></div>{/each}{#if !ventasSeccion.length}<p class="desc">Sin pedidos en este rango.</p>{/if}</section>
-  <section><h4>Productos más pedidos (pagados)</h4>{#each ventasProducto as [k,e]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,e.n/(ventasProducto[0]?.[1].n||1)*100)}%"></i><b>{e.n} · {money(e.ing)}</b></div>{/each}{#if !ventasProducto.length}<p class="desc">Sin pedidos en este rango.</p>{/if}</section>
-  <section><h4>Productos vistos</h4>{#each topEvent('product_view','product_name') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(topEvent('product_view','product_name')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !topEvent('product_view','product_name').length}<p class="desc">Sin vistas de producto en este rango: la tienda nueva dejó de registrarlas el 20 de diciembre y se volvieron a registrar hoy (2026-12-30). En «Todo» sí hay historial de la tienda anterior.</p>{/if}</section>
-  <section><h4>Búsquedas más hechas</h4>{#each busquedas.top as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(busquedas.top[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !busquedas.total}<p class="desc">Se empezaron a registrar hoy (2026-12-30): antes la tienda no guardaba las búsquedas.</p>{/if}</section>
-  <section><h4>Búsquedas sin resultados</h4>{#each busquedas.sin as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(busquedas.sin[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !busquedas.sin.length}<p class="desc">{busquedas.total?'Ninguna búsqueda quedó sin resultados en este rango.':'Se empezaron a registrar hoy (2026-12-30).'} Sirve para saber qué catálogo te falta.</p>{/if}</section>
-  <section><h4>Secciones más vistas</h4>{#each top('section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !top('section').length}<p class="desc">Aún sin datos en este rango.</p>{/if}</section>
-  <section><h4>Dispositivos</h4>{#each dispositivos as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(dispositivos[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !dispositivos.length}<p class="desc">El dispositivo se empezó a registrar hoy (2026-12-30) en cada evento nuevo.</p>{/if}</section>
-  <section><h4>Horas de más movimiento</h4>{#each horas as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(horas[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !horas.length}<p class="desc">Aún sin datos en este rango.</p>{/if}</section>
+  <section><h4>Ventas por sección (pedidos pagados)</h4>{#each ventasSeccion as [k,e]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,e.ing/(ventasSeccion[0]?.[1].ing||1)*100)}%"></i><b>{money(e.ing)}<em>{ventasSecTot?Math.round(e.ing/ventasSecTot*1000)/10:0}%</em></b></div>{/each}{#if !ventasSeccion.length}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 20v-5M11 20V6M17 20v-8"/><path d="M3 20h18" opacity=".45"/></svg><p>Sin pedidos pagados en este rango.</p></div>{/if}</section>
+  <section><h4>Productos más pedidos (pagados)</h4>{#each ventasProducto as [k,e]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,e.n/(ventasProducto[0]?.[1].n||1)*100)}%"></i><b>{e.n} · {money(e.ing)}<em>{ventasProdTot?Math.round(e.n/ventasProdTot*1000)/10:0}%</em></b></div>{/each}{#if !ventasProducto.length}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 20v-5M11 20V6M17 20v-8"/><path d="M3 20h18" opacity=".45"/></svg><p>Sin pedidos pagados en este rango.</p></div>{/if}</section>
+  <section><h4>Productos vistos</h4>{#each topEvent('product_view','product_name') as [k,v,p]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(topEvent('product_view','product_name')[0]?.[1]||1)*100)}%"></i><b>{v}<em>{p}%</em></b></div>{/each}{#if !topEvent('product_view','product_name').length}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 20v-5M11 20V6M17 20v-8"/><path d="M3 20h18" opacity=".45"/></svg><p>Sin vistas de producto en este rango: la tienda nueva dejó de registrarlas el 20 de diciembre y se volvieron a registrar hoy (2026-12-30). En «Todo» sí hay historial de la tienda anterior.</p></div>{/if}</section>
+  <section><h4>Búsquedas más hechas</h4>{#each busquedas.top as [k,v,p]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(busquedas.top[0]?.[1]||1)*100)}%"></i><b>{v}<em>{p}%</em></b></div>{/each}{#if !busquedas.total}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><p>Se empezaron a registrar hoy (2026-12-30): antes la tienda no guardaba las búsquedas.</p></div>{/if}</section>
+  <section><h4>Búsquedas sin resultados</h4>{#each busquedas.sin as [k,v,p]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(busquedas.sin[0]?.[1]||1)*100)}%"></i><b>{v}<em>{p}%</em></b></div>{/each}{#if !busquedas.sin.length}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg><p>{busquedas.total?'Ninguna búsqueda quedó sin resultados en este rango.':'Se empezaron a registrar hoy (2026-12-30).'} Sirve para saber qué catálogo te falta.</p></div>{/if}</section>
+  <section><h4>Secciones más vistas</h4>{#each seccionesVistas as [k,v,p]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(seccionesVistas[0]?.[1]||1)*100)}%"></i><b>{v}<em>{p}%</em></b></div>{/each}{#if !seccionesVistas.length}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 20v-5M11 20V6M17 20v-8"/><path d="M3 20h18" opacity=".45"/></svg><p>Aún sin datos en este rango.</p></div>{/if}</section>
+  <section><h4>Dispositivos</h4>{#if dispositivos.length}<div class="dstack">{#each dispositivos as [k,v,p]}<i style="width:{p}%;background:{DEV_COLOR[k]||'#64748b'}" title="{k}: {v} ({p}%)"></i>{/each}</div>{#each dispositivos as [k,v,p]}<div class="dleg"><span><i class="dot" style="background:{DEV_COLOR[k]||'#64748b'}"></i>{k}</span><b>{v}<em>{p}%</em></b></div>{/each}{#if dispositivos.length<2}<p class="desc">Por ahora solo hay eventos desde PC: el dispositivo se empezó a registrar hoy (2026-12-30), así que el reparto móvil/PC se va formando con las visitas nuevas.</p>{/if}{:else}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><p>El dispositivo se empezó a registrar hoy (2026-12-30) en cada evento nuevo.</p></div>{/if}</section>
+  <section><h4>Horas de más movimiento</h4>{#if horasMax>0}<div class="trend hrs">{#each horas24 as v,h}<div class="trend-col" class:pico={v===horasMax} title="{h}:00 — {v} visitas"><b>{v||''}</b><i style="height:{Math.max(3,v/Math.max(1,horasMax)*100)}%"></i><small>{h%3===0?h+'h':''}</small></div>{/each}</div><p class="desc">Hora pico: <b>{horaPico}:00</b> con {horasMax} visitas en el rango.</p>{:else}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><p>Aún sin datos en este rango.</p></div>{/if}</section>
   <section><h4>Clientes</h4>
    <div class="bar-row"><span>Compradores con cuenta</span><i style="width:100%"></i><b>{anaLoaded?clientesAna.compradores:'…'}</b></div>
    <div class="bar-row"><span>Recurrentes (2+ pedidos)</span><i style="width:{Math.max(4,(clientesAna.recurrentes/Math.max(1,clientesAna.compradores))*100)}%"></i><b>{anaLoaded?clientesAna.recurrentes:'…'}</b></div>
    <div class="bar-row"><span>Cuentas nuevas en el rango</span><i style="width:100%"></i><b>{anaLoaded?clientesAna.nuevos:'…'}</b></div></section>
-  <section><h4>Países</h4>{#each top('country') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('country')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !top('country').length}<p class="desc">Aún sin datos en este rango.</p>{/if}</section>
-  <section><h4>Ciudades</h4>{#each top('city') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('city')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !top('city').length}<p class="desc">Aún sin datos en este rango.</p>{/if}</section>
-  <section><h4>Aperturas de pago por sección</h4>{#each topEvent('checkout_open','section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(topEvent('checkout_open','section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !topEvent('checkout_open','section').length}<p class="desc">Aún sin datos en este rango.</p>{/if}</section>
-  <section><h4>Pedidos creados por sección</h4>{#each topEvent('order_created','section') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(topEvent('order_created','section')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !topEvent('order_created','section').length}<p class="desc">Aún sin datos en este rango.</p>{/if}</section>
+  <section><h4>Países</h4>{#each top('country') as [k,v,p]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('country')[0]?.[1]||1)*100)}%"></i><b>{v}<em>{p}%</em></b></div>{/each}{#if !top('country').length}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9S14.5 18.4 12 21c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg><p>Aún sin datos en este rango.</p></div>{/if}</section>
+  <section><h4>Ciudades</h4>{#each top('city') as [k,v,p]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(top('city')[0]?.[1]||1)*100)}%"></i><b>{v}<em>{p}%</em></b></div>{/each}{#if !top('city').length}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><p>Aún sin datos en este rango.</p></div>{/if}</section>
+  <section><h4>Aperturas de pago por sección</h4>{#each aperturasSec as [k,v,p]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(aperturasSec[0]?.[1]||1)*100)}%"></i><b>{v}<em>{p}%</em></b></div>{/each}{#if !aperturasSec.length}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 20v-5M11 20V6M17 20v-8"/><path d="M3 20h18" opacity=".45"/></svg><p>Aún sin datos en este rango.</p></div>{/if}</section>
+  <section><h4>Pedidos creados por sección</h4>{#each pedidosSec as [k,v,p]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(pedidosSec[0]?.[1]||1)*100)}%"></i><b>{v}<em>{p}%</em></b></div>{/each}{#if !pedidosSec.length}<div class="ana-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 20v-5M11 20V6M17 20v-8"/><path d="M3 20h18" opacity=".45"/></svg><p>Aún sin datos en este rango.</p></div>{/if}</section>
+ </div>
  </div>
 {:else if tab==='historial'}
  <h3>Historial de cambios</h3><p class="tab-sub">Guardados, altas, eliminaciones y entregas hechos desde este panel, con usuario y fecha. Nota honesta: aquí solo queda lo que se hace DESDE el panel; los cambios del repaso ESA, por SQL o por otros medios no pasan por aquí y no quedan registrados.</p>
@@ -2789,6 +2810,33 @@ async function setTiendaEstado(on){
 .trend-col b{font-size:10.5px;color:#c9cede;line-height:1.1}
 .trend-col em{font-style:normal;font-size:9px;color:var(--mint,#5eead4);line-height:1.1}
 .trend-col small{font-size:9.5px;color:var(--mut,#9aa3c0);margin-top:3px;white-space:nowrap}
+/* Analítica v2 · pase de diseño (2026-12-30): tarjetas que se
+   ajustan a su contenido (sin huecos inflados), filas parejas con
+   número y % alineados, estados vacíos con ícono y barra
+   proporcional de dispositivos. Todo bajo .ana2 para no tocar el
+   resto del panel. */
+.ana2 .analytics-grid{align-items:start}
+.ana2 .analytics-grid section{padding:15px 16px}
+.ana2 .analytics-grid h4{margin:0 0 9px;font-size:14.5px}
+.ana2 .bar-row{grid-template-columns:minmax(0,1.2fr) minmax(64px,1fr) auto;gap:10px;margin:7px 0}
+.ana2 .bar-row span{font-size:13.5px}
+.ana2 .bar-row i{height:9px}
+.ana2 .bar-row b{font-size:13.5px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ana2 .bar-row b em,.dleg b em{font-style:normal;color:var(--mut,#9aa3c0);font-weight:600;margin-left:6px;font-size:12px}
+.ana2 .kpis{grid-template-columns:repeat(5,1fr)}
+@media(max-width:900px){.ana2 .kpis{grid-template-columns:1fr 1fr}}
+.ana-empty{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;padding:15px 12px;border:1px dashed var(--line,#2a2a38);border-radius:12px;color:var(--mut,#9aa3c0)}
+.ana-empty svg{width:26px;height:26px;opacity:.6}
+.ana-empty p{margin:0;font-size:12.5px;line-height:1.45}
+.dstack{display:flex;height:16px;border-radius:99px;overflow:hidden;background:#1a1d2c;margin:2px 0 8px}
+.dstack i{display:block;height:100%}
+.dleg{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px dashed #1c1f2e;font-size:13.5px}
+.dleg:last-of-type{border-bottom:none}
+.dleg .dot{display:inline-block;width:9px;height:9px;border-radius:99px;margin-right:8px}
+.dleg b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.trend.hrs{height:108px}
+.trend-col.pico i{background:linear-gradient(180deg,var(--mint,#5eead4),#0d9488)}
+.trend-col.pico b{color:var(--mint,#5eead4)}
 /* Detalle de pedido rediseñado (2026-12-25): encabezado fijo con
    resumen y acciones para autorizar sin bajar, comprobante en
    miniatura ampliable y cuerpo en dos columnas (una en móvil). */
