@@ -387,6 +387,11 @@ async function cargarSaldos(rows){
 let rvRows=$state([]),rvBusy=$state(false),rvErr=$state(''),rvLoaded=$state(false),rvBusyId=$state(null);
 const rvPend=$derived(rvRows.filter(r=>r.status==='pendiente').length);
 const rvItem=r=>(Array.isArray(r.items)&&r.items[0])||{};
+/* Publicada = 'validado' o 'entregado': la RPC pública y la lectura de
+   respaldo de la tienda vieja cuentan ambos como aprobados (las
+   reseñas viejas de Salvador están en 'entregado' y sí salen en la
+   portada; verificado 2026-12-30 contra vg_resenas_publicas). */
+const rvPublicada=r=>r.status==='validado'||r.status==='entregado';
 async function loadResenas(){
  if(rvBusy)return;rvBusy=true;rvErr='';
  try{const c=await sb();const {data,error}=await c.from('orders').select('id,created_at,status,items,total').eq('source','recommendation').order('created_at',{ascending:false}).limit(100);
@@ -3002,8 +3007,8 @@ async function setTiendaEstado(on){
    <span><b>{rvItem(r).customer||'Cliente'}</b> <small>· {rvItem(r).service||'Servicio'} · {when(r.created_at)}</small></span>
    <p style="margin:6px 0"><span style="color:#f5c542">{'★'.repeat(Math.max(1,Math.min(5,Number(rvItem(r).stars||5))))}</span> — {rvItem(r).review||''}</p>
    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-    <span class="st st-{r.status}">{r.status==='validado'?'Publicada':r.status==='cancelado'?'No publicada':'Pendiente'}</span>
-    <button class="add" disabled={rvBusyId===r.id||r.status==='validado'} onclick={()=>resenaStatus(r,'validado')}>Publicar</button>
+    <span class="st st-{r.status}">{rvPublicada(r)?'Publicada':r.status==='cancelado'?'No publicada':'Pendiente'}</span>
+    <button class="add" disabled={rvBusyId===r.id||rvPublicada(r)} onclick={()=>resenaStatus(r,'validado')}>Publicar</button>
     <button class="viewbtn" disabled={rvBusyId===r.id||r.status==='pendiente'} onclick={()=>resenaStatus(r,'pendiente')}>Pendiente</button>
     <button class="viewbtn danger" disabled={rvBusyId===r.id||r.status==='cancelado'} onclick={()=>resenaStatus(r,'cancelado')}>No publicar</button>
    </div>
