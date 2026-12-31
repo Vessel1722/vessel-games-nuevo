@@ -743,7 +743,7 @@ let bjView=$state('M'),aPinOpen=$state(false),aStepManual=$state(null);
 /* Diseño del detalle del pedido: variantes para que Miguel elija
    (2026-12-30). '0' = actual, '1' = Columnas, '2' = Pasos, '3' = Chat. */
 let detDesign=$state('0'),detStep=$state(1),detMore=$state(false);
-try{const d0=localStorage.getItem('vg_det_design');if(d0==='0'||d0==='1'||d0==='2'||d0==='3')detDesign=d0}catch{}
+try{const d0=localStorage.getItem('vg_det_design');if(d0==='0'||d0==='1'||d0==='2'||d0==='3'||d0==='4')detDesign=d0}catch{}
 function setDetDesign(v){detDesign=v;detStep=1;detMore=false;try{localStorage.setItem('vg_det_design',v)}catch{}}
 let aPaso=$derived(aStepManual ?? (selected?.status==='pendiente'?'1':selected?.status==='proceso'?'2':'3'));
 try{const v0=localStorage.getItem('vg_bj_view');if(v0==='M'||v0==='E'||v0==='J'||v0==='K'||v0==='L'||v0==='A'||v0==='I')bjView=v0}catch{}
@@ -2075,7 +2075,7 @@ async function setTiendaEstado(on){
   {/snippet}
 {#snippet detalleE(conVolver)}
 {#if conVolver}<button class="link-btn od-back" onclick={()=>selected=null}>← Bandeja</button>{/if}
-<div class="order-detail" class:detV1={detDesign==='1'}>
+<div class="order-detail" class:detV1={detDesign==='1'} class:detV2={detDesign==='4'}>
 <div class="od-head">
    <div class="od-sum">{@render sumSpans()}</div>
    <div class="od-line">{@render accionesBtns()}{@render metodoBtns()}</div>
@@ -2123,6 +2123,23 @@ async function setTiendaEstado(on){
    <div class="odE-card full"><h4>Nota interna</h4>{@render bloqueNota()}<h4>Corregir pedido</h4>{@render bloqueCorregir()}</div>
   </div>
   {/if}
+{:else if detDesign==='4'}
+  <!-- Variante 1+ · Columnas mejorada (pedido de Miguel 2026-12-30):
+       info FIJA a la izquierda; a la derecha, Entregar y Chat en
+       tarjetas SEPARADAS; comprobante grande; mensajes ordenados. -->
+  <div class="odE-grid detV2grid">
+   <div class="detColInfo">
+    <div class="odE-card"><h4>Datos de entrega</h4>{@render bloqueDatos()}</div>
+    {#if proof}<div class="odE-card"><h4>Comprobante</h4>{@render bloqueComprobante()}</div>{/if}
+    {#if smmBlocks.length}<div class="odE-card"><h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}</div>{/if}
+    <div class="odE-card"><h4>Costo y ganancia</h4>{@render bloqueCosto()}</div>
+    <div class="odE-card"><h4>Nota interna</h4>{@render bloqueNota()}<h4>Corregir pedido</h4>{@render bloqueCorregir()}</div>
+   </div>
+   <div class="detColWork">
+    <div class="odE-card"><h4>Entregar al cliente</h4>{@render bloqueEntregar()}</div>
+    <div class="odE-card"><h4>Chat con el cliente</h4>{@render bloquePlantillas()}<Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/></div>
+   </div>
+  </div>
 {:else}
   <div class="odE-grid">
    <div class="odE-card"><h4>Datos de entrega</h4>{@render bloqueDatos()}</div>
@@ -2158,6 +2175,7 @@ async function setTiendaEstado(on){
  <span class="bj-switch-label">Detalle:</span>
  <button class:on={detDesign==='0'} onclick={()=>setDetDesign('0')}>Actual</button>
  <button class:on={detDesign==='1'} onclick={()=>setDetDesign('1')}>1 · Columnas</button>
+ <button class:on={detDesign==='4'} onclick={()=>setDetDesign('4')}>1+ · Mejorada</button>
  <button class:on={detDesign==='2'} onclick={()=>setDetDesign('2')}>2 · Pasos</button>
  <button class:on={detDesign==='3'} onclick={()=>setDetDesign('3')}>3 · Chat</button>
 </div>
@@ -3352,6 +3370,23 @@ async function setTiendaEstado(on){
  .detV1 .odE-card{grid-column:1}
  .detV1 .odE-card.detWork{grid-column:2;grid-row:1/span 8}
  .detV1 .odE-card.full:not(.detWork){grid-column:1}
+}
+/* 1+ · Columnas mejorada (detDesign 4) */
+.detV2 .od-head{border-bottom:1px solid #23263a;padding-bottom:12px;margin-bottom:14px}
+.odE-grid.detV2grid{grid-template-columns:minmax(290px,370px) minmax(0,1fr);align-items:start}
+.lInspMain .odE-grid.detV2grid{grid-template-columns:minmax(290px,370px) minmax(0,1fr)}
+.detColInfo{display:flex;flex-direction:column;gap:16px;min-width:0;position:sticky;top:12px}
+.detColWork{display:flex;flex-direction:column;gap:16px;min-width:0}
+.detV2 .od-proof-flex{flex-direction:column}
+.detV2 .od-proof-flex .od-thumb{width:100%;max-width:300px}
+.detV2 .od-thumb img{height:190px}
+.detV2 .plantillas-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.detV2 .plantillas-chips .pchip{min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center}
+.detV2 .plantillas-chips .pchip.edit{grid-column:1/-1}
+@media(max-width:1099px){
+ .odE-grid.detV2grid,.lInspMain .odE-grid.detV2grid{grid-template-columns:1fr}
+ .detColInfo{position:static}
+ .detColWork{order:-1}
 }
 @media(max-width:1100px){.bjL{grid-template-columns:150px minmax(0,1fr)}}
 @media(max-width:900px){.bjL{grid-template-columns:1fr}.lRail{flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid #1d2030}.lHead{display:none}.lRow{grid-template-columns:46px minmax(0,1fr) 76px 88px}.lRow>span:nth-child(3),.lRow>span:nth-child(4){display:none}}
