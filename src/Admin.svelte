@@ -728,9 +728,9 @@ let ddRows=$derived(selected?ddRowsOf(selected):[]);
    Miguel) + G tipo correo, H tarjetas completas e I cola de
    trabajo, pensadas para revisar y entregar más rápido. La vista
    se recuerda en este equipo. */
-let bjView=$state('M');
+let bjView=$state('M'),aPinOpen=$state(false);
 try{const v0=localStorage.getItem('vg_bj_view');if(v0==='M'||v0==='E'||v0==='J'||v0==='K'||v0==='L'||v0==='A'||v0==='I')bjView=v0}catch{}
-function setBjView(v){bjView=v;try{localStorage.setItem('vg_bj_view',v)}catch{};if(v==='M'||v==='A')cargarPlantillas();if(v==='A'&&!selected&&visibleOrders.length)openOrder(visibleOrders[0]);if(v==='I'){colaIdx=0;if(colaActual)openOrder(colaActual)}}
+function setBjView(v){bjView=v;try{localStorage.setItem('vg_bj_view',v)}catch{};if(v==='M'||v==='A')cargarPlantillas();if(v==='A'&&!selected&&visibleOrders.length&&typeof window!=='undefined'&&window.innerWidth>900)openOrder(visibleOrders[0]);if(v==='I'){colaIdx=0;if(colaActual)openOrder(colaActual)}}
 function quickStatus(o,st){openOrder(o);setStatus(st)}
 /* Cola de trabajo (vista I): pendientes del más viejo al más nuevo. */
 let colaIdx=$state(0);
@@ -1956,7 +1956,7 @@ async function setTiendaEstado(on){
  {#each orders.filter(o=>o.status==='pendiente').slice(0,10) as o}<button class="order-card" onclick={()=>{tab='bandeja';openOrder(o)}}><span><b>#{o.id} · {o.product_title||o.items?.[0]?.title}</b><small>{o.customer_name||o.client_name} · {when(o.created_at)}</small></span><b>{money(o.total)}</b></button>
  {:else}<p class="desc">Sin pedidos pendientes.</p>{/each}
 {:else if tab==='bandeja'}
- <div class="bjRoot" class:kLight={bjView==='K'}>
+ <div class="bjRoot" class:kLight={bjView==='K'} class:aMode={bjView==='A'}>
  <h3>Bandeja de pedidos</h3><p class="tab-sub">Busca por folio, cliente, correo, teléfono o producto; filtra por estado, tipo de entrega y método de pago. Con «Cargar más pedidos» llegas a los pedidos viejos, y «Exportar CSV» baja los visibles para tu contabilidad.</p>
  <div class="tools"><input bind:value={q} placeholder="Folio (#id), cliente, correo, teléfono o producto">
  <select bind:value={filter}><option value="todos">Todos los estados</option><option value="pendiente">Pendiente</option><option value="proceso">Proceso</option><option value="entregado">Entregado</option><option value="cancelado">Cancelado</option></select>
@@ -2087,8 +2087,9 @@ async function setTiendaEstado(on){
 {#if bjView==='A'}
  <div class="bjA" class:open={!!selected}>
   <div class="aList">
+   <input class="aSearch" bind:value={q} placeholder="Buscar pedido, cliente o producto…">
    {#each visibleOrders as o}
-   <button class="aRow" class:on={selected?.id===o.id} onclick={()=>openOrder(o)}>
+   <button class="aRow" class:on={selected?.id===o.id} onclick={()=>{aPinOpen=false;openOrder(o)}}>
     <span class="aAva">{(o.customer_name||o.client_name||'C').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase()}</span>
     <span class="aRow-main">
      <span class="aL1"><b>{o.customer_name||o.client_name||'Cliente'}</b><small>{when(o.created_at)}</small></span>
@@ -2106,11 +2107,14 @@ async function setTiendaEstado(on){
     <div class="aHead-main"><b>{selected.customer_name||selected.client_name||'Cliente'}</b><small>Pedido #{selected.id} · {when(selected.created_at)}{#if selected.customer_phone||selected.client_phone} · {selected.customer_phone||selected.client_phone}{/if}</small></div>
     <span class="od-pill od-{selected.status}">{selected.status}</span>
    </div>
-   <div class="aPin">
+   <div class="aPin" class:open={aPinOpen}>
+    <button class="aPin-toggle" onclick={()=>aPinOpen=!aPinOpen}>Detalle del pedido {aPinOpen?'▴':'▾'}</button>
+    <div class="aPin-det">
     {#each selected.items||[] as x}<div class="aPin-row"><span>{x.title}{#if x.option} · <small>{x.option}</small>{/if}</span><b>{money(x.price)}</b></div>{/each}
     <div class="aPin-row"><span>Pago: <b>{payMethodOf(selected)}</b> · Entrega: <b>{methodLabel[methodOf(selected)]}</b></span><b>{money(selected.total)}</b></div>
     {#each ddRows as r}<div class="aPin-row"><span>{r.label}: <b>{r.value}</b></span></div>{/each}
     {#if hProof[selected.id]}<img class="aProof" src={hProof[selected.id]} alt="Comprobante de pago">{:else}<button class="viewbtn aProofBtn" onclick={()=>verComprobanteH(selected)}>🧾 Ver comprobante</button>{/if}
+    </div>
     {#if selected.status==='pendiente'}
      <button class="add buy aPrimary" onclick={()=>quickStatus(selected,'proceso')}>Autorizar y enviar</button>
     {:else if selected.status==='proceso'}
@@ -2916,11 +2920,20 @@ async function setTiendaEstado(on){
 .aChatChips{padding:10px 14px 0}
 .aChat{padding:6px 14px 14px;flex:1}
 .aEmpty{padding:40px 30px;color:var(--mut,#9aa3c0);text-align:center;font-size:14.5px;line-height:1.55}
+.aSearch{display:none}
+.aPin-toggle{display:none}
+.aPin-det{display:flex;flex-direction:column;gap:7px}
 @media(max-width:900px){
  .bjA{grid-template-columns:1fr;min-height:0}
  .bjA .aConv{display:none}.bjA.open .aConv{display:flex}.bjA.open .aList{display:none}
  .aList{max-height:none;border-right:none}
  .aBack{display:block}
+ .aSearch{display:block;width:100%;margin:2px 0 8px;padding:11px 13px;border-radius:12px;border:1px solid var(--line,#2a2a38);background:#171a29;color:inherit;font-size:14px}
+ .aPin-toggle{display:block;width:100%;background:none;border:none;color:#8b93b8;font-size:12.5px;font-weight:700;text-align:left;padding:0;cursor:pointer}
+ .aPin-det{display:none}.aPin.open .aPin-det{display:flex}
+ /* En móvil la vista A manda: fuera el encabezado y los filtros de
+    la Bandeja, que se comían la primera pantalla. */
+ .bjRoot.aMode>h3,.bjRoot.aMode>.tab-sub,.bjRoot.aMode>.tools,.bjRoot.aMode>.bj-switch:not(.ideas){display:none}
 }
 .trend.hrs{height:108px}
 .trend-col.pico i{background:linear-gradient(180deg,var(--mint,#5eead4),#0d9488)}
