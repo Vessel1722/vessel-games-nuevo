@@ -1702,13 +1702,17 @@ function anaDesde(){
    bloques se llenan de hoy en adelante y lo dicen en su nota. */
 let anaOrders=$state([]),anaUsers=$state([]),anaProg=$state('');
 async function fetchAllAna(tabla,cols,desde){
- const c=await sb();let out=[];
- for(let from=0;from<60000;from+=1000){
-  let q=c.from(tabla).select(cols).order('created_at',{ascending:false}).range(from,from+999);
-  if(desde)q=q.gte('created_at',desde.toISOString());
-  const {data,error}=await q;if(error)throw error;
-  out=out.concat(data||[]);anaProg=out.length+' cargados…';
-  if(!data||data.length<1000)break;
+ const c=await sb();
+ const mk=from=>{let q=c.from(tabla).select(cols,{count:'exact'}).order('created_at',{ascending:false}).range(from,from+999);if(desde)q=q.gte('created_at',desde.toISOString());return q};
+ const first=await mk(0);if(first.error)throw first.error;
+ let out=first.data||[];const total=first.count||out.length;anaProg=out.length+' de '+total+'…';
+ const pages=[];for(let f=1000;f<total&&f<60000;f+=1000)pages.push(f);
+ /* Páginas en paralelo de 6 en 6: en serie la carga de «Todo»
+    tardaba ~2 minutos; así baja a segundos. */
+ for(let i=0;i<pages.length;i+=6){
+  const rs=await Promise.all(pages.slice(i,i+6).map(f=>mk(f)));
+  for(const r of rs){if(r.error)throw r.error;out=out.concat(r.data||[])}
+  anaProg=out.length+' de '+total+'…';
  }
  return out;
 }
@@ -1745,15 +1749,18 @@ let ventas=$derived.by(()=>{
  const ingresos=pagadas.reduce((s,o)=>s+(+o.total||0),0);
  return {pedidos:validas.length,entregados:anaOrders.filter(o=>o.status==='entregado').length,ingresos,ticket:pagadas.length?Math.round(ingresos/pagadas.length):0};
 });
-const secDeItem=it=>it.cuenta?'Xbox Cuentas':(String(it.id||'').startsWith('cod-')?'Xbox código':(it.tag||it.categoryLabel||'Servicios'));
+const secDeItem=it=>it.cuenta?'Xbox Cuentas':(String(it.id||'').startsWith('cod-')?'Xbox código':(String(it.id||'').startsWith('cta-')?'Xbox Cuentas':(it.tag||it.categoryLabel||'Servicios y otros')));
+/* Ambos bloques de ventas usan SOLO pedidos pagados (proceso +
+   entregado), la misma base que el KPI de Ingresos, para que las
+   cifras cuadren entre bloques. */
 let ventasProducto=$derived.by(()=>{
  const m=new Map();
- for(const o of anaOrders){if(o.status==='cancelado')continue;for(const it of o.items||[]){const k=it.title||'Sin nombre';const e=m.get(k)||{n:0,ing:0};e.n++;e.ing+=(+it.price||0);m.set(k,e)}}
+ for(const o of anaOrders){if(!pagadoA(o))continue;for(const it of o.items||[]){const k=it.title||'Sin nombre';const e=m.get(k)||{n:0,ing:0};e.n++;e.ing+=(+it.price||0);m.set(k,e)}}
  return[...m].sort((a,b)=>b[1].n-a[1].n).slice(0,12);
 });
 let ventasSeccion=$derived.by(()=>{
  const m=new Map();
- for(const o of anaOrders){if(o.status==='cancelado')continue;for(const it of o.items||[]){const k=secDeItem(it);const e=m.get(k)||{n:0,ing:0};e.n++;e.ing+=(+it.price||0);m.set(k,e)}}
+ for(const o of anaOrders){if(!pagadoA(o))continue;for(const it of o.items||[]){const k=secDeItem(it);const e=m.get(k)||{n:0,ing:0};e.n++;e.ing+=(+it.price||0);m.set(k,e)}}
  return[...m].sort((a,b)=>b[1].ing-a[1].ing);
 });
 const diaLocal=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -2723,8 +2730,8 @@ async function setTiendaEstado(on){
  <p class="desc">El embudo usa los eventos de la tienda. Las ventas por producto y por sección de abajo salen de los <b>pedidos reales</b> de la Bandeja, no de los eventos.</p>
  <AnalyticsMap rows={anaView}/>
  <div class="analytics-grid">
-  <section><h4>Ventas por sección (pedidos)</h4>{#each ventasSeccion as [k,e]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,e.ing/(ventasSeccion[0]?.[1].ing||1)*100)}%"></i><b>{money(e.ing)}</b></div>{/each}{#if !ventasSeccion.length}<p class="desc">Sin pedidos en este rango.</p>{/if}</section>
-  <section><h4>Productos más pedidos</h4>{#each ventasProducto as [k,e]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,e.n/(ventasProducto[0]?.[1].n||1)*100)}%"></i><b>{e.n} · {money(e.ing)}</b></div>{/each}{#if !ventasProducto.length}<p class="desc">Sin pedidos en este rango.</p>{/if}</section>
+  <section><h4>Ventas por sección (pedidos pagados)</h4>{#each ventasSeccion as [k,e]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,e.ing/(ventasSeccion[0]?.[1].ing||1)*100)}%"></i><b>{money(e.ing)}</b></div>{/each}{#if !ventasSeccion.length}<p class="desc">Sin pedidos en este rango.</p>{/if}</section>
+  <section><h4>Productos más pedidos (pagados)</h4>{#each ventasProducto as [k,e]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,e.n/(ventasProducto[0]?.[1].n||1)*100)}%"></i><b>{e.n} · {money(e.ing)}</b></div>{/each}{#if !ventasProducto.length}<p class="desc">Sin pedidos en este rango.</p>{/if}</section>
   <section><h4>Productos vistos</h4>{#each topEvent('product_view','product_name') as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(topEvent('product_view','product_name')[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !topEvent('product_view','product_name').length}<p class="desc">Sin vistas de producto en este rango: la tienda nueva dejó de registrarlas el 20 de diciembre y se volvieron a registrar hoy (2026-12-30). En «Todo» sí hay historial de la tienda anterior.</p>{/if}</section>
   <section><h4>Búsquedas más hechas</h4>{#each busquedas.top as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(busquedas.top[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !busquedas.total}<p class="desc">Se empezaron a registrar hoy (2026-12-30): antes la tienda no guardaba las búsquedas.</p>{/if}</section>
   <section><h4>Búsquedas sin resultados</h4>{#each busquedas.sin as [k,v]}<div class="bar-row"><span>{k}</span><i style="width:{Math.max(4,v/(busquedas.sin[0]?.[1]||1)*100)}%"></i><b>{v}</b></div>{/each}{#if !busquedas.sin.length}<p class="desc">{busquedas.total?'Ninguna búsqueda quedó sin resultados en este rango.':'Se empezaron a registrar hoy (2026-12-30).'} Sirve para saber qué catálogo te falta.</p>{/if}</section>
