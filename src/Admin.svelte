@@ -729,8 +729,8 @@ let ddRows=$derived(selected?ddRowsOf(selected):[]);
    trabajo, pensadas para revisar y entregar más rápido. La vista
    se recuerda en este equipo. */
 let bjView=$state('M');
-try{const v0=localStorage.getItem('vg_bj_view');if(v0==='M'||v0==='E'||v0==='J'||v0==='K'||v0==='L')bjView=v0}catch{}
-function setBjView(v){bjView=v;try{localStorage.setItem('vg_bj_view',v)}catch{};if(v==='M')cargarPlantillas();if(v==='I'){colaIdx=0;if(colaActual)openOrder(colaActual)}}
+try{const v0=localStorage.getItem('vg_bj_view');if(v0==='M'||v0==='E'||v0==='J'||v0==='K'||v0==='L'||v0==='A'||v0==='I')bjView=v0}catch{}
+function setBjView(v){bjView=v;try{localStorage.setItem('vg_bj_view',v)}catch{};if(v==='M'||v==='A')cargarPlantillas();if(v==='A'&&!selected&&visibleOrders.length)openOrder(visibleOrders[0]);if(v==='I'){colaIdx=0;if(colaActual)openOrder(colaActual)}}
 function quickStatus(o,st){openOrder(o);setStatus(st)}
 /* Cola de trabajo (vista I): pendientes del más viejo al más nuevo. */
 let colaIdx=$state(0);
@@ -2078,7 +2078,56 @@ async function setTiendaEstado(on){
  <button class:on={bjView==='K'} onclick={()=>setBjView('K')}>Claro</button>
  <button class:on={bjView==='L'} onclick={()=>setBjView('L')}>Consola</button>
 </div>
-{#if bjView==='M'}
+<div class="bj-switch ideas" role="group" aria-label="Ideas nuevas de bandeja">
+ <span class="bj-switch-label">Ideas nuevas:</span>
+ <button class:on={bjView==='A'} onclick={()=>setBjView('A')}>A · WhatsApp</button>
+ <button class:on={bjView==='I'} onclick={()=>setBjView('I')}>B · En fila</button>
+ <button class:on={bjView==='J'} onclick={()=>setBjView('J')}>C · Tablero</button>
+</div>
+{#if bjView==='A'}
+ <div class="bjA" class:open={!!selected}>
+  <div class="aList">
+   {#each visibleOrders as o}
+   <button class="aRow" class:on={selected?.id===o.id} onclick={()=>openOrder(o)}>
+    <span class="aAva">{(o.customer_name||o.client_name||'C').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase()}</span>
+    <span class="aRow-main">
+     <span class="aL1"><b>{o.customer_name||o.client_name||'Cliente'}</b><small>{when(o.created_at)}</small></span>
+     <span class="aL2">{o.items?.[0]?.title||o.product_title||'Pedido'}{#if o.items?.[0]?.option} · {o.items[0].option}{/if}</span>
+     <span class="aL3"><span class="od-pill od-{o.status}">{o.status}</span><span class="aFolio">#{o.id} · {money(o.total)}</span>{#if o.unread_admin}<em class="aUnread">{o.unread_admin}</em>{/if}</span>
+    </span>
+   </button>
+   {:else}<p class="desc">Sin pedidos con este filtro.</p>{/each}
+  </div>
+  <div class="aConv">
+   {#if selected}
+   <div class="aHead">
+    <button class="aBack" onclick={()=>selected=null} aria-label="Volver a la lista">←</button>
+    <span class="aAva">{(selected.customer_name||selected.client_name||'C').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase()}</span>
+    <div class="aHead-main"><b>{selected.customer_name||selected.client_name||'Cliente'}</b><small>Pedido #{selected.id} · {when(selected.created_at)}{#if selected.customer_phone||selected.client_phone} · {selected.customer_phone||selected.client_phone}{/if}</small></div>
+    <span class="od-pill od-{selected.status}">{selected.status}</span>
+   </div>
+   <div class="aPin">
+    {#each selected.items||[] as x}<div class="aPin-row"><span>{x.title}{#if x.option} · <small>{x.option}</small>{/if}</span><b>{money(x.price)}</b></div>{/each}
+    <div class="aPin-row"><span>Pago: <b>{payMethodOf(selected)}</b> · Entrega: <b>{methodLabel[methodOf(selected)]}</b></span><b>{money(selected.total)}</b></div>
+    {#each ddRows as r}<div class="aPin-row"><span>{r.label}: <b>{r.value}</b></span></div>{/each}
+    {#if hProof[selected.id]}<img class="aProof" src={hProof[selected.id]} alt="Comprobante de pago">{:else}<button class="viewbtn aProofBtn" onclick={()=>verComprobanteH(selected)}>🧾 Ver comprobante</button>{/if}
+    {#if selected.status==='pendiente'}
+     <button class="add buy aPrimary" onclick={()=>quickStatus(selected,'proceso')}>Autorizar y enviar</button>
+    {:else if selected.status==='proceso'}
+     <label class="field">Entregar código / datos<textarea rows="2" bind:value={hText[selected.id]} placeholder="Pega aquí el código o los datos de la cuenta…"></textarea></label>
+     <button class="add buy aPrimary" disabled={!hText[selected.id]?.trim()} onclick={()=>entregarH(selected)}>Enviar entrega</button>
+    {:else if selected.status==='entregado'}
+     <p class="mDone">✓ Entregado</p>
+    {/if}
+   </div>
+   <div class="plantillas aChatChips"><p class="plantillas-label">Mensajes rápidos para el chat:</p><div class="pchips">{#each plantillas as p}<button class="pchip" onclick={()=>usarPlantilla(p)}>{p}</button>{/each}<button class="pchip edit" onclick={()=>{setBjView('E');openOrder(selected)}}>✎ Editar mensajes</button></div></div>
+   <div class="aChat"><Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/></div>
+   {:else}
+   <div class="aEmpty"><p>Elige una conversación de la lista para atenderla aquí: el pedido, el comprobante, tus mensajes rápidos y el chat quedan en una sola pantalla.</p></div>
+   {/if}
+  </div>
+ </div>
+{:else if bjView==='M'}
  <div class="bjM">
   <div class="mCounts">
    <div class="mStat"><b>{orders.filter(o=>o.status==='pendiente').length}</b><span>Pendientes</span></div>
@@ -2838,6 +2887,41 @@ async function setTiendaEstado(on){
 .dleg:last-of-type{border-bottom:none}
 .dleg .dot{display:inline-block;width:9px;height:9px;border-radius:99px;margin-right:8px}
 .dleg b{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Bandeja A · «WhatsApp» (2026-12-30): la lista de pedidos como
+   lista de conversaciones y el pedido abierto como una sola
+   conversación con el resumen fijado arriba, la acción principal y
+   los mensajes rápidos junto al chat. En móvil la conversación
+   ocupa toda la pantalla con botón de volver. */
+.bj-switch.ideas{margin-top:6px}
+.bjA{display:grid;grid-template-columns:330px minmax(0,1fr);gap:0;border:1px solid var(--line,#2a2a38);border-radius:16px;overflow:hidden;background:var(--panel,#10121c);min-height:560px}
+.aList{border-right:1px solid var(--line,#2a2a38);overflow-y:auto;max-height:76vh;padding:6px}
+.aRow{display:flex;gap:11px;width:100%;text-align:left;background:transparent;border:none;border-radius:12px;padding:10px;cursor:pointer;color:inherit;align-items:flex-start}
+.aRow:hover{background:#171a29}.aRow.on{background:#1d2138}
+.aAva{flex:none;width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#22f1d1);color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center}
+.aRow-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.aL1{display:flex;justify-content:space-between;gap:8px}.aL1 b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aL1 small{color:var(--mut,#9aa3c0);font-size:11px;white-space:nowrap}
+.aL2{font-size:13px;color:#c6cbdd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aL3{display:flex;align-items:center;gap:8px;margin-top:2px}.aFolio{font-size:12px;color:var(--mut,#9aa3c0)}
+.aUnread{margin-left:auto;background:#e5484d;color:#fff;font-style:normal;font-weight:800;font-size:11px;min-width:19px;height:19px;border-radius:99px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.aConv{display:flex;flex-direction:column;min-width:0}
+.aHead{display:flex;align-items:center;gap:11px;padding:10px 14px;border-bottom:1px solid var(--line,#2a2a38);background:#141726}
+.aHead .aAva{width:38px;height:38px;font-size:13px}
+.aHead-main{flex:1;min-width:0;display:flex;flex-direction:column}.aHead-main b{font-size:15px}.aHead-main small{color:var(--mut,#9aa3c0);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aBack{display:none;background:#1d2138;border:1px solid var(--line,#2a2a38);color:inherit;border-radius:10px;width:34px;height:34px;font-size:16px;cursor:pointer}
+.aPin{padding:12px 14px;border-bottom:1px solid var(--line,#2a2a38);background:#12141f;display:flex;flex-direction:column;gap:7px}
+.aPin-row{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}.aPin-row span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.aProof{width:54px;height:54px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#2a2a38)}
+.aProofBtn{align-self:flex-start}
+.aPrimary{width:100%;margin-top:4px}
+.aChatChips{padding:10px 14px 0}
+.aChat{padding:6px 14px 14px;flex:1}
+.aEmpty{padding:40px 30px;color:var(--mut,#9aa3c0);text-align:center;font-size:14.5px;line-height:1.55}
+@media(max-width:900px){
+ .bjA{grid-template-columns:1fr;min-height:0}
+ .bjA .aConv{display:none}.bjA.open .aConv{display:flex}.bjA.open .aList{display:none}
+ .aList{max-height:none;border-right:none}
+ .aBack{display:block}
+}
 .trend.hrs{height:108px}
 .trend-col.pico i{background:linear-gradient(180deg,var(--mint,#5eead4),#0d9488)}
 .trend-col.pico b{color:var(--mint,#5eead4)}
