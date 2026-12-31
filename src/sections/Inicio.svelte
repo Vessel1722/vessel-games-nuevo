@@ -468,7 +468,12 @@ let todoVessel=$derived([
 .k-hero-grid.no-ff.no-reco{grid-template-columns:1fr}
 /* Banner lateral */
 .k-side{position:relative;border-radius:14px;overflow:hidden;background:#0b3d66;color:#fff;display:flex;flex-direction:column;min-height:100%}
-.k-side img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:100% 50%}
+/* object-position 74%: el arte de temporada es ancho (1.64:1) y la
+   columna es vertical; al 100% la rebanada visible empezaba en el 67%
+   y la cabeza del personaje principal (en ~63% del arte) quedaba FUERA
+   — se veía solo el torso con la katana (reclamo de Miguel 2026-12-30).
+   Al 74% la rebanada es 50%→83%: cabeza, torso y pose completos. */
+.k-side img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:74% 50%}
 .k-side::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,20,40,.05) 40%,rgba(3,16,34,.88))}
 .k-side .shine{position:absolute;inset:0;z-index:2;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.35) 48%,transparent 62%);transform:translateX(-120%);animation:kshine 4.5s ease-in-out infinite;pointer-events:none}
 @keyframes kshine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
