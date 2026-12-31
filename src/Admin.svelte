@@ -729,6 +729,11 @@ let ddRows=$derived(selected?ddRowsOf(selected):[]);
    trabajo, pensadas para revisar y entregar más rápido. La vista
    se recuerda en este equipo. */
 let bjView=$state('M'),aPinOpen=$state(false),aStepManual=$state(null);
+/* Diseño del detalle del pedido: variantes para que Miguel elija
+   (2026-12-30). '0' = actual, '1' = Columnas, '2' = Pasos, '3' = Chat. */
+let detDesign=$state('0'),detStep=$state(1),detMore=$state(false);
+try{const d0=localStorage.getItem('vg_det_design');if(d0==='0'||d0==='1'||d0==='2'||d0==='3')detDesign=d0}catch{}
+function setDetDesign(v){detDesign=v;detStep=1;detMore=false;try{localStorage.setItem('vg_det_design',v)}catch{}}
 let aPaso=$derived(aStepManual ?? (selected?.status==='pendiente'?'1':selected?.status==='proceso'?'2':'3'));
 try{const v0=localStorage.getItem('vg_bj_view');if(v0==='M'||v0==='E'||v0==='J'||v0==='K'||v0==='L'||v0==='A'||v0==='I')bjView=v0}catch{}
 function setBjView(v){bjView=v;try{localStorage.setItem('vg_bj_view',v)}catch{};if(v==='M'||v==='A')cargarPlantillas();if(v==='A'&&!selected&&visibleOrders.length&&typeof window!=='undefined'&&window.innerWidth>900)openOrder(visibleOrders[0]);if(v==='I'){colaIdx=0;if(colaActual)openOrder(colaActual)}}
@@ -800,7 +805,7 @@ function exportCSV(){
 }
 let noteText=$state(''),noteBusy=$state(false),noteErr=$state(''),noteOk=$state('');
 let corrMode=$state(false),corr=$state(null),corrBusy=$state(false),corrErr=$state('');
-async function openOrder(o){selected=o;proof='';proofBig=false;odTab='resumen';cargarPlantillas();deliveryMethod=methodOf(o);smmTrack={};loadCostos();
+async function openOrder(o){selected=o;proof='';proofBig=false;odTab='resumen';detStep=1;detMore=false;cargarPlantillas();deliveryMethod=methodOf(o);smmTrack={};loadCostos();
  noteText=o.admin_notes||'';noteErr='';noteOk='';corrMode=false;corr=null;corrErr='';
  try{const c=await sb();const {data}=await c.from('orders').select('proof_data_url,proof_file_name').eq('id',o.id).maybeSingle();proof=data?.proof_data_url||''}catch{}}
 /* Nota interna del pedido (columna admin_notes): la guarda el
@@ -2046,20 +2051,7 @@ async function setTiendaEstado(on){
   <label class="field">Entregar código / datos<textarea rows="3" bind:value={deliverText} placeholder="Código, cuenta o instrucciones para el cliente"></textarea></label>
   <button class="add buy" disabled={busy||!deliverText.trim()} onclick={deliver}>Enviar entrega al chat</button>
   {/snippet}
-{#snippet detalleE(conVolver)}
-{#if conVolver}<button class="link-btn od-back" onclick={()=>selected=null}>← Bandeja</button>{/if}
-<div class="order-detail">
-<div class="od-head">
-   <div class="od-sum">{@render sumSpans()}</div>
-   <div class="od-line">{@render accionesBtns()}{@render metodoBtns()}</div>
-  </div>
-  <div class="odE-grid">
-   <div class="odE-card"><h4>Datos de entrega</h4>{@render bloqueDatos()}</div>
-   {#if proof}<div class="odE-card"><h4>Comprobante</h4>{@render bloqueComprobante()}</div>{/if}
-   {#if smmBlocks.length}<div class="odE-card"><h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}</div>{/if}
-   <div class="odE-card"><h4>Costo y ganancia</h4>{@render bloqueCosto()}</div>
-   <div class="odE-card full"><h4>Entregar al cliente</h4>
-    {@render bloqueEntregar()}
+  {#snippet bloquePlantillas()}
     <div class="plantillas">
      <p class="plantillas-label">Mensajes rápidos — toca uno y queda escrito en el chat, listo para enviar:</p>
      <div class="plantillas-chips">{#each plantillas as p}<button class="pchip" onclick={()=>usarPlantilla(p)}>{p}</button>{/each}<button class="pchip edit" onclick={()=>{plantillasText=plantillas.join('\n');plantillasEdit=!plantillasEdit;plantillasMsg=''}}>✎ Editar mensajes</button></div>
@@ -2069,10 +2061,71 @@ async function setTiendaEstado(on){
      {/if}
      {#if plantillasMsg}<p class="desc">{plantillasMsg}</p>{/if}
     </div>
+  {/snippet}
+{#snippet detalleE(conVolver)}
+{#if conVolver}<button class="link-btn od-back" onclick={()=>selected=null}>← Bandeja</button>{/if}
+<div class="order-detail" class:detV1={detDesign==='1'}>
+<div class="od-head">
+   <div class="od-sum">{@render sumSpans()}</div>
+   <div class="od-line">{@render accionesBtns()}{@render metodoBtns()}</div>
+  </div>
+{#if detDesign==='2'}
+  <!-- Variante 2 · Por pasos: 1 Verificar, 2 Entregar, 3 Chat. -->
+  <div class="detSteps">
+   <button class:on={detStep===1} onclick={()=>detStep=1}>1 · Verificar</button>
+   <button class:on={detStep===2} onclick={()=>detStep=2}>2 · Entregar</button>
+   <button class:on={detStep===3} onclick={()=>detStep=3}>3 · Chat</button>
+  </div>
+  {#if detStep===1}
+  <div class="odE-grid">
+   <div class="odE-card"><h4>Datos de entrega</h4>{@render bloqueDatos()}</div>
+   {#if proof}<div class="odE-card"><h4>Comprobante</h4>{@render bloqueComprobante()}</div>{/if}
+   {#if smmBlocks.length}<div class="odE-card"><h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}</div>{/if}
+   <div class="odE-card"><h4>Costo y ganancia</h4>{@render bloqueCosto()}</div>
+   <div class="odE-card full"><h4>Nota interna</h4>{@render bloqueNota()}<h4>Corregir pedido</h4>{@render bloqueCorregir()}</div>
+  </div>
+  <button class="add buy detNext" onclick={()=>detStep=2}>Sigue: Entregar →</button>
+  {:else if detStep===2}
+  <div class="odE-grid">
+   <div class="odE-card full"><h4>Entregar al cliente</h4>{@render bloqueEntregar()}</div>
+  </div>
+  <button class="add buy detNext" onclick={()=>detStep=3}>Sigue: Chat →</button>
+  {:else}
+  <div class="odE-grid">
+   <div class="odE-card full"><h4>Chat con el cliente</h4>{@render bloquePlantillas()}<Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/></div>
+  </div>
+  {/if}
+{:else if detDesign==='3'}
+  <!-- Variante 3 · Chat protagonista: chat primero y grande; la
+       entrega pegada al chat; datos/comprobante/costo plegados. -->
+  <div class="odE-grid">
+   <div class="odE-card full"><h4>Chat con el cliente</h4>{@render bloquePlantillas()}<Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/></div>
+   <div class="odE-card full"><h4>Entregar al cliente</h4>{@render bloqueEntregar()}</div>
+  </div>
+  <button class="viewbtn detMoreBtn" onclick={()=>detMore=!detMore}>{detMore?'▾ Ocultar datos del pedido':'▸ Ver datos, comprobante y costo'}</button>
+  {#if detMore}
+  <div class="odE-grid">
+   <div class="odE-card"><h4>Datos de entrega</h4>{@render bloqueDatos()}</div>
+   {#if proof}<div class="odE-card"><h4>Comprobante</h4>{@render bloqueComprobante()}</div>{/if}
+   {#if smmBlocks.length}<div class="odE-card"><h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}</div>{/if}
+   <div class="odE-card"><h4>Costo y ganancia</h4>{@render bloqueCosto()}</div>
+   <div class="odE-card full"><h4>Nota interna</h4>{@render bloqueNota()}<h4>Corregir pedido</h4>{@render bloqueCorregir()}</div>
+  </div>
+  {/if}
+{:else}
+  <div class="odE-grid">
+   <div class="odE-card"><h4>Datos de entrega</h4>{@render bloqueDatos()}</div>
+   {#if proof}<div class="odE-card"><h4>Comprobante</h4>{@render bloqueComprobante()}</div>{/if}
+   {#if smmBlocks.length}<div class="odE-card"><h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}</div>{/if}
+   <div class="odE-card"><h4>Costo y ganancia</h4>{@render bloqueCosto()}</div>
+   <div class="odE-card full detWork"><h4>Entregar al cliente</h4>
+    {@render bloqueEntregar()}
+    {@render bloquePlantillas()}
     <Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/>
    </div>
    <div class="odE-card full"><h4>Nota interna</h4>{@render bloqueNota()}<h4>Corregir pedido</h4>{@render bloqueCorregir()}</div>
   </div>
+{/if}
   {#if proofBig&&proof}<div class="od-lightbox" role="button" tabindex="-1" aria-label="Cerrar comprobante" onclick={()=>proofBig=false}><img src={proof} alt="Comprobante de pago ampliado"></div>{/if}
 </div>
 {/snippet}
@@ -2089,6 +2142,13 @@ async function setTiendaEstado(on){
  <button class:on={bjView==='A'} onclick={()=>setBjView('A')}>A · WhatsApp</button>
  <button class:on={bjView==='I'} onclick={()=>setBjView('I')}>B · En fila</button>
  <button class:on={bjView==='J'} onclick={()=>setBjView('J')}>C · Tablero</button>
+</div>
+<div class="bj-switch ideas" role="group" aria-label="Diseño del detalle del pedido">
+ <span class="bj-switch-label">Detalle:</span>
+ <button class:on={detDesign==='0'} onclick={()=>setDetDesign('0')}>Actual</button>
+ <button class:on={detDesign==='1'} onclick={()=>setDetDesign('1')}>1 · Columnas</button>
+ <button class:on={detDesign==='2'} onclick={()=>setDetDesign('2')}>2 · Pasos</button>
+ <button class:on={detDesign==='3'} onclick={()=>setDetDesign('3')}>3 · Chat</button>
 </div>
 {#if bjView==='A'}
  <div class="bjA" class:open={!!selected} class:altOn={!!selected}>
@@ -3269,6 +3329,19 @@ async function setTiendaEstado(on){
 .lInspMain .odE-grid{grid-template-columns:1fr}
 .lBackBar{position:sticky;top:0;z-index:6;background:#0c0e14;padding:2px 0 10px}
 @media(max-width:900px){.lInspMain{grid-column:1}}
+/* Variantes del detalle del pedido (a elegir por Miguel, 2026-12-30) */
+.detSteps{display:flex;gap:8px;margin:12px 0 14px;flex-wrap:wrap}
+.detSteps button{font:inherit;font-weight:700;font-size:13.5px;padding:9px 16px;border-radius:999px;border:1px solid #2a2e44;background:#12141f;color:#c9cede;cursor:pointer}
+.detSteps button.on{background:var(--pur,#7c3aed);border-color:var(--pur,#7c3aed);color:#fff}
+.detNext{margin-top:12px;width:100%}
+.detMoreBtn{margin:12px 0 4px;width:100%}
+/* 1 · Columnas: info a la izquierda; entregar + chat a la derecha. */
+@media(min-width:1100px){
+ .detV1 .odE-grid,.lInspMain .detV1 .odE-grid{grid-template-columns:minmax(290px,370px) minmax(0,1fr)}
+ .detV1 .odE-card{grid-column:1}
+ .detV1 .odE-card.detWork{grid-column:2;grid-row:1/span 8}
+ .detV1 .odE-card.full:not(.detWork){grid-column:1}
+}
 @media(max-width:1100px){.bjL{grid-template-columns:150px minmax(0,1fr)}}
 @media(max-width:900px){.bjL{grid-template-columns:1fr}.lRail{flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid #1d2030}.lHead{display:none}.lRow{grid-template-columns:46px minmax(0,1fr) 76px 88px}.lRow>span:nth-child(3),.lRow>span:nth-child(4){display:none}}
 /* M · Diseño único: una acción por pedido, todo a la vista, plano y limpio. */
