@@ -778,7 +778,7 @@ let bjView=$state('M'),aPinOpen=$state(false),aStepManual=$state(null);
 /* Diseño del detalle del pedido: variantes para que Miguel elija
    (2026-12-30). '0' = actual, '1' = Columnas, '2' = Pasos, '3' = Chat. */
 let detDesign=$state('0'),detStep=$state(1),detMore=$state(false);
-try{const d0=localStorage.getItem('vg_det_design');if(d0==='0'||d0==='1'||d0==='2'||d0==='3'||d0==='4'||d0==='5')detDesign=d0}catch{}
+detDesign='3';try{localStorage.setItem('vg_det_design','3')}catch{}
 function setDetDesign(v){detDesign=v;detStep=1;detMore=false;try{localStorage.setItem('vg_det_design',v)}catch{}}
 let aPaso=$derived(aStepManual ?? (selected?.status==='pendiente'?'1':selected?.status==='proceso'?'2':'3'));
 try{const v0=localStorage.getItem('vg_bj_view');if(v0==='M'||v0==='E'||v0==='J'||v0==='K'||v0==='L'||v0==='A'||v0==='I')bjView=v0}catch{}
@@ -787,6 +787,11 @@ try{const v0=localStorage.getItem('vg_bj_view');if(v0==='M'||v0==='E'||v0==='J'|
    botones son de PC; en el teléfono solo enredaban y no se
    entendía nada (su queja del 2026-12-30). */
 try{if(typeof window!=='undefined'&&window.innerWidth<=900)bjView='A'}catch{}
+/* Miguel 2026-12-30 (noche): «deja mejora la opcion de chat y consola,
+   y quita todo lo demas» — en PC la Bandeja es SOLO Consola y el
+   detalle SOLO «3 · Chat»; las demas vistas/variantes ya no salen.
+   En movil se respeta la A (linea de arriba). */
+try{if(typeof window!=='undefined'&&window.innerWidth>900)bjView='L'}catch{}
 function setBjView(v){bjView=v;try{localStorage.setItem('vg_bj_view',v)}catch{};if(v==='M'||v==='A')cargarPlantillas();if(v==='A'&&!selected&&visibleOrders.length&&typeof window!=='undefined'&&window.innerWidth>900)openOrder(visibleOrders[0]);if(v==='I'){colaIdx=0;if(colaActual)openOrder(colaActual)}}
 function quickStatus(o,st){openOrder(o);setStatus(st)}
 /* Cola de trabajo (vista I): pendientes del más viejo al más nuevo. */
@@ -2151,12 +2156,12 @@ async function setTiendaEstado(on){
   <!-- Variante 3 · Chat protagonista: chat primero y grande; la
        entrega pegada al chat; datos/comprobante/costo plegados. -->
   <div class="odE-grid">
-   <div class="odE-card full"><h4>Chat con el cliente</h4>{@render bloquePlantillas()}<Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/></div>
+   <div class="odE-card full detChatCard"><h4>Chat con el cliente</h4>{@render bloquePlantillas()}<Chat type="order" refId={selected.id} {user} {profile} admin={true} preset={chatPreset}/></div>
    <div class="odE-card full"><h4>Entregar al cliente</h4>{@render bloqueEntregar()}</div>
   </div>
   <button class="viewbtn detMoreBtn" onclick={()=>detMore=!detMore}>{detMore?'▾ Ocultar datos del pedido':'▸ Ver datos, comprobante y costo'}</button>
   {#if detMore}
-  <div class="odE-grid">
+  <div class="odE-grid detV3more">
    <div class="odE-card"><h4>Datos de entrega</h4>{@render bloqueDatos()}</div>
    {#if proof}<div class="odE-card"><h4>Comprobante</h4>{@render bloqueComprobante()}</div>{/if}
    {#if smmBlocks.length}<div class="odE-card"><h4>Seguimiento SMMTurk</h4>{@render bloqueSMM()}</div>{/if}
@@ -2230,29 +2235,10 @@ async function setTiendaEstado(on){
   {#if proofBig&&proof}<div class="od-lightbox" role="button" tabindex="-1" aria-label="Cerrar comprobante" onclick={()=>proofBig=false}><img src={proof} alt="Comprobante de pago ampliado"></div>{/if}
 </div>
 {/snippet}
-<div class="bj-switch" role="group" aria-label="Vista de la bandeja">
- <span class="bj-switch-label">Vista:</span>
- <button class:on={bjView==='M'} onclick={()=>setBjView('M')}>Nueva</button>
- <button class:on={bjView==='E'} onclick={()=>setBjView('E')}>Dos paneles</button>
- <button class:on={bjView==='J'} onclick={()=>setBjView('J')}>Kanban</button>
- <button class:on={bjView==='K'} onclick={()=>setBjView('K')}>Claro</button>
- <button class:on={bjView==='L'} onclick={()=>setBjView('L')}>Consola</button>
-</div>
-<div class="bj-switch ideas" role="group" aria-label="Ideas nuevas de bandeja">
- <span class="bj-switch-label">Ideas nuevas:</span>
- <button class:on={bjView==='A'} onclick={()=>setBjView('A')}>A · WhatsApp</button>
- <button class:on={bjView==='I'} onclick={()=>setBjView('I')}>B · En fila</button>
- <button class:on={bjView==='J'} onclick={()=>setBjView('J')}>C · Tablero</button>
-</div>
-<div class="bj-switch ideas" role="group" aria-label="Diseño del detalle del pedido">
- <span class="bj-switch-label">Detalle:</span>
- <button class:on={detDesign==='0'} onclick={()=>setDetDesign('0')}>Actual</button>
- <button class:on={detDesign==='1'} onclick={()=>setDetDesign('1')}>1 · Columnas</button>
- <button class:on={detDesign==='4'} onclick={()=>setDetDesign('4')}>1+ · Mejorada</button>
- <button class:on={detDesign==='5'} onclick={()=>setDetDesign('5')}>Nuevo</button>
- <button class:on={detDesign==='2'} onclick={()=>setDetDesign('2')}>2 · Pasos</button>
- <button class:on={detDesign==='3'} onclick={()=>setDetDesign('3')}>3 · Chat</button>
-</div>
+<!-- Selectores de Vista / Ideas / Detalle ELIMINADOS (Miguel
+     2026-12-30: «quita todo lo demas para que no siga saliendo todo
+     eso ahi»). La Bandeja queda fija: PC = Consola, movil = A, y el
+     detalle fijo en «3 · Chat» (candados junto a los restore). -->
 {#if bjView==='A'}
  <div class="bjA" class:open={!!selected} class:altOn={!!selected}>
   <div class="aList">
@@ -2549,10 +2535,6 @@ async function setTiendaEstado(on){
    {#each [['todos','Todos'],['pendiente','Pendientes'],['proceso','En proceso'],['entregado','Entregados'],['cancelado','Cancelados']] as [v,label]}
    <button class="lNav" class:on={filter===v} onclick={()=>filter=v}>{label}<span class="lCount">{v==='todos'?orders.length:orders.filter(o=>o.status===v).length}</span></button>
    {/each}
-   <p class="lRail-t">Vista</p>
-   <button class="lNav" onclick={()=>setBjView('E')}>Dos paneles</button>
-   <button class="lNav" onclick={()=>setBjView('J')}>Kanban</button>
-   <button class="lNav" onclick={()=>setBjView('K')}>Claro</button>
   </nav>
   <!-- Consola: detalle en el lugar de la tabla (pedido de Miguel
        2026-12-30): antes el inspector se pintaba ABAJO de la tabla
@@ -2561,7 +2543,7 @@ async function setTiendaEstado(on){
        con botón para volver a todos los pedidos. -->
   {#if selected}
   <div class="bj-det lInspMain">
-   <div class="lBackBar"><button class="viewbtn" onclick={()=>{selected=null;proofBig=false}}>← Volver a todos los pedidos</button></div>
+   <div class="lBackBar"><button class="viewbtn" onclick={()=>{selected=null;proofBig=false}}>← Volver a todos los pedidos</button><span class="lBackInfo">Pedido #{selected.id} · {selected.status}</span></div>
    {@render detalleE(false)}
   </div>
   {:else}
@@ -3524,6 +3506,18 @@ async function setTiendaEstado(on){
  .detN-act{order:-1;flex-direction:column}
  .detN-act>.detN-block{flex:none}
 }
+/* CHAT (detalle unico, detDesign 3) y CONSOLA pulidos — Miguel
+   2026-12-30: «mejora la opcion de chat y consola». */
+.detChatCard{background:#0d1512;border-color:#1e2b23}
+.detChatCard .plantillas-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.detChatCard .plantillas-chips .pchip{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center}
+.detChatCard .plantillas-chips .pchip.edit{grid-column:1/-1}
+.detChatCard .plantillas-chips .pchip:nth-child(odd):nth-last-child(2){grid-column:1/-1}
+.detV3more .od-proof-flex{flex-direction:column;align-items:stretch}
+.detV3more .od-thumb{width:100%;max-width:340px}
+.detV3more .od-thumb img{height:230px}
+.lBackBar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.lBackInfo{font-weight:700;color:var(--mut,#9aa3c0);font-size:13.5px}
 @media(max-width:1100px){.bjL{grid-template-columns:150px minmax(0,1fr)}}
 @media(max-width:900px){.bjL{grid-template-columns:1fr}.lRail{flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid #1d2030}.lHead{display:none}.lRow{grid-template-columns:46px minmax(0,1fr) 76px 88px}.lRow>span:nth-child(3),.lRow>span:nth-child(4){display:none}}
 /* M · Diseño único: una acción por pedido, todo a la vista, plano y limpio. */
