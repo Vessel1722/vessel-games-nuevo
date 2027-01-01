@@ -42,12 +42,14 @@ $effect(()=>{if(snapOk<5)return;try{localStorage.setItem(SNAP_KEY,JSON.stringify
    esto, cada visita a Inicio dejaba un listener global más vivo. */
 import {onMount} from 'svelte';
 onMount(()=>{const f=()=>cur++;addEventListener('currency',f);return()=>removeEventListener('currency',f)});
-/* Hero GTA VI + Office: precios de la oferta en producción. Office $120
-   es solo esta oferta; en Software sigue su precio de catálogo.
+/* Hero GTA VI + Acta de Nacimiento (Actas Gob): la segunda ranura
+   fue Office hasta el 2027-01-01, cuando Miguel la cambió por el
+   Acta de Nacimiento a $100 (precio vivo de vg_actas_precios);
+   Office 365 sigue en Software a su precio de catálogo.
    Lote 4: la oferta hero se edita en el panel (vg_site_config,
    clave «inicio_hero»). Aquí arranca con los valores de fábrica
    de inicio-contenido.js y, cuando la base responde, cada ranura
-   (gta / office) toma los campos guardados que traiga; los que no
+   (gta / actas) toma los campos guardados que traiga; los que no
    traiga quedan como están. Sin cambios en la base, el hero se
    ve exactamente como hoy. */
 let hero=$state(HERO_DEF.map(x=>({...x,watermark:true})));
@@ -92,14 +94,12 @@ let gpTrial=$derived(gp.find(x=>x.id==='gp-trial')?.price||0),gpPersonal=$derive
 let slides=$derived.by(()=>{const s=[
  /* Las dos láminas de oferta salen de `hero` (editable en el
     panel): imagen, textos de lámina, precio y tachado son los de
-    la ranura. La de Office va «bare» por defecto (su imagen G ya
-    trae título y subtítulo impresos, frente v13); si en el panel
-    se le quita el modo sin texto, la lámina pinta su kicker,
-    título y descripción como las demás. */
+    la ranura. La de Actas lleva texto encima (kicker, título y
+    descripción) y su botón lleva a la sección Actas Gob. */
  {key:'gta',img:hero[0].image,kick:hero[0].kick,title:hero[0].slideTitle||hero[0].title,
   desc:hero[0].desc,price:hero[0].price,list:hero[0].list,cta:hero[0].cta||'Ver promoción',bare:!!hero[0].bare,act:()=>onopen({...hero[0],desc:hero[0].sub||hero[0].desc})},
- {key:'office',img:hero[1].image,kick:hero[1].kick,title:hero[1].slideTitle||hero[1].title,desc:hero[1].desc,bare:!!hero[1].bare,
-  price:hero[1].price,list:hero[1].list,cta:hero[1].cta||'Ver promoción',act:()=>onopen({...hero[1],desc:hero[1].sub||hero[1].desc})}];
+ {key:'actas',img:hero[1].image,kick:hero[1].kick,title:hero[1].slideTitle||hero[1].title,desc:hero[1].desc,bare:!!hero[1].bare,
+  price:hero[1].price,list:hero[1].list,cta:hero[1].cta||'Ver Actas Gob',act:()=>go('actas')}];
  if(cuentasTotal)s.push({key:'cuentas',img:cuentas[0]?.image||'',kick:'Xbox Cuentas · Cuenta nueva',
   title:cuentasTotal.toLocaleString('es-MX')+' juegos <span class="hl">bajo el precio</span> de México',
   desc:cuentas.length?cuentas.slice(0,2).map(x=>x.title+' a '+money(x.price)).join(', ')+' y miles más en cuenta nueva.':'Miles de juegos en cuenta nueva, por debajo del precio oficial de México.',
