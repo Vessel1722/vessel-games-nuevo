@@ -9,7 +9,7 @@
    mismos valores para precargar sus formularios: una sola fuente
    de respaldo para las dos caras. */
 
-/* Oferta hero del carrusel (hoy: GTA VI y Office 365). Cada ranura
+/* Oferta hero del carrusel (hoy: GTA VI y Acta de Nacimiento). Cada ranura
    trae los datos de la ficha (title/sub/price/list/image/tag/
    categoryLabel/delivery) y los de su lámina del carrusel
    (kick/slideTitle/desc/cta/bare). «bare» = la lámina no lleva
@@ -23,11 +23,14 @@ export const HERO_DEF=[
   slideTitle:'Grand Theft Auto <span class="hl">VI</span>',
   desc:'Xbox Series X|S en código, para tu propia cuenta. Precio de oferta frente al oficial de Xbox.',
   cta:'Ver promoción',bare:false},
- {key:'office',id:'hero-office',title:'Office 365 · 12 meses',
-  sub:'Precio especial solo en esta oferta',price:120,list:285,
-  image:'/servicios/software-office-365.webp',tag:'OFERTA',categoryLabel:'Software',
-  delivery:'Entrega digital',
-  kick:'',slideTitle:'',desc:'',cta:'Ver promoción',bare:true}];
+ {key:'actas',id:'hero-actas',title:'Acta de Nacimiento',
+  sub:'Actas Gob · Trámite en línea',price:100,list:null,
+  image:'/hero-actas.webp',tag:'TRÁMITE EN LÍNEA',categoryLabel:'Actas Gob',
+  delivery:'Trámite en línea',
+  kick:'Actas Gob · Trámites en línea',
+  slideTitle:'Acta de <span class="hl">Nacimiento</span>',
+  desc:'Sin filas ni vueltas, desde tu celular. Y 127 trámites más en Actas Gob: matrimonio, defunción, CURP, IMSS, SAT y más.',
+  cta:'Ver Actas Gob',bare:false}];
 
 /* Textos del frente: «Compra fácil en tres pasos», testimonios y
    preguntas frecuentes del Inicio. */
